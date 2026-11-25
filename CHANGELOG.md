@@ -5,6 +5,9 @@
 ### Added
 
 - Added the `rediscloud_subscriptions` data source for fetching a list of Pro subscriptions. Repeated filters are OR-ed and support either an exact name or a case-sensitive Go regular expression.
+- Added direct Iris resources: `rediscloud_iris_agent_memory`, `rediscloud_iris_agent_memory_type`, and `rediscloud_iris_identity_api_key`. They use native Terraform attributes and blocks, partial settings updates, and provider-specific model credentials, including keyless providers and write-only keys with version-based rotation. Memory stores and memory types support import. Identity API keys expose a sensitive token in state, cannot be imported because the service cannot recover existing tokens, and are replaced by creating a second key, switching consumers, and removing the original.
+- Iris resources accept a `timeouts` block for `create`, `read`, `update` and `delete`. Defaults are 30 minutes for mutations and five minutes for reads.
+- Added provider arguments `iris_agent_memory_url`, `iris_agent_memory_token`, `iris_identity_url`, and `iris_identity_token`, with corresponding `REDISCLOUD_IRIS_*` environment variables. Supported Cloud gateways can use the existing Cloud API key and secret instead of a bearer token.
 
 ### Fixed
 
@@ -23,6 +26,8 @@
 - Added PrivateLink regression tests for principal membership and status, delayed API visibility, deletion verification, and AA data-source outputs. The shared fake API now supports asynchronous resource-read tasks and uses individual task handlers instead of a task-result map and separate task mutex.
 - Added agent guidance for readable fake API tests, deletion verification, explicit dependencies for verification data sources in Terraform tests, and AA PrivateLink region/AZ selection.
 - Raised the Go toolchain to 1.26.12 and `golang.org/x/net` to 0.64.0 to fix GO-2026-7037, GO-2026-7039, GO-2026-7049, GO-2026-7051, and GO-2026-7052 in HTTP and multipart handling.
+- Cloud credentials may be omitted together for Iris-only bearer configurations. Partial Cloud credential pairs are rejected when Iris is configured; Cloud-only configurations retain the existing missing-key diagnostics.
+- Provider URLs and credentials that are unknown during planning now produce explicit attribute diagnostics, including Cloud-only configurations, instead of being treated as empty or falling back to a default endpoint.
 - Raised the Go toolchain to 1.26.11 to pick up the fix for GO-2026-6859 in `net/http`.
 - Upgraded `rediscloud-go-api` from 0.53.0 to 0.54.0. GET requests to the API are now retried on connection resets and Cloudflare 520-524 responses, which made acceptance tests flaky.
 - Migrated `rediscloud_acl_role` data source from Terraform SDK v2 to the Terraform Plugin Framework with no schema changes.
