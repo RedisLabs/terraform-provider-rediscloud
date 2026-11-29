@@ -40,9 +40,7 @@ func TestAccResourceRedisCloudAclRule_sdkStateCompatibility_boundKeys(t *testing
 		}
 	}
 
-	binding := utils.GetTestConfig(t, "testdata/bound_rule.tf")
-	baseline := utils.GetTestConfig(t, "testdata/resource_sdk_v2_20_0.tf") + binding
-	candidate := utils.GetTestConfig(t, "testdata/resource_registry_source.tf") + binding
+	fixture := utils.GetTestConfig(t, "testdata/resource_basic.tf") + utils.GetTestConfig(t, "testdata/bound_rule.tf")
 	ruleID := statecheck.CompareValue(compare.ValuesSame())
 	roleID := statecheck.CompareValue(compare.ValuesSame())
 	identityChecks := func() []statecheck.StateCheck {
@@ -59,14 +57,17 @@ func TestAccResourceRedisCloudAclRule_sdkStateCompatibility_boundKeys(t *testing
 		),
 		Steps: []resource.TestStep{
 			{
-				Config:            baseline,
+				ExternalProviders: map[string]resource.ExternalProvider{
+					"rediscloud": {Source: "RedisLabs/rediscloud", VersionConstraint: "= 2.20.0"},
+				},
+				Config:            fixture,
 				ConfigVariables:   variables("~*"),
 				ConfigStateChecks: identityChecks(),
 				Check:             checkBoundRuleKeys(t, name+"-user", password, false),
 			},
 			{
 				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
-				Config:                   candidate,
+				Config:                   fixture,
 				ConfigVariables:          variables("~*"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
@@ -74,7 +75,7 @@ func TestAccResourceRedisCloudAclRule_sdkStateCompatibility_boundKeys(t *testing
 			},
 			{
 				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
-				Config:                   candidate,
+				Config:                   fixture,
 				ConfigVariables:          variables("~dummy:*"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
