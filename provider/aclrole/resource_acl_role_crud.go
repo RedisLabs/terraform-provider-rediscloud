@@ -57,22 +57,14 @@ func (r *aclRoleResource) Create(ctx context.Context, req resource.CreateRequest
 	}
 
 	plan.ID = types.StringValue(strconv.Itoa(id))
-
-	if err := waitForAclRoleToSettle(ctx, id, r.client, createTimeout); err != nil {
-		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
-		resp.Diagnostics.AddError("ACL role failed to become active", err.Error())
-		return
-	}
-
-	if notFound := r.readAclRoleIntoModel(ctx, id, &plan, &resp.Diagnostics); notFound {
-		resp.Diagnostics.AddError("ACL role not found", "The ACL role was not found immediately after creation.")
-		return
-	}
+	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	if err := waitForAclRoleToSettle(ctx, id, r.client, createTimeout); err != nil {
+		resp.Diagnostics.AddError("ACL role failed to become active", err.Error())
+	}
 }
 
 func (r *aclRoleResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -96,13 +88,37 @@ func (r *aclRoleResource) Read(ctx context.Context, req resource.ReadRequest, re
 		return
 	}
 
-	if notFound := r.readAclRoleIntoModel(ctx, id, &state, &resp.Diagnostics); notFound {
-		resp.State.RemoveResource(ctx)
+	var role *roles.GetRoleResponse
+	err = retry.RetryContext(ctx, readTimeout, func() *retry.RetryError {
+		var err error
+		role, err = r.client.Client.Roles.Get(ctx, id)
+		if err == nil {
+			return nil
+		}
+		// Roles.Get searches a list that may temporarily omit an existing role.
+		var missing *roles.NotFound
+		if errors.As(err, &missing) {
+			return retry.RetryableError(err)
+		}
+		return retry.NonRetryableError(err)
+	})
+	if err != nil {
+		resp.Diagnostics.AddError("Failed to read ACL role", err.Error())
 		return
 	}
+
+	priorRegions, diags := emptyRegionsFrom(ctx, state.Rule)
+	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	state.Rule, diags = rulesFromAPI(ctx, role.RedisRules, priorRegions)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	state.ID = types.StringValue(strconv.Itoa(id))
+	state.Name = types.StringValue(redis.StringValue(role.Name))
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
@@ -129,38 +145,33 @@ func (r *aclRoleResource) Update(ctx context.Context, req resource.UpdateRequest
 		return
 	}
 
-	if !plan.Name.Equal(state.Name) || !plan.Rule.Equal(state.Rule) {
-		rules, diags := rulesToAPI(ctx, plan.Rule)
+	var request roles.CreateRoleRequest
+	if !plan.Name.Equal(state.Name) {
+		request.Name = plan.Name.ValueStringPointer()
+	}
+	if !plan.Rule.Equal(state.Rule) {
+		request.RedisRules, diags = rulesToAPI(ctx, plan.Rule)
 		resp.Diagnostics.Append(diags...)
 		if resp.Diagnostics.HasError() {
 			return
 		}
-
-		err := r.client.Client.Roles.Update(ctx, id, roles.CreateRoleRequest{
-			Name:       plan.Name.ValueStringPointer(),
-			RedisRules: rules,
-		})
-		if err != nil {
+	}
+	changed := request.Name != nil || request.RedisRules != nil
+	if changed {
+		if err := r.client.Client.Roles.Update(ctx, id, request); err != nil {
 			resp.Diagnostics.AddError("Failed to update ACL role", err.Error())
-			return
-		}
-
-		if err := waitForAclRoleToSettle(ctx, id, r.client, updateTimeout); err != nil {
-			resp.Diagnostics.AddError("ACL role failed to become active", err.Error())
 			return
 		}
 	}
 
 	plan.ID = state.ID
-	if notFound := r.readAclRoleIntoModel(ctx, id, &plan, &resp.Diagnostics); notFound {
-		resp.State.RemoveResource(ctx)
-		return
-	}
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	if resp.Diagnostics.HasError() || !changed {
+		return
+	}
+	if err := waitForAclRoleToSettle(ctx, id, r.client, updateTimeout); err != nil {
+		resp.Diagnostics.AddError("ACL role failed to become active", err.Error())
+	}
 }
 
 func (r *aclRoleResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -211,37 +222,6 @@ func (r *aclRoleResource) ImportState(ctx context.Context, req resource.ImportSt
 	}
 
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
-}
-
-// readAclRoleIntoModel maps the API role onto the model and reports whether it no longer exists.
-func (r *aclRoleResource) readAclRoleIntoModel(ctx context.Context, id int, model *AclRoleResourceModel, diags *diag.Diagnostics) (notFound bool) {
-	role, err := r.client.Client.Roles.Get(ctx, id)
-	if err != nil {
-		notFoundErr := &roles.NotFound{}
-		if errors.As(err, &notFoundErr) {
-			return true
-		}
-		diags.AddError("Failed to read ACL role", err.Error())
-		return false
-	}
-
-	priorRegions, priorDiags := emptyRegionsFrom(ctx, model.Rule)
-	diags.Append(priorDiags...)
-	if diags.HasError() {
-		return false
-	}
-
-	rules, rulesDiags := rulesFromAPI(ctx, role.RedisRules, priorRegions)
-	diags.Append(rulesDiags...)
-	if diags.HasError() {
-		return false
-	}
-
-	model.ID = types.StringValue(strconv.Itoa(id))
-	model.Name = types.StringValue(redis.StringValue(role.Name))
-	model.Rule = rules
-
-	return false
 }
 
 type ruleDatabaseKey struct {
