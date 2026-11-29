@@ -1,6 +1,7 @@
 package pro_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/config"
@@ -39,7 +40,12 @@ func TestAccDataSourceRedisCloudProDatabase_basic(t *testing.T) {
 			resource.TestCheckResourceAttr(name, "replication", "false"),
 			resource.TestCheckResourceAttr(name, "throughput_measurement_by", "operations-per-second"),
 			resource.TestCheckResourceAttr(name, "throughput_measurement_value", "1000"),
-			resource.TestCheckResourceAttr(name, "password", password),
+			resource.TestCheckResourceAttrWith(name, "password", func(actual string) error {
+				if actual != password {
+					return errors.New("database password mismatch")
+				}
+				return nil
+			}),
 			resource.TestCheckResourceAttr(name, "enable_passwordless", "false"),
 			resource.TestCheckResourceAttrSet(name, "public_endpoint"),
 			resource.TestCheckResourceAttrSet(name, "private_endpoint"),
