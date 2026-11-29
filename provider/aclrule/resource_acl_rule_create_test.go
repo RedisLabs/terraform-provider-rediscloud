@@ -1,13 +1,19 @@
 package aclrule_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"testing"
+	"testing/synctest"
+	"time"
 
+	"github.com/RedisLabs/rediscloud-go-api/redis"
+	"github.com/RedisLabs/rediscloud-go-api/service/access_control_lists/redis_rules"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stretchr/testify/require"
@@ -16,86 +22,154 @@ import (
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/testhelpers"
 )
 
+func newTestACLRuleResource(t *testing.T, fake *testhelpers.FakeAPI) (resource.Resource, schema.Schema) {
+	t.Helper()
+	r := aclrule.NewAclRuleResource()
+	var configured resource.ConfigureResponse
+	r.(resource.ResourceWithConfigure).Configure(t.Context(), resource.ConfigureRequest{ProviderData: testhelpers.NewAPIClient(t, fake)}, &configured)
+	require.Empty(t, configured.Diagnostics)
+	var def resource.SchemaResponse
+	r.Schema(t.Context(), resource.SchemaRequest{}, &def)
+	require.Empty(t, def.Diagnostics)
+	return r, def.Schema
+}
+
+func aclRuleList(id int, name, rule, status string) redis_rules.ListRedisRulesResponse {
+	return redis_rules.ListRedisRulesResponse{RedisRules: []*redis_rules.GetRedisRuleResponse{{
+		ID: redis.Int(id), Name: redis.String(name), ACL: redis.String(rule), Status: redis.String(status),
+	}}}
+}
+
+func createRulePlan(t *testing.T, def schema.Schema, name, rule string) (tfsdk.Plan, aclrule.AclRuleResourceModel) {
+	t.Helper()
+	model := aclrule.AclRuleResourceModel{
+		ID: types.StringUnknown(), Name: types.StringValue(name), Rule: types.StringValue(rule),
+		Timeouts: timeouts.Value{Object: types.ObjectNull(def.Blocks["timeouts"].Type().(timeouts.Type).AttrTypes)},
+	}
+	plan := tfsdk.Plan{Schema: def}
+	require.Empty(t, plan.Set(t.Context(), &model))
+	return plan, model
+}
+
 func TestAclRuleCreateState(t *testing.T) {
-	active := map[string]any{"redisRules": []map[string]any{{"id": 42, "status": "active", "name": "test-rule", "acl": "+@all"}}}
-	absent := map[string]any{"redisRules": []any{}}
+	active := ruleListRead{list: aclRuleList(42, "test-rule", "+@all", redis_rules.StatusActive)}
+	pending := ruleListRead{list: aclRuleList(42, "test-rule", "+@all", redis_rules.StatusPending)}
+	stale := ruleListRead{list: aclRuleList(42, "stale-name", "+@read", redis_rules.StatusActive)}
 	rejected := testhelpers.StatusError{Code: http.StatusBadRequest, Body: map[string]string{"description": "request rejected"}}
-
-	for _, tc := range []struct {
-		name       string
-		postError  error
-		reads      []any
-		diagnostic string
+	failedRead := ruleListRead{err: rejected}
+	tests := []struct {
+		name      string
+		postError error
+		reads     []ruleListRead
+		success   bool
+		wantError string
+		wantID    string
 	}{
-		{name: "rejected create", postError: rejected, diagnostic: "Failed to create ACL rule"},
-		{name: "readiness check fails", reads: []any{rejected}, diagnostic: "ACL rule failed to become active"},
-		{name: "rule absent on final read", reads: []any{active, absent}, diagnostic: "ACL rule not found"},
-		{name: "final read fails", reads: []any{active, rejected}, diagnostic: "Failed to read ACL rule"},
-		{name: "successful create", reads: []any{active, active}},
-	} {
+		// Successful creates.
+		{name: "active on first read", reads: []ruleListRead{active}, success: true, wantID: "42"},
+		{name: "pending becomes active", reads: []ruleListRead{pending, active}, success: true, wantID: "42"},
+		{name: "stale active rule preserves configured values", reads: []ruleListRead{stale}, success: true, wantID: "42"},
+		// Failed creates.
+		{name: "POST rejected", postError: rejected, wantError: "Failed to create ACL rule"},
+		{name: "readiness check fails", reads: []ruleListRead{failedRead}, wantError: "ACL rule failed to become active", wantID: "42"},
+	}
+	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
 			fake := testhelpers.NewFakeAPI()
-			creates, reads := 0, 0
-			var payload map[string]string
-			fake.Handle("POST /acl/redisRules", func(req *http.Request) (any, error) {
-				creates++
-				if err := json.NewDecoder(req.Body).Decode(&payload); err != nil {
-					return nil, err
-				}
-				if tc.postError != nil {
-					return nil, tc.postError
-				}
-				return fake.RegisterTask("createRedisRule", 42), nil
-			})
-			fake.Handle("GET /acl/redisRules", func(*http.Request) (any, error) {
-				reads++
-				if reads > len(tc.reads) {
-					return nil, fmt.Errorf("unexpected rule read %d", reads)
-				}
-				result := tc.reads[reads-1]
-				if err, ok := result.(error); ok {
-					return nil, err
-				}
-				return result, nil
-			})
-
-			ctx := t.Context()
-			r := aclrule.NewAclRuleResource()
-			var configured resource.ConfigureResponse
-			r.(resource.ResourceWithConfigure).Configure(ctx, resource.ConfigureRequest{ProviderData: testhelpers.NewAPIClient(t, fake)}, &configured)
-			require.Empty(t, configured.Diagnostics)
-			var schema resource.SchemaResponse
-			r.Schema(ctx, resource.SchemaRequest{}, &schema)
-			require.Empty(t, schema.Diagnostics)
-			plan := tfsdk.Plan{Schema: schema.Schema}
-			model := aclrule.AclRuleResourceModel{
-				ID:       types.StringUnknown(),
-				Name:     types.StringValue("test-rule"),
-				Rule:     types.StringValue("+@all"),
-				Timeouts: timeouts.Value{Object: types.ObjectNull(schema.Schema.Blocks["timeouts"].Type().(timeouts.Type).AttrTypes)},
-			}
-			require.Empty(t, plan.Set(ctx, &model))
-			response := resource.CreateResponse{State: tfsdk.State{Schema: schema.Schema}}
+			fixture := newRuleCreateFixture(fake, tc.postError, tc.reads)
+			r, def := newTestACLRuleResource(t, fake)
+			plan, wantState := createRulePlan(t, def, "test-rule", "+@all")
+			response := resource.CreateResponse{State: tfsdk.State{Schema: def}}
 			r.Create(ctx, resource.CreateRequest{Plan: plan}, &response)
 
-			require.Equal(t, 1, creates)
-			require.Equal(t, map[string]string{"name": "test-rule", "redisRule": "+@all"}, payload)
+			requests, reads := fixture.calls()
+			require.Equal(t, []map[string]string{{"name": "test-rule", "redisRule": "+@all"}}, requests)
 			require.Equal(t, len(tc.reads), reads)
-			if tc.diagnostic == "" {
-				require.Empty(t, response.Diagnostics)
-			} else {
-				require.Len(t, response.Diagnostics.Errors(), 1)
-				require.Equal(t, tc.diagnostic, response.Diagnostics.Errors()[0].Summary())
-			}
-			if tc.postError != nil {
+			if tc.wantID == "" {
 				require.True(t, response.State.Raw.IsNull())
+			} else {
+				require.False(t, response.State.Raw.IsNull(), "Create must retain the ID returned by the API")
+				var got aclrule.AclRuleResourceModel
+				require.Empty(t, response.State.Get(ctx, &got))
+				wantState.ID = types.StringValue(tc.wantID)
+				require.Equal(t, wantState, got)
+			}
+			if tc.success {
+				require.Empty(t, response.Diagnostics)
 				return
 			}
-			require.False(t, response.State.Raw.IsNull(), "create lost state after CAPI returned rule ID 42")
-			var state aclrule.AclRuleResourceModel
-			require.Empty(t, response.State.Get(ctx, &state))
-			model.ID = types.StringValue("42")
-			require.Equal(t, model, state)
+			require.Len(t, response.Diagnostics.Errors(), 1)
+			require.Equal(t, tc.wantError, response.Diagnostics.Errors()[0].Summary())
 		})
 	}
+}
+
+type ruleCreateFixture struct {
+	fake     *testhelpers.FakeAPI
+	requests []map[string]string
+	reads    int
+}
+
+// Each list request consumes one scripted response. Any extra request is a test failure.
+func newRuleCreateFixture(fake *testhelpers.FakeAPI, postError error, reads []ruleListRead) *ruleCreateFixture {
+	f := &ruleCreateFixture{fake: fake}
+	create := func(req *http.Request) (any, error) {
+		var payload map[string]string
+		if err := json.NewDecoder(req.Body).Decode(&payload); err != nil {
+			return nil, err
+		}
+		f.requests = append(f.requests, payload)
+		if postError != nil {
+			return nil, postError
+		}
+		return fake.RegisterTask("createRedisRule", 42), nil
+	}
+	list := func(*http.Request) (any, error) {
+		f.reads++
+		if f.reads > len(reads) {
+			return nil, fmt.Errorf("unexpected rule read %d", f.reads)
+		}
+		reply := reads[f.reads-1]
+		return reply.list, reply.err
+	}
+	fake.Handle("POST /acl/redisRules", create)
+	fake.Handle("GET /acl/redisRules", list)
+	return f
+}
+
+func (f *ruleCreateFixture) calls() (requests []map[string]string, reads int) {
+	f.fake.WithHandlersPaused(func() { requests, reads = f.requests, f.reads })
+	return requests, reads
+}
+
+func TestAclRuleCreateTaskTimesOutBeforeReturningResourceID(t *testing.T) {
+	// Fake time exercises the real SDK polling deadline. See https://go.dev/blog/synctest.
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		fake := testhelpers.NewFakeAPI()
+		fixture := newRuleCreateFixture(fake, nil, nil)
+		polls := 0
+		taskReceived := func(*http.Request) (any, error) {
+			polls++
+			return map[string]string{"taskId": "task-1", "status": "received"}, nil
+		}
+		fake.Handle("GET /tasks/task-1", taskReceived)
+
+		r, def := newTestACLRuleResource(t, fake)
+		plan, _ := createRulePlan(t, def, "queued-rule", "+@read")
+		response := resource.CreateResponse{State: tfsdk.State{Schema: def}}
+		r.Create(ctx, resource.CreateRequest{Plan: plan}, &response)
+
+		requests, reads := fixture.calls()
+		require.Equal(t, []map[string]string{{"name": "queued-rule", "redisRule": "+@read"}}, requests)
+		fake.WithHandlersPaused(func() { require.Greater(t, polls, 1) })
+		require.Zero(t, reads)
+		require.Len(t, response.Diagnostics.Errors(), 1)
+		require.Equal(t, "Failed to create ACL rule", response.Diagnostics.Errors()[0].Summary())
+		require.Contains(t, response.Diagnostics.Errors()[0].Detail(), context.DeadlineExceeded.Error())
+		require.True(t, response.State.Raw.IsNull())
+	})
 }
