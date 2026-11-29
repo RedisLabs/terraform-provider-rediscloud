@@ -38,8 +38,7 @@ class DispatchWaitTest(unittest.TestCase):
                     "FAKE_GH_CALLS": str(self.calls),
                 },
             ),
-            patch.object(wait.time, "monotonic", lambda: self.clock),
-            patch.object(wait.time, "sleep", self.advance),
+            patch.object(wait, "time", monotonic=lambda: self.clock, sleep=self.advance),
         ]
         for patcher in patchers:
             patcher.start()
