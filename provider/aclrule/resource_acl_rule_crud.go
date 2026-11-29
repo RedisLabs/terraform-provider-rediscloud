@@ -56,20 +56,7 @@ func (r *aclRuleResource) Create(ctx context.Context, req resource.CreateRequest
 
 	if err := waitForAclRuleToBeActive(ctx, id, r.client, createTimeout); err != nil {
 		resp.Diagnostics.AddError("ACL rule failed to become active", err.Error())
-		return
 	}
-
-	if err := r.readAclRuleIntoModel(ctx, id, &plan); err != nil {
-		var missing *redis_rules.NotFound
-		if errors.As(err, &missing) {
-			resp.Diagnostics.AddError("ACL rule not found", "The ACL rule was not found immediately after creation.")
-		} else {
-			resp.Diagnostics.AddError("Failed to read ACL rule", err.Error())
-		}
-		return
-	}
-
-	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
 func (r *aclRuleResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -123,14 +110,14 @@ func (r *aclRuleResource) Update(ctx context.Context, req resource.UpdateRequest
 		return
 	}
 
-	if !plan.Name.Equal(state.Name) || !plan.Rule.Equal(state.Rule) {
-		request := redis_rules.CreateRedisRuleRequest{
-			RedisRule: plan.Rule.ValueStringPointer(),
-		}
-		if !plan.Name.Equal(state.Name) {
-			request.Name = plan.Name.ValueStringPointer()
-		}
-
+	var request redis_rules.CreateRedisRuleRequest
+	if !plan.Name.Equal(state.Name) {
+		request.Name = plan.Name.ValueStringPointer()
+	}
+	if !plan.Rule.Equal(state.Rule) {
+		request.RedisRule = plan.Rule.ValueStringPointer()
+	}
+	if request.Name != nil || request.RedisRule != nil {
 		if err := r.client.Client.RedisRules.Update(ctx, id, request); err != nil {
 			resp.Diagnostics.AddError("Failed to update ACL rule", err.Error())
 			return
@@ -138,16 +125,10 @@ func (r *aclRuleResource) Update(ctx context.Context, req resource.UpdateRequest
 
 		if err := waitForAclRuleToBeActive(ctx, id, r.client, updateTimeout); err != nil {
 			resp.Diagnostics.AddError("ACL rule failed to become active", err.Error())
-			return
 		}
 	}
 
 	plan.ID = state.ID
-	if err := r.refreshManagedAclRule(ctx, id, &plan, updateTimeout); err != nil {
-		resp.Diagnostics.AddError("Failed to read ACL rule", err.Error())
-		return
-	}
-
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -225,7 +206,7 @@ func (r *aclRuleResource) readAclRuleIntoModel(ctx context.Context, id int, mode
 
 func waitForAclRuleToBeActive(ctx context.Context, id int, c *client.ApiClient, timeout time.Duration) error {
 	wait := &retry.StateChangeConf{
-		PollInterval: c.WaitPollInterval(0),
+		PollInterval: c.WaitPollInterval(10 * time.Second),
 		Delay:        c.WaitDelay(5 * time.Second),
 		Pending:      []string{redis_rules.StatusPending},
 		Target:       []string{redis_rules.StatusActive},
