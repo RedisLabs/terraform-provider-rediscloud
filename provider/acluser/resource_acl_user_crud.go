@@ -10,7 +10,6 @@ import (
 
 	"github.com/RedisLabs/rediscloud-go-api/redis"
 	"github.com/RedisLabs/rediscloud-go-api/service/access_control_lists/users"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -51,22 +50,14 @@ func (r *aclUserResource) Create(ctx context.Context, req resource.CreateRequest
 	}
 
 	plan.ID = types.StringValue(strconv.Itoa(id))
-
-	if err := waitForAclUserToSettle(ctx, id, r.client, createTimeout); err != nil {
-		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
-		resp.Diagnostics.AddError("ACL user failed to become active", err.Error())
-		return
-	}
-
-	if notFound := r.readAclUserIntoModel(ctx, id, &plan, &resp.Diagnostics); notFound {
-		resp.Diagnostics.AddError("ACL user not found", "The ACL user was not found immediately after creation.")
-		return
-	}
+	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	if err := waitForAclUserToSettle(ctx, id, r.client, createTimeout); err != nil {
+		resp.Diagnostics.AddError("ACL user failed to become active", err.Error())
+	}
 }
 
 func (r *aclUserResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -90,11 +81,8 @@ func (r *aclUserResource) Read(ctx context.Context, req resource.ReadRequest, re
 		return
 	}
 
-	if notFound := r.readAclUserIntoModel(ctx, id, &state, &resp.Diagnostics); notFound {
-		resp.State.RemoveResource(ctx)
-		return
-	}
-	if resp.Diagnostics.HasError() {
+	if err := r.refreshManagedAclUser(ctx, id, &state, readTimeout); err != nil {
+		resp.Diagnostics.AddError("Failed to read ACL user", err.Error())
 		return
 	}
 
@@ -123,32 +111,35 @@ func (r *aclUserResource) Update(ctx context.Context, req resource.UpdateRequest
 		return
 	}
 
-	if !plan.Role.Equal(state.Role) || !plan.Password.Equal(state.Password) {
-		err := r.client.Client.Users.Update(ctx, id, users.UpdateUserRequest{
-			Role:     plan.Role.ValueStringPointer(),
-			Password: plan.Password.ValueStringPointer(),
-		})
-		if err != nil {
-			resp.Diagnostics.AddError("Failed to update ACL user", err.Error())
-			return
-		}
-
-		if err := waitForAclUserToSettle(ctx, id, r.client, updateTimeout); err != nil {
-			resp.Diagnostics.AddError("ACL user failed to become active", err.Error())
-			return
-		}
-	}
-
 	plan.ID = state.ID
-	if notFound := r.readAclUserIntoModel(ctx, id, &plan, &resp.Diagnostics); notFound {
-		resp.State.RemoveResource(ctx)
+	roleChanged := !plan.Role.Equal(state.Role)
+	passwordChanged := !plan.Password.Equal(state.Password)
+	if !roleChanged && !passwordChanged {
+		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 		return
 	}
-	if resp.Diagnostics.HasError() {
+
+	// CAPI requires the password key on a role edit. SM treats an empty string
+	// as "keep the current password", including for an imported user.
+	request := users.UpdateUserRequest{Password: redis.String("")}
+	if passwordChanged {
+		request.Password = redis.String(plan.Password.ValueString())
+	}
+	if roleChanged {
+		request.Role = plan.Role.ValueStringPointer()
+	}
+	if err := r.client.Client.Users.Update(ctx, id, request); err != nil {
+		resp.Diagnostics.AddError("Failed to update ACL user", err.Error())
 		return
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if err := waitForAclUserToSettle(ctx, id, r.client, updateTimeout); err != nil {
+		resp.Diagnostics.AddError("ACL user failed to become active", err.Error())
+	}
 }
 
 func (r *aclUserResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -201,24 +192,22 @@ func (r *aclUserResource) ImportState(ctx context.Context, req resource.ImportSt
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
 
-// readAclUserIntoModel maps the API user onto the model and reports whether it no longer exists.
-// The API never returns the password, so the model keeps its configured or prior value.
-func (r *aclUserResource) readAclUserIntoModel(ctx context.Context, id int, model *AclUserResourceModel, diags *diag.Diagnostics) (notFound bool) {
-	user, err := r.client.Client.Users.Get(ctx, id)
-	if err != nil {
-		notFoundErr := &users.NotFound{}
-		if errors.As(err, &notFoundErr) {
-			return true
+func (r *aclUserResource) refreshManagedAclUser(ctx context.Context, id int, model *AclUserResourceModel, timeout time.Duration) error {
+	return retry.RetryContext(ctx, timeout, func() *retry.RetryError {
+		user, err := r.client.Client.Users.Get(ctx, id)
+		if err != nil {
+			var missing *users.NotFound
+			if errors.As(err, &missing) {
+				return retry.RetryableError(err)
+			}
+			return retry.NonRetryableError(err)
 		}
-		diags.AddError("Failed to read ACL user", err.Error())
-		return false
-	}
-
-	model.ID = types.StringValue(strconv.Itoa(id))
-	model.Name = types.StringValue(redis.StringValue(user.Name))
-	model.Role = types.StringValue(redis.StringValue(user.Role))
-
-	return false
+		// The API never returns the password. Keep the value recorded in state.
+		model.ID = types.StringValue(strconv.Itoa(id))
+		model.Name = types.StringValue(redis.StringValue(user.Name))
+		model.Role = types.StringValue(redis.StringValue(user.Role))
+		return nil
+	})
 }
 
 // waitForAclUserToSettle waits twice because ACL users flip between active and pending a few

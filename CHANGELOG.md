@@ -11,8 +11,8 @@
 - Raised the Go toolchain to 1.26.11 to pick up the fix for GO-2026-6859 in `net/http`.
 - Upgraded `rediscloud-go-api` from 0.53.0 to 0.54.0. GET requests to the API are now retried on connection resets and Cloudflare 520-524 responses, which made acceptance tests flaky.
 - Migrated `rediscloud_acl_role` data source from Terraform SDK v2 to the Terraform Plugin Framework with no schema changes.
-- Migrated `rediscloud_acl_rule` resource from Terraform SDK v2 to the Terraform Plugin Framework with no schema changes.
-- Migrated `rediscloud_acl_user` resource from Terraform SDK v2 to the Terraform Plugin Framework with no schema changes. A user whose creation times out before it becomes active is now kept in state instead of being orphaned.
+- Migrated `rediscloud_acl_rule` to the Terraform Plugin Framework. Previously, a missing rule was removed from state and the next plan could recreate it. Refresh now retries a missing rule to allow for stale API results. If it remains missing, Terraform reports an error and retains the ID so that a rule deleted outside Terraform is not silently recreated.
+- Migrated `rediscloud_acl_user` resource from Terraform SDK v2 to the Terraform Plugin Framework with no schema changes. Create retains the user ID if a subsequent readiness check fails. SDKv2 removed a missing user from state, allowing the next plan to recreate it. Refresh now retries a missing user and fails while retaining the ID if the user remains absent, so an out-of-band deletion does not silently lead to recreation.
 - Migrated `rediscloud_acl_role` resource from Terraform SDK v2 to the Terraform Plugin Framework. Attributes are unchanged; the required `rule` and `rule.database` blocks are now enforced by validators instead of schema `MinItems`, so the error messages differ. Existing state moves to schema version 1, which 2.20.0 and earlier cannot read, and an empty `rule.database.regions` that SDK v2 stored for an omitted argument becomes null, so an omitted `regions` gives an empty plan. A configuration that sets `regions = []` shows an in-place update once, which sends the same rule to the API.
 
 ## 2.20.0 (4th November 2026)
