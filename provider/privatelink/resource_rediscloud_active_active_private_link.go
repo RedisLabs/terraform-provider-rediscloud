@@ -40,7 +40,7 @@ func ResourceRedisCloudActiveActivePrivateLink() *schema.Resource {
 
 		Schema: map[string]*schema.Schema{
 			"subscription_id": {
-				Description: "The ID of the Pro subscription to attach",
+				Description: "The ID of the Active-Active subscription to attach",
 				Type:        schema.TypeString,
 				Required:    true,
 				ForceNew:    true,

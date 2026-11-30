@@ -95,6 +95,18 @@ break an existing workflow must state both what changes and why the new behavior
 is intentional. Describe the user-visible impact and any action users must take.
 A fact-only entry is not sufficient.
 
+## Verify resource deletion
+
+Confirm asynchronous deletion through the resource's own API before removing it
+from Terraform state. Task completion and parent readiness do not prove that the
+resource is gone. Keep the resource in state if verification fails or times out
+so Terraform can retry deletion. Use the configured Delete timeout for the request
+and every subsequent wait.
+
+Include an explicit final deletion step in resource acceptance tests. Verify
+absence through the resource's API while any parent resources still exist.
+Parent cleanup can hide an incomplete child deletion.
+
 ## Branches and pull requests
 
 Base ordinary work on the newest active `release/<x.y.z>` branch and target the
