@@ -2,6 +2,7 @@ package pro_test
 
 import (
 	"net/http"
+	"regexp"
 	"testing"
 
 	"github.com/RedisLabs/rediscloud-go-api/redis"
@@ -113,6 +114,26 @@ func TestUnitDataSourceRedisCloudProSubscriptions_filtered(t *testing.T) {
 					resource.TestCheckResourceAttr(proSubscriptionsDataSourceName, "subscriptions.1.id", "40"),
 					resource.TestCheckResourceAttr(proSubscriptionsDataSourceName, "subscriptions.1.name", "matching-subscription"),
 				),
+			},
+		},
+	})
+}
+
+func TestUnitDataSourceRedisCloudProSubscriptions_rejectsEmptyNameFilter(t *testing.T) {
+	fake := testhelpers.NewFakeAPI()
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV5ProviderFactories: testhelpers.FrameworkDataSourceProviderFactories(
+			testhelpers.NewAPIClient(t, fake),
+			pro.NewProSubscriptionsDataSource,
+		),
+		Steps: []resource.TestStep{
+			{
+				ConfigFile: config.StaticFile("testdata/unit/pro_subscriptions_filtered.tf"),
+				ConfigVariables: config.Variables{
+					"subscription_name": config.StringVariable(""),
+				},
+				ExpectError: regexp.MustCompile("string length must be at least 1"),
 			},
 		},
 	})

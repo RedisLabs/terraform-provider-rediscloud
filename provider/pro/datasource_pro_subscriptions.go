@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/client"
@@ -78,8 +80,11 @@ func (d *proSubscriptionsDataSource) Schema(_ context.Context, _ datasource.Sche
 				Description: "Optional filters that narrow the returned subscriptions. Omit to return every pro subscription.",
 				Attributes: map[string]schema.Attribute{
 					"name": schema.StringAttribute{
-						Description: "If specified, only subscriptions with this exact name are returned.",
+						Description: "If specified, only subscriptions with this exact name are returned. The name must not be empty.",
 						Optional:    true,
+						Validators: []validator.String{
+							stringvalidator.LengthAtLeast(1),
+						},
 					},
 				},
 			},
