@@ -179,6 +179,15 @@ jobs:
       create_account_sleep_seconds: 360
     secrets: inherit
 
+  testacc-private-link:
+    name: Acceptance Tests (PrivateLink)
+    needs: [pre-test]
+    uses: ./.github/workflows/testacc.yml
+    with:
+      test_pattern: '^TestAccResourceRedisCloud(ActiveActive)?PrivateLink_CRUDI$'
+      create_account_sleep_seconds: 390
+    secrets: inherit
+
   status:
     name: Status
     runs-on: ubuntu-latest
@@ -197,6 +206,7 @@ jobs:
       - testacc-block-public-endpoints
       - testacc-agent-memory
       - testacc-acl
+      - testacc-private-link
     if: always()
     steps:
       - name: Check CI status
