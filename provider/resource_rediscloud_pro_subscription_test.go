@@ -651,19 +651,18 @@ func TestAccResourceRedisCloudProSubscription_PublicEndpointAccess(t *testing.T)
 
 func TestRedisCloudProSubscriptionMultiAZPlan(t *testing.T) {
 	cases := []struct {
-		name                   string
-		resourceID             string
-		status                 string
-		previousName           string
-		plannedName            string
-		rejectSubscriptionRead bool
-		previousMultiAZ        bool
-		plannedMultiAZ         bool
-		previousCreationPlan   bool
-		plannedCreationPlan    bool
-		wantReplacement        bool
-		wantChanges            map[string]*sdkterraform.ResourceAttrDiff
-		wantError              string
+		name                 string
+		resourceID           string
+		status               string
+		previousName         string
+		plannedName          string
+		previousMultiAZ      bool
+		plannedMultiAZ       bool
+		previousCreationPlan bool
+		plannedCreationPlan  bool
+		wantReplacement      bool
+		wantChanges          map[string]*sdkterraform.ResourceAttrDiff
+		wantError            string
 	}{
 		{
 			name: "active subscription enables Multi-AZ", resourceID: "123", status: "active",
@@ -692,15 +691,6 @@ func TestRedisCloudProSubscriptionMultiAZPlan(t *testing.T) {
 			previousMultiAZ: true, plannedMultiAZ: true,
 			previousCreationPlan: true, plannedCreationPlan: true,
 			wantReplacement: false, wantChanges: map[string]*sdkterraform.ResourceAttrDiff{}, wantError: "",
-		},
-		{
-			name: "rename without a creation plan", rejectSubscriptionRead: true, resourceID: "123", status: "active",
-			previousName: "example", plannedName: "renamed",
-			previousMultiAZ: true, plannedMultiAZ: true,
-			previousCreationPlan: false, plannedCreationPlan: false,
-			wantReplacement: false,
-			wantChanges:     map[string]*sdkterraform.ResourceAttrDiff{"name": {Old: "example", New: "renamed"}},
-			wantError:       "",
 		},
 		{
 			name: "enabling Multi-AZ requires the removed creation plan", resourceID: "123", status: "active",
@@ -742,9 +732,6 @@ func TestRedisCloudProSubscriptionMultiAZPlan(t *testing.T) {
 
 			fake := testhelpers.NewFakeAPI()
 			fake.Handle("GET /subscriptions/123", func(_ *http.Request) (any, error) {
-				if tc.rejectSubscriptionRead {
-					t.Error("unexpected subscription GET while planning a rename")
-				}
 				return map[string]any{"id": 123, "status": tc.status}, nil
 			})
 			diff, err := res.Diff(context.Background(), data.State(), sdkterraform.NewResourceConfigRaw(planned), testhelpers.NewAPIClient(t, fake))
@@ -767,6 +754,34 @@ func TestRedisCloudProSubscriptionMultiAZPlan(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Keep this rename diff separate because its API fixture must reject subscription
+// lookups. Planning a name-only change does not need subscription status.
+func TestRedisCloudProSubscriptionRenamePlanWithoutSubscriptionRead(t *testing.T) {
+	res := pro.ResourceRedisCloudProSubscription()
+	previous := proSubscriptionPlanConfig("example", "us-east-1", true, false, 1)
+	planned := proSubscriptionPlanConfig("renamed", "us-east-1", true, false, 1)
+	data := schema.TestResourceDataRaw(t, res.Schema, previous)
+	data.SetId("123")
+
+	// Intentionally register no handlers so any API call during rename planning
+	// returns an error and fails the test.
+	api := testhelpers.NewAPIClient(t, testhelpers.NewFakeAPI())
+	diff, err := res.Diff(context.Background(), data.State(), sdkterraform.NewResourceConfigRaw(planned), api)
+	require.NoError(t, err)
+	require.NotNil(t, diff)
+	require.False(t, diff.RequiresNew())
+
+	changes := map[string]*sdkterraform.ResourceAttrDiff{}
+	for key, attr := range diff.Attributes {
+		if !attr.NewComputed {
+			changes[key] = attr
+		}
+	}
+	require.Equal(t, map[string]*sdkterraform.ResourceAttrDiff{
+		"name": {Old: "example", New: "renamed"},
+	}, changes)
 }
 
 func TestRedisCloudProSubscriptionReplacementPlan(t *testing.T) {
