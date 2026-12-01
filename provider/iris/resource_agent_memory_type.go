@@ -1,6 +1,7 @@
 package iris
 
 import (
+	"fmt"
 	"strings"
 	"sync"
 
@@ -106,7 +107,9 @@ func (r *agentMemoryTypeResource) Read(ctx context.Context, req resource.ReadReq
 
 	current, err := r.read(ctx, &data)
 	if client.IrisNotFound(err) {
-		resp.State.RemoveResource(ctx)
+		removeMissingFromState(ctx, resp, "Iris memory type not found",
+			fmt.Sprintf("The memory type %q in store %q", data.Name.ValueString(), data.StoreID.ValueString()),
+			"If the whole store was deleted, the next plan creates both again. If only the type was deleted, Iris permanently retires its name in that store, so creating it again fails; configure a new name.")
 		return
 	}
 	if err != nil {

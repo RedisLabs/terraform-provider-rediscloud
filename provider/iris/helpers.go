@@ -21,6 +21,16 @@ const (
 	defaultReadTimeout      = 5 * time.Minute
 )
 
+// removeMissingFromState drops from state an object that Iris no longer has, so
+// the next plan creates it again, and says so. Without the warning Terraform
+// reports only that the object "has changed outside of Terraform", which does not
+// say why the plan wants to create a new one or what that means for its users.
+// consequence is the part of the message that differs per resource.
+func removeMissingFromState(ctx context.Context, resp *resource.ReadResponse, summary, subject, consequence string) {
+	resp.Diagnostics.AddWarning(summary, fmt.Sprintf("%s no longer exists in Iris, so Terraform removed it from state. %s", subject, consequence))
+	resp.State.RemoveResource(ctx)
+}
+
 // State must be fully known, even after a failed follow-up read. Use Terraform's
 // value traversal so new computed fields and nested values need no field list.
 func saveState(ctx context.Context, state *tfsdk.State, data any) diag.Diagnostics {
