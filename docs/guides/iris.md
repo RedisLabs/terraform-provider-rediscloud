@@ -235,8 +235,22 @@ Each resource creates an independent key with a new subject identity.
 
 `flush_on_delete` defaults to `false`, retaining short-term sessions when the
 store is removed. Set it to `true` to request deletion of those sessions.
-Long-term memories are retained by the service in either case. A resource
-already missing from the service is removed from Terraform state.
+Long-term memories are retained by the service in either case.
+
+## Resources deleted outside Terraform
+
+A store, memory type or API key that Iris no longer has is removed from Terraform
+state during refresh, with a warning, and the next plan creates it again. Iris
+also deletes an API key when it expires, so a missing key may not have been
+deleted by anyone.
+
+- A recreated store has a new ID, and Terraform does not restore the deleted
+  store's data. Anything outside Terraform that uses the old ID must switch to
+  the new one.
+- A memory type deleted on its own cannot be created again, because Iris retires
+  its name in that store. Configure a new name. If the whole store was deleted,
+  the plan creates the store and its types again.
+- A recreated API key has a new token that its consumers must switch to.
 
 ## Redis Cloud gateway authentication
 
