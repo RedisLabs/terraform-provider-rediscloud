@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -100,7 +101,10 @@ func (r *identityAPIKeyResource) Read(ctx context.Context, req resource.ReadRequ
 
 	current, err := r.read(ctx, &data)
 	if client.IrisNotFound(err) {
-		resp.State.RemoveResource(ctx)
+		// Iris also deletes a key when it expires, so the key may not have been deleted by anyone.
+		removeMissingFromState(ctx, resp, "Iris API key not found",
+			"The API key "+strconv.Quote(data.ID.ValueString()),
+			"It was deleted or it expired, because Iris deletes expired keys. The next plan creates a new key with a new token that its consumers must switch to. If `expires_at` is a fixed timestamp that has passed, set a future one first, because Iris rejects a past expiry at creation.")
 		return
 	}
 	if err != nil {

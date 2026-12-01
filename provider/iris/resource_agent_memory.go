@@ -110,7 +110,9 @@ func (r *agentMemoryResource) Read(ctx context.Context, req resource.ReadRequest
 
 	current, err := r.read(ctx, &data, false)
 	if client.IrisNotFound(err) {
-		resp.State.RemoveResource(ctx)
+		removeMissingFromState(ctx, resp, "Iris memory store not found",
+			fmt.Sprintf("The store %q", data.ID.ValueString()),
+			"The next plan creates a new store with a new ID. Terraform does not restore the deleted store's data, and anything outside Terraform that uses the old ID must switch to the new one.")
 		return
 	}
 	if err != nil {
