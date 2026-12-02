@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"net/http"
-	"net/url"
 	"sync"
 	"syscall"
 	"time"
@@ -41,8 +39,8 @@ func (r *agentMemoryResource) Create(ctx context.Context, req resource.CreateReq
 		return
 	}
 	body := agentMemoryCreateRequest{Database: memoryDatabase{DatabaseID: config.DatabaseID.ValueString()}, CustomMemoryTypes: customTypes, ExtractionStrategy: optionalString(config.ExtractionStrategy), agentMemorySettings: settings}
-	var created agentMemoryResponse
-	if err := r.client.Do(ctx, http.MethodPost, "/iris/v1/agent-memory/stores", nil, body, &created); err != nil {
+	created, err := createAgentMemoryStore(ctx, r.client, body)
+	if err != nil {
 		resp.Diagnostics.AddError("Failed to create Iris resource", err.Error())
 		return
 	}
@@ -111,7 +109,7 @@ func (r *agentMemoryResource) Update(ctx context.Context, req resource.UpdateReq
 		resp.Diagnostics.Append(saveState(ctx, &resp.State, &previous)...)
 		return
 	}
-	if err := r.client.Do(ctx, "PATCH", "/iris/v1/agent-memory/stores/"+escaped(data.ID), nil, body, nil); err != nil {
+	if err := updateAgentMemoryStore(ctx, r.client, data.ID, body); err != nil {
 		resp.Diagnostics.AddError("Failed to update Iris resource", err.Error())
 		return
 	}
@@ -133,23 +131,14 @@ func (r *agentMemoryResource) Delete(ctx context.Context, req resource.DeleteReq
 		return
 	}
 
-	query := url.Values{}
-	query.Set("flush", fmt.Sprint(data.FlushOnDelete.ValueBool()))
-	if err := r.client.Do(ctx, http.MethodDelete, "/iris/v1/agent-memory/stores/"+escaped(data.ID), query, nil, nil); err != nil && !client.IrisNotFound(err) {
+	if err := deleteAgentMemoryStore(ctx, r.client, data.ID, data.FlushOnDelete.ValueBool()); err != nil && !client.IrisNotFound(err) {
 		resp.Diagnostics.AddError("Failed to delete Iris resource", err.Error())
 	}
 }
 
 func (r *agentMemoryResource) read(ctx context.Context, data *AgentMemoryModel, wait bool) (*agentMemoryResponse, error) {
 	fetch := func(ctx context.Context) (*agentMemoryResponse, error) {
-		var current agentMemoryResponse
-		if err := r.client.Do(ctx, http.MethodGet, "/iris/v1/agent-memory/stores/"+escaped(data.ID), nil, nil, &current); err != nil {
-			return nil, err
-		}
-		if err := verifyID(data.ID, current.StoreID); err != nil {
-			return nil, err
-		}
-		return &current, nil
+		return getAgentMemoryStore(ctx, r.client, data.ID)
 	}
 	if !wait {
 		return fetch(ctx)
