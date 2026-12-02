@@ -96,7 +96,7 @@ func AgentMemoryResourceSchema(ctx context.Context) schema.Schema {
 			"extraction_strategy": schema.StringAttribute{
 				Optional:      true,
 				Computed:      true,
-				Description:   "Memory extraction strategy.",
+				Description:   "Memory extraction strategy. Changing it replaces the store.",
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
@@ -180,7 +180,7 @@ func AgentMemoryResourceSchema(ctx context.Context) schema.Schema {
 			"llm_provider": schema.StringAttribute{
 				Optional:      true,
 				Computed:      true,
-				Description:   "LLM provider.",
+				Description:   "LLM provider. Changing it replaces the store.",
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
@@ -201,14 +201,14 @@ func AgentMemoryResourceSchema(ctx context.Context) schema.Schema {
 			"embedding_provider": schema.StringAttribute{
 				Optional:      true,
 				Computed:      true,
-				Description:   "Embedding provider.",
+				Description:   "Embedding provider. Changing it replaces the store.",
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"embedding_model": schema.StringAttribute{
 				Optional:      true,
 				Computed:      true,
-				Description:   "Embedding model.",
+				Description:   "Embedding model. Changing it replaces the store.",
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
@@ -223,7 +223,7 @@ func AgentMemoryResourceSchema(ctx context.Context) schema.Schema {
 			"classification_provider": schema.StringAttribute{
 				Optional:      true,
 				Computed:      true,
-				Description:   "Classification provider.",
+				Description:   "Classification provider. Changing it replaces the store.",
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIf(classificationProviderChanged, "Changing the classification provider replaces the store.", "Changing the classification provider replaces the store.")},
 			},

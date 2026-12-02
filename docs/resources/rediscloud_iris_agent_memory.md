@@ -38,22 +38,22 @@ resource "rediscloud_iris_agent_memory" "example" {
 - `classification_api_key` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Classification API key. Write-only; omitted from plan and state. Increment classification_api_key_version to rotate. Omit the key and its version for providers that require no credentials.
 - `classification_api_key_version` (Number) Positive credential rotation version. Increment whenever classification_api_key changes.
 - `classification_model` (String) Classification model.
-- `classification_provider` (String) Classification provider.
+- `classification_provider` (String) Classification provider. Changing it replaces the store.
 - `custom_detector` (Block Set) A custom regular-expression sensitive-data detector. (see [below for nested schema](#nestedblock--custom_detector))
 - `custom_detectors_enabled` (Boolean) Enable the custom detector group.
 - `custom_memory_type` (Block Set) Initial custom memory types. Retained from configuration because the store API does not return them; changes replace the store. Use the memory-type resource for ongoing CRUD. (see [below for nested schema](#nestedblock--custom_memory_type))
 - `embedding_api_key` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Embedding API key. Write-only; omitted from plan and state. Increment embedding_api_key_version to rotate. Omit the key and its version for providers that require no credentials.
 - `embedding_api_key_version` (Number) Positive credential rotation version. Increment whenever embedding_api_key changes.
-- `embedding_model` (String) Embedding model.
-- `embedding_provider` (String) Embedding provider.
+- `embedding_model` (String) Embedding model. Changing it replaces the store.
+- `embedding_provider` (String) Embedding provider. Changing it replaces the store.
 - `exclusions_enabled` (Boolean) Enable sensitive-data exclusions.
 - `extraction_interval_seconds` (Number) Interval between extraction runs in seconds.
-- `extraction_strategy` (String) Memory extraction strategy.
+- `extraction_strategy` (String) Memory extraction strategy. Changing it replaces the store.
 - `flush_on_delete` (Boolean) Delete short-term sessions on destroy. Long-term memories are retained.
 - `llm_api_key` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) LLM API key. Write-only; omitted from plan and state. Increment llm_api_key_version to rotate. Omit the key and its version for providers that require no credentials.
 - `llm_api_key_version` (Number) Positive credential rotation version. Increment whenever llm_api_key changes.
 - `llm_model` (String) LLM model.
-- `llm_provider` (String) LLM provider.
+- `llm_provider` (String) LLM provider. Changing it replaces the store.
 - `long_term_memory_ttl_seconds` (Number) Long-term memory TTL in seconds.
 - `ownership_mode` (String) Ownership policy. INHERIT uses the tenant or global default.
 - `semantic_exclusions_enabled` (Boolean) Enable semantic sensitive-data exclusions.
