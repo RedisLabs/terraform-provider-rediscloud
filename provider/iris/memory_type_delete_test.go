@@ -8,6 +8,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -21,12 +22,12 @@ func TestMemoryTypeDeleteDisablesExtractionWithFreshRevision(t *testing.T) {
 				methods = append(methods, req.Method)
 				if req.Method == http.MethodPatch {
 					var body agentMemoryTypeUpdateRequest
-					require.NoError(t, json.NewDecoder(req.Body).Decode(&body))
-					require.Equal(t, "live-1", body.ExpectedRevision)
-					require.NotNil(t, body.ExtractionStrategy)
-					require.NotNil(t, body.ExtractionStrategy.Enabled)
-					require.False(t, *body.ExtractionStrategy.Enabled)
-					require.Nil(t, body.ExtractionStrategy.Prompt)
+					assert.NoError(t, json.NewDecoder(req.Body).Decode(&body))
+					assert.Equal(t, "live-1", body.ExpectedRevision)
+					assert.NotNil(t, body.ExtractionStrategy)
+					assert.NotNil(t, body.ExtractionStrategy.Enabled)
+					assert.False(t, *body.ExtractionStrategy.Enabled)
+					assert.Nil(t, body.ExtractionStrategy.Prompt)
 					disabled = true
 					revision = "live-2"
 				}
@@ -35,7 +36,7 @@ func TestMemoryTypeDeleteDisablesExtractionWithFreshRevision(t *testing.T) {
 						http.Error(w, "memory type in use", http.StatusConflict)
 						return
 					}
-					require.Equal(t, revision, req.URL.Query().Get("expectedRevision"))
+					assert.Equal(t, revision, req.URL.Query().Get("expectedRevision"))
 					w.WriteHeader(204)
 					return
 				}
@@ -47,7 +48,7 @@ func TestMemoryTypeDeleteDisablesExtractionWithFreshRevision(t *testing.T) {
 					}
 					current["extractionStrategy"] = strategy
 				}
-				require.NoError(t, json.NewEncoder(w).Encode(current))
+				assert.NoError(t, json.NewEncoder(w).Encode(current))
 			})
 			previous := AgentMemoryTypeModel{Timeouts: nullTimeouts(), ID: types.StringValue("profile"), Name: types.StringValue("profile"), StoreID: types.StringValue("store-1"), Fields: types.SetNull(memoryFieldElementType), Revision: types.StringValue("stale"), Description: types.StringValue("Profile")}
 			response := resource.DeleteResponse{}
@@ -66,7 +67,7 @@ func TestMemoryTypeDeleteStopsAfterDisableFailure(t *testing.T) {
 	r := testResource(t, "iris_agent_memory_type", func(w http.ResponseWriter, req *http.Request) {
 		switch req.Method {
 		case http.MethodGet:
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]any{"name": "profile", "revision": "live", "extractionStrategy": map[string]any{"prompt": "Extract", "enabled": true}}))
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"name": "profile", "revision": "live", "extractionStrategy": map[string]any{"prompt": "Extract", "enabled": true}}))
 		case http.MethodPatch:
 			http.Error(w, "revision conflict", http.StatusPreconditionFailed)
 		case http.MethodDelete:

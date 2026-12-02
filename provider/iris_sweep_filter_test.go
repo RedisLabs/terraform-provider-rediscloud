@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -24,15 +25,15 @@ func TestIrisSweepFiltersOwnershipAndPrefix(t *testing.T) {
 			return
 		}
 		if r.Method == http.MethodDelete {
-			require.Equal(t, "false", r.URL.Query().Get("flush"))
+			assert.Equal(t, "false", r.URL.Query().Get("flush"))
 			deleted = append(deleted, r.URL.Path)
 			w.WriteHeader(204)
 			return
 		}
-		require.Equal(t, "/iris/v1/agent-memory/stores", r.URL.Path)
+		assert.Equal(t, "/iris/v1/agent-memory/stores", r.URL.Path)
 		recent := irisSweepStore(testResourcePrefix+"-iris-acc-recent", "recent", "111")
 		recent["createdAt"] = time.Now().UTC().Format(time.RFC3339)
-		require.NoError(t, json.NewEncoder(w).Encode(map[string]any{"items": []any{
+		assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"items": []any{
 			irisSweepStore(testResourcePrefix+"-iris-acc-test", "owned", "111"),
 			irisSweepStore(testResourcePrefix+"-iris-acc-second", "second-db", "222"),
 			irisSweepStore(testResourcePrefix+"-iris-acc-user-db", "not-owned", "333"),
@@ -98,9 +99,9 @@ func irisSweepServer(t *testing.T, identity http.HandlerFunc) *httptest.Server {
 			return
 		}
 		if r.URL.Path == "/iris/v1/agent-memory/stores" {
-			require.Equal(t, http.MethodGet, r.Method)
+			assert.Equal(t, http.MethodGet, r.Method)
 			prefix := testResourcePrefix + "-iris-acc-"
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]any{"items": []any{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"items": []any{
 				irisSweepStore(prefix+"one", "owned-store", "111"),
 				irisSweepStore(prefix+"two", "other-owned", "222"),
 				irisSweepStore(prefix+"foreign", "foreign-store", "333"),
@@ -189,13 +190,13 @@ func TestIrisKeySweepDeletesOnlyKeysOfOwnedStores(t *testing.T) {
 			}
 			return
 		}
-		require.Equal(t, "/v1/api-keys", req.URL.Path)
-		require.Empty(t, deleted, "finish listing before deleting paginated records")
-		require.Equal(t, "memory", req.URL.Query().Get("product"))
-		require.Equal(t, "mem-store", req.URL.Query().Get("resourceType"))
-		require.Equal(t, "100", req.URL.Query().Get("maxResults"))
+		assert.Equal(t, "/v1/api-keys", req.URL.Path)
+		assert.Empty(t, deleted, "finish listing before deleting paginated records")
+		assert.Equal(t, "memory", req.URL.Query().Get("product"))
+		assert.Equal(t, "mem-store", req.URL.Query().Get("resourceType"))
+		assert.Equal(t, "100", req.URL.Query().Get("maxResults"))
 		if req.URL.Query().Get("nextToken") == "" {
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]any{"apiKeys": []any{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"apiKeys": []any{
 				irisSweepKey(prefix+"owned", "owned", old, irisSweepGrant("owned-store")),
 				irisSweepKey("existing-key", "existing", old, irisSweepGrant("owned-store")),
 				irisSweepKey(prefix+"recent", "recent", recent, irisSweepGrant("owned-store")),
@@ -205,8 +206,8 @@ func TestIrisKeySweepDeletesOnlyKeysOfOwnedStores(t *testing.T) {
 				irisSweepKey(prefix+"no-grants", "no-grants", old),
 			}, "nextToken": "page-2"}))
 		} else {
-			require.Equal(t, "page-2", req.URL.Query().Get("nextToken"))
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]any{"apiKeys": []any{
+			assert.Equal(t, "page-2", req.URL.Query().Get("nextToken"))
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"apiKeys": []any{
 				irisSweepKey(prefix+"other-product", "other-product", old, otherProduct),
 				irisSweepKey(prefix+"other-type", "other-type", old, otherType),
 				irisSweepKey(prefix+"two-owned", "two-owned", old, irisSweepGrant("owned-store"), irisSweepGrant("other-owned")),
@@ -233,11 +234,11 @@ func TestIrisKeySweepRefusesMalformedListings(t *testing.T) {
 	for _, failure := range []string{"missing ID", "repeated token"} {
 		t.Run(failure, func(t *testing.T) {
 			irisSweepServer(t, func(w http.ResponseWriter, req *http.Request) {
-				require.Equal(t, http.MethodGet, req.Method, "unsafe listings must prevent deletion")
+				assert.Equal(t, http.MethodGet, req.Method, "unsafe listings must prevent deletion")
 				if failure == "missing ID" {
-					require.NoError(t, json.NewEncoder(w).Encode(map[string]any{"apiKeys": []any{irisSweepKey(testResourcePrefix+"-iris-acc-owned", "", time.Now().Add(-3*time.Hour).Unix(), irisSweepGrant("owned-store"))}}))
+					assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"apiKeys": []any{irisSweepKey(testResourcePrefix+"-iris-acc-owned", "", time.Now().Add(-3*time.Hour).Unix(), irisSweepGrant("owned-store"))}}))
 				} else {
-					require.NoError(t, json.NewEncoder(w).Encode(map[string]any{"apiKeys": []any{}, "nextToken": "repeated"}))
+					assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"apiKeys": []any{}, "nextToken": "repeated"}))
 				}
 			})
 			require.Error(t, testSweepIrisIdentityAPIKeys(t.Name()))

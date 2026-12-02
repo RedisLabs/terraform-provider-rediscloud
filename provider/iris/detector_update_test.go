@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -26,18 +27,18 @@ func TestRemovingLastDetectorsPreservesConfiguredToggle(t *testing.T) {
 			current := map[string]any{}
 			r := testResource(t, "iris_agent_memory", func(w http.ResponseWriter, req *http.Request) {
 				if req.Method == http.MethodPatch {
-					require.NoError(t, json.NewDecoder(req.Body).Decode(&current))
+					assert.NoError(t, json.NewDecoder(req.Body).Decode(&current))
 					groups := current["longTermMemoryExclusions"].(map[string]any)
 					for _, name := range []string{"builtInDetectors", "customDetectors"} {
 						group := groups[name].(map[string]any)
-						require.Equal(t, configuredToggle, group["enabled"])
-						require.Empty(t, group["detectors"])
+						assert.Equal(t, configuredToggle, group["enabled"])
+						assert.Empty(t, group["detectors"])
 					}
 				}
 				current["storeId"] = id
 				current["name"] = name
 				current["state"] = ready
-				require.NoError(t, json.NewEncoder(w).Encode(current))
+				assert.NoError(t, json.NewEncoder(w).Encode(current))
 			})
 			values := map[string]attr.Value{"id": types.StringValue(id), "name": types.StringValue(name), "database_id": types.StringValue("db-1"), "exclusions_enabled": types.BoolValue(true)}
 			if !configuredToggle {

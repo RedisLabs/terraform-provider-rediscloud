@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -23,7 +24,7 @@ func TestFailedMemoryMutationReadPreservesPlannedDetectors(t *testing.T) {
 					return
 				}
 				// A partial mutation response must not replace the configured detectors.
-				require.NoError(t, json.NewEncoder(w).Encode(map[string]any{"storeId": "store-1", "state": "PROVISIONING", "longTermMemoryExclusions": map[string]any{"semantic": map[string]any{"enabled": false}}}))
+				assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"storeId": "store-1", "state": "PROVISIONING", "longTermMemoryExclusions": map[string]any{"semantic": map[string]any{"enabled": false}}}))
 			})
 			detectors, d := types.SetValueFrom(ctx, builtInDetectorElementType, []BuiltInDetectorModel{{ID: types.StringValue("email"), Enabled: types.BoolValue(true)}})
 			require.False(t, d.HasError())
