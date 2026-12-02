@@ -4,12 +4,11 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/config"
-	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/envchecks"
-
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/testhelpers"
+	"github.com/RedisLabs/terraform-provider-rediscloud/provider/utils"
 )
 
 // TestAccDataSourceRedisCloudProSubscription_ResourceTags exercises the data
@@ -20,7 +19,7 @@ func TestAccDataSourceRedisCloudProSubscription_ResourceTags(t *testing.T) {
 
 	cloudAccountName, cloudAccountCheck := envchecks.AWSBYOCValueAndCheck()
 
-	name := acctest.RandomWithPrefix("tf-test") + "-ds-resource-tags"
+	name := utils.RandomWithPrefix()
 	const dataSourceName = "data.rediscloud_subscription.example"
 
 	resource.ParallelTest(t, resource.TestCase{
