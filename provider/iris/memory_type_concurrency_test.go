@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -111,19 +112,19 @@ func TestSiblingMemoryTypeWritesAreSerialized(t *testing.T) {
 		switch req.Method {
 		case http.MethodPost:
 			var body map[string]any
-			require.NoError(t, json.NewDecoder(req.Body).Decode(&body))
+			assert.NoError(t, json.NewDecoder(req.Body).Decode(&body))
 			name = body["name"].(string)
 			body["revision"] = "1"
 			records[name] = body
 		case http.MethodPatch:
 			var body map[string]any
-			require.NoError(t, json.NewDecoder(req.Body).Decode(&body))
+			assert.NoError(t, json.NewDecoder(req.Body).Decode(&body))
 			if body["expectedRevision"] != records[name]["revision"] {
 				http.Error(w, "type revision conflict", http.StatusPreconditionFailed)
 				return
 			}
 			revision, err := strconv.Atoi(records[name]["revision"].(string))
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			strategy := records[name]["extractionStrategy"].(map[string]any)
 			for key, value := range body["extractionStrategy"].(map[string]any) {
 				strategy[key] = value
@@ -138,7 +139,7 @@ func TestSiblingMemoryTypeWritesAreSerialized(t *testing.T) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		require.NoError(t, json.NewEncoder(w).Encode(records[name]))
+		assert.NoError(t, json.NewEncoder(w).Encode(records[name]))
 	})
 	parallel := func(fn func(int)) {
 		var wg sync.WaitGroup

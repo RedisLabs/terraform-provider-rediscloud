@@ -259,7 +259,7 @@ func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
 	current["revision"] = fmt.Sprint(f.revisions)
 	if isType {
 		revision, err := strconv.Atoi(previousRevision.(string))
-		require.NoError(f.t, err)
+		assert.NoError(f.t, err)
 		current["revision"] = strconv.Itoa(revision + 1)
 	}
 	write(w, current)

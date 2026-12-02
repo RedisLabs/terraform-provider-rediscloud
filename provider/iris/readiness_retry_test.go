@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/client"
@@ -55,7 +56,7 @@ func TestReadinessSurvivesTruncatedResponse(t *testing.T) {
 			_, _ = w.Write([]byte(`{"storeId":`))
 			return
 		}
-		require.NoError(t, json.NewEncoder(w).Encode(map[string]any{"storeId": "store-1", "state": "READY"}))
+		assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"storeId": "store-1", "state": "READY"}))
 	}).(*agentMemoryResource)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
@@ -74,8 +75,8 @@ func TestReadinessSurvivesInitialNotFound(t *testing.T) {
 			w.WriteHeader(404)
 			return
 		}
-		require.Equal(t, http.MethodGet, req.Method)
-		require.NoError(t, json.NewEncoder(w).Encode(map[string]any{"storeId": "store-1", "state": "READY"}))
+		assert.Equal(t, http.MethodGet, req.Method)
+		assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"storeId": "store-1", "state": "READY"}))
 	}).(*agentMemoryResource)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
