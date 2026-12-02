@@ -149,8 +149,10 @@ timeouts {
 Changing only timeouts updates local Terraform state without an API mutation.
 Ordinary refresh reads use the configured `read` timeout. During readiness
 polling, individual GET attempts have a one-minute timeout, limited by the
-remaining operation deadline. Readiness retries transient read failures;
-writes retain the operation deadline and are never retried automatically.
+remaining operation deadline. Readiness retries transient read failures until
+the operation deadline, except that a store Iris keeps reporting as not found
+stops the wait with an error after five minutes. Writes retain the operation
+deadline and are never retried automatically.
 
 If Iris cannot provision a new store, it can keep the store with the status
 `UNAVAILABLE` and still return an error that omits the store identifier. Terraform
