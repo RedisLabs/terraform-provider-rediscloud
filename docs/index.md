@@ -47,7 +47,8 @@ The provider also supports separate `rediscloud_iris_*` resources for the Agent
 Memory and Identity Service control planes. Iris-only configurations use their
 service URLs and bearer tokens and do not need Redis Cloud CAPI credentials.
 Cloud gateways that support API-key authentication can instead use the
-provider's Redis Cloud key and secret for either service.
+provider's Redis Cloud key and secret for either service. A bearer token for a
+service takes precedence over the key and secret for that service.
 See the [direct Iris guide](guides/iris.md) for configuration and usage.
 
 * `iris_agent_memory_url` - (Optional) Agent Memory control-plane base URL, or
