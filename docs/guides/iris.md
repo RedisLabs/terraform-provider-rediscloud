@@ -161,7 +161,10 @@ Standalone memory types reject description and field changes within the same
 store and name. Removal permanently retires that name, including case variants.
 If the follow-up read after type creation fails, Terraform retains the creation
 response and reports a warning so a transient read failure cannot trigger replacement.
-Use a distinct, unused name for a different schema. Destroy first disables
+Use a distinct, unused name for a different schema. Do not replace a memory type
+under the same name, for example with `terraform apply -replace` or by tainting
+it: Terraform deletes the type first, the create then fails with a conflict
+because the name is retired, and the type stays deleted. Destroy first disables
 extraction, then deletes using the refreshed revision. External document
 extractors must also be removed before the service permits deletion.
 An existing type can change `extraction_enabled` without configuring its prompt.

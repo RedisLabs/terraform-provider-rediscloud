@@ -2,7 +2,9 @@ package iris
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"sync"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -41,7 +43,7 @@ func (r *agentMemoryTypeResource) Create(ctx context.Context, req resource.Creat
 	defer unlock()
 	created, err := createAgentMemoryType(ctx, r.client, data.StoreID, body)
 	if err != nil {
-		resp.Diagnostics.AddError("Failed to create Iris resource", err.Error())
+		resp.Diagnostics.AddError("Failed to create Iris resource", err.Error()+memoryTypeConflictAdvice(err))
 		return
 	}
 	if created.Name == nil || *created.Name == "" {
@@ -191,6 +193,20 @@ func (r *agentMemoryTypeResource) Delete(ctx context.Context, req resource.Delet
 
 func (r *agentMemoryTypeResource) read(ctx context.Context, data *AgentMemoryTypeModel) (*agentMemoryTypeResponse, error) {
 	return getAgentMemoryType(ctx, r.client, data.StoreID, data.Name)
+}
+
+// memoryTypeConflictAdvice explains a create that Iris refused with a conflict. The
+// client keeps a problem's detail only for validation errors, so the error alone
+// says "409 Conflict" and not why. Within a store a name conflicts when a type of
+// that name exists or when an earlier deletion retired it, and Iris never reuses a
+// removed name. Terraform deletes a type before it creates the replacement, so
+// replacing a type under the same name takes the second path.
+func memoryTypeConflictAdvice(err error) string {
+	var response *client.IrisHTTPError
+	if !errors.As(err, &response) || response.StatusCode != http.StatusConflict {
+		return ""
+	}
+	return "\n\nWithin a store, a memory type name conflicts when a type with that name already exists or when an earlier deletion retired it: Iris never reuses a removed name, including case variants. Terraform deletes a type before it creates its replacement, so replacing a type under the same name (for example with `terraform apply -replace` or after `terraform taint`) fails this way and leaves the type deleted. Use a different name."
 }
 
 func memoryTypeExtractionEnabled(current *agentMemoryTypeResponse) bool {
