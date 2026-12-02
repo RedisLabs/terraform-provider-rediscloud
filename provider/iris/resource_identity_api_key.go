@@ -2,42 +2,24 @@ package iris
 
 import (
 	"context"
-	"net/http"
-	"net/url"
-	"strconv"
 	"time"
 
-	"github.com/hashicorp/terraform-plugin-framework/diag"
-
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
-	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/client"
 )
 
-type identityAPIKeyCreateRequest struct {
-	ExpiresAt *int64          `json:"expiresAt,omitempty"`
-	Grants    []identityGrant `json:"grants,omitempty"`
-	Name      *string         `json:"name,omitempty"`
-	UserID    *string         `json:"userId,omitempty"`
-}
-type identityAPIKeyUpdateRequest struct {
-	ExpiresAt *int64          `json:"expiresAt,omitempty"`
-	Grants    []identityGrant `json:"grants,omitempty"`
-	Name      *string         `json:"name,omitempty"`
-}
-type identityAPIKeyResponse struct {
-	CreatedAt *int64                   `json:"createdAt"`
-	ExpiresAt *int64                   `json:"expiresAt"`
-	Grants    *[]identityGrantResponse `json:"grants"`
-	KeyID     *string                  `json:"keyId"`
-	Name      *string                  `json:"name"`
-	TenantID  *string                  `json:"tenantId"`
-	Token     *string                  `json:"token"`
-	UserID    *string                  `json:"userId"`
-}
 type identityAPIKeyResource struct{ client *client.IrisServiceClient }
 
 var (
@@ -46,180 +28,94 @@ var (
 )
 
 func NewIdentityAPIKeyResource() resource.Resource { return &identityAPIKeyResource{} }
+
 func (r *identityAPIKeyResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_iris_identity_api_key"
 }
+
 func (r *identityAPIKeyResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = IdentityAPIKeyResourceSchema(ctx)
 }
+
+const tenantDescription = "Tenant that owns the key and all of its grants; Iris allows one tenant per key and requires every store in a grant to belong to it. Omit it to use the service default at creation. Changing it replaces the key, as does a value that is only known at apply time, because Iris cannot move a key between tenants. Case is preserved; surrounding whitespace is not allowed."
+
+func IdentityAPIKeyResourceSchema(ctx context.Context) schema.Schema {
+	return schema.Schema{
+		Description: "Manages an API key and its permission grants through the direct Iris Identity Service API. The generated token is returned only at creation and retained in Terraform state through refresh and updates. To replace a token, create another key resource, update consumers, then delete the old resource. Import is not supported because existing tokens cannot be recovered. Grant and action order does not matter. Constraint configuration is not supported. Keys with service-managed constraints can be refreshed, renamed and deleted with a warning. Grant-policy updates are blocked while constraints are present so Terraform cannot discard those restrictions.",
+		Blocks: map[string]schema.Block{
+			"timeouts": timeouts.BlockAll(ctx),
+			"grant": schema.SetNestedBlock{
+				Description: "Permissions granted to the key. At least one grant is required; constraints are not supported.",
+				Validators:  []validator.Set{setvalidator.SizeAtLeast(1)},
+				NestedObject: schema.NestedBlockObject{Attributes: map[string]schema.Attribute{
+					"product":       schema.StringAttribute{Required: true, Description: "Lowercase Iris product without surrounding whitespace, for example memory.", Validators: []validator.String{stringvalidator.LengthAtLeast(1), canonicalGrantNameValidator{}}},
+					"resource_type": schema.StringAttribute{Required: true, Description: "Lowercase product resource type without surrounding whitespace. Use mem-store for Agent Memory.", Validators: []validator.String{stringvalidator.LengthAtLeast(1), canonicalGrantNameValidator{}}},
+					"resource_id":   schema.StringAttribute{Required: true, Description: "The exact resource identifier.", Validators: []validator.String{stringvalidator.LengthAtLeast(1)}},
+					"actions":       schema.SetAttribute{Required: true, ElementType: types.StringType, Description: "Allowed actions for this resource.", Validators: []validator.Set{setvalidator.SizeAtLeast(1), setvalidator.ValueStringsAre(stringvalidator.LengthAtLeast(1))}},
+				}},
+			},
+		},
+		Attributes: map[string]schema.Attribute{
+			"created_at": schema.Int64Attribute{
+				PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
+				Computed:      true,
+			},
+			"expires_at": schema.Int64Attribute{
+				Optional:            true,
+				Computed:            true,
+				Default:             int64default.StaticInt64(0),
+				Description:         "Future Unix timestamp at which Iris deletes the key; 0 or omitted means never. After expiry, configure a new future timestamp or 0 before recreating the key; Iris rejects a past timestamp at creation, and changing the expiry of an existing key to a past timestamp is rejected during planning. Fixed past timestamps are never extended automatically.",
+				MarkdownDescription: "Future Unix timestamp at which Iris deletes the key; 0 or omitted means never. After expiry, configure a new future timestamp or 0 before recreating the key; Iris rejects a past timestamp at creation, and changing the expiry of an existing key to a past timestamp is rejected during planning. Fixed past timestamps are never extended automatically.",
+			},
+			"id": schema.StringAttribute{
+				Computed:            true,
+				Description:         "Identity Service key identifier.",
+				MarkdownDescription: "Identity Service key identifier.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+
+			"name": schema.StringAttribute{
+				Required: true,
+				Validators: []validator.String{
+					stringvalidator.LengthAtLeast(1),
+				},
+			},
+			"tenant": schema.StringAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         tenantDescription,
+				MarkdownDescription: tenantDescription,
+				// Without a configured value keep the tenant Iris assigned. A value that is
+				// only known at apply, or that differs from the state, replaces the key:
+				// Iris cannot move a key between tenants.
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplace()},
+				Validators:    []validator.String{stringvalidator.LengthAtLeast(1), tenantValidator{}},
+			},
+			"token": schema.StringAttribute{
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+				Computed:      true,
+				Sensitive:     true,
+				Description:   "Generated API key token, available only at creation and retained in Terraform state.",
+			},
+			"user_id": schema.StringAttribute{
+				Optional:            true,
+				Description:         "The user that the key acts as. Optional: a key without a user acts as no user. Changing or removing the user replaces the key. Requires API key user binding to be enabled in the deployment. Administrators can set any user; any other caller can set only their own user ID.",
+				MarkdownDescription: "The user that the key acts as. Optional: a key without a user acts as no user. Changing or removing the user replaces the key. Requires API key user binding to be enabled in the deployment. Administrators can set any user; any other caller can set only their own user ID.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+				},
+				Validators: []validator.String{
+					stringvalidator.LengthAtLeast(1),
+				},
+			},
+		},
+	}
+}
+
 func (r *identityAPIKeyResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.client = configuredClient(req, "identity", &resp.Diagnostics)
-}
-func (r *identityAPIKeyResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var data, config IdentityAPIKeyModel
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
-	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
-	ctx, cancel := operationContext(ctx, data.Timeouts.Create, defaultOperationTimeout, &resp.Diagnostics)
-	defer cancel()
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	grants, grantDiags := grantsToAPI(ctx, config.Grants, optionalString(config.Tenant))
-	resp.Diagnostics.Append(grantDiags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	body := identityAPIKeyCreateRequest{
-		ExpiresAt: optionalInt64(data.ExpiresAt),
-		Grants:    grants,
-		Name:      optionalString(config.Name),
-		UserID:    optionalString(config.UserID),
-	}
-	var created identityAPIKeyResponse
-	if err := r.client.Do(ctx, http.MethodPost, "/v1/api-keys", nil, body, &created); err != nil {
-		resp.Diagnostics.AddError("Failed to create Iris resource", err.Error())
-		return
-	}
-	if created.KeyID == nil || *created.KeyID == "" {
-		resp.Diagnostics.AddError("Missing Iris resource identifier", "The resource may have been created, but the response omitted its identifier. Inspect the service before retrying.")
-		return
-	}
-	data.ID = types.StringPointerValue(created.KeyID)
-	data.Token = types.StringPointerValue(created.Token)
-	data.CreatedAt = types.Int64PointerValue(created.CreatedAt)
-	resp.Diagnostics.Append(r.refresh(ctx, &resp.State, &data, "created")...)
-}
-func (r *identityAPIKeyResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var data IdentityAPIKeyModel
-	resp.Diagnostics.Append(req.State.Get(ctx, &data)...)
-	ctx, cancel := operationContext(ctx, data.Timeouts.Read, defaultReadTimeout, &resp.Diagnostics)
-	defer cancel()
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	current, err := r.read(ctx, &data)
-	if client.IrisNotFound(err) {
-		// Iris also deletes a key when it expires, so the key may not have been deleted by anyone.
-		removeMissingFromState(ctx, resp, "Iris API key not found",
-			"The API key "+strconv.Quote(data.ID.ValueString()),
-			"It was deleted or it expired, because Iris deletes expired keys. The next plan creates a new key with a new token that its consumers must switch to. If `expires_at` is a fixed timestamp that has passed, set a future one first, because Iris rejects a past expiry at creation.")
-		return
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Failed to read Iris resource", err.Error())
-		return
-	}
-	resp.Diagnostics.Append(data.setFromAPI(ctx, current)...)
-	resp.Diagnostics.Append(saveState(ctx, &resp.State, &data)...)
-}
-func (r *identityAPIKeyResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var data, config IdentityAPIKeyModel
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
-	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
-	var previous IdentityAPIKeyModel
-	resp.Diagnostics.Append(req.State.Get(ctx, &previous)...)
-	ctx, cancel := operationContext(ctx, data.Timeouts.Update, defaultOperationTimeout, &resp.Diagnostics)
-	defer cancel()
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	var grants []identityGrant
-	if !data.Grants.Equal(previous.Grants) {
-		current, err := r.read(ctx, &previous)
-		if err != nil {
-			resp.Diagnostics.AddError("Unable to verify existing grant policy", err.Error())
-			return
-		}
-		if current.Grants == nil {
-			resp.Diagnostics.AddError("Unable to verify existing grant policy", "The read response omitted grants; no policy update was sent.")
-			return
-		}
-		if hasGrantConstraints(*current.Grants) {
-			resp.Diagnostics.AddError("Cannot overwrite constrained grants", "This key has service-managed constraints that Terraform cannot represent. Metadata updates and deletion are allowed, but grant changes must be made through the owning service.")
-			return
-		}
-
-		var d diag.Diagnostics
-		// A tenant change replaces the key, so an update always keeps the stored tenant.
-		grants, d = grantsToAPI(ctx, data.Grants, optionalString(previous.Tenant))
-		resp.Diagnostics.Append(d...)
-	}
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	body := identityAPIKeyUpdateRequest{
-		ExpiresAt: changedInt64(data.ExpiresAt, previous.ExpiresAt),
-		Grants:    grants,
-		Name:      changedString(config.Name, previous.Name),
-	}
-	if body.Name == nil && body.ExpiresAt == nil && body.Grants == nil {
-		previous.Timeouts = data.Timeouts
-		resp.Diagnostics.Append(saveState(ctx, &resp.State, &previous)...)
-		return
-	}
-	if err := r.client.Do(ctx, "PATCH", "/v1/api-keys/"+escaped(data.ID), nil, body, nil); err != nil {
-		resp.Diagnostics.AddError("Failed to update Iris resource", err.Error())
-		return
-	}
-	resp.Diagnostics.Append(r.refresh(ctx, &resp.State, &data, "updated")...)
-}
-func (r *identityAPIKeyResource) refresh(ctx context.Context, state *tfsdk.State, data *IdentityAPIKeyModel, action string) diag.Diagnostics {
-	return readAfterWrite(ctx, state, data, action, false,
-		func() (*identityAPIKeyResponse, error) { return r.read(ctx, data) },
-		func(current *identityAPIKeyResponse) diag.Diagnostics { return data.setFromAPI(ctx, current) })
-}
-
-func (r *identityAPIKeyResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var data IdentityAPIKeyModel
-	resp.Diagnostics.Append(req.State.Get(ctx, &data)...)
-	ctx, cancel := operationContext(ctx, data.Timeouts.Delete, defaultOperationTimeout, &resp.Diagnostics)
-	defer cancel()
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	query := url.Values{}
-	if err := r.client.Do(ctx, http.MethodDelete, "/v1/api-keys/"+escaped(data.ID), query, nil, nil); err != nil && !client.IrisNotFound(err) {
-		resp.Diagnostics.AddError("Failed to delete Iris resource", err.Error())
-	}
-}
-func (r *identityAPIKeyResource) read(ctx context.Context, data *IdentityAPIKeyModel) (*identityAPIKeyResponse, error) {
-	var current identityAPIKeyResponse
-	if err := r.client.Do(ctx, http.MethodGet, "/v1/api-keys/"+escaped(data.ID), nil, nil, &current); err != nil {
-		return nil, err
-	}
-	if err := verifyID(data.ID, current.KeyID); err != nil {
-		return nil, err
-	}
-	return &current, nil
-}
-func (m *IdentityAPIKeyModel) setFromAPI(ctx context.Context, current *identityAPIKeyResponse) diag.Diagnostics {
-	var diagnostics diag.Diagnostics
-	m.CreatedAt = types.Int64PointerValue(current.CreatedAt)
-	if current.ExpiresAt != nil {
-		m.ExpiresAt = types.Int64PointerValue(current.ExpiresAt)
-	} else {
-		m.ExpiresAt = types.Int64Value(0)
-	}
-	if current.KeyID != nil {
-		m.ID = types.StringPointerValue(current.KeyID)
-	}
-	m.Name = types.StringPointerValue(current.Name)
-	m.Tenant = types.StringPointerValue(current.TenantID)
-	m.UserID = types.StringPointerValue(current.UserID)
-	var remote []identityGrantResponse
-	if current.Grants != nil {
-		remote = *current.Grants
-	}
-	grants, d := grantsFromAPI(ctx, remote)
-	diagnostics.Append(d...)
-	if !diagnostics.HasError() {
-		m.Grants = grants
-	}
-	return diagnostics
 }
 
 var _ resource.ResourceWithModifyPlan = (*identityAPIKeyResource)(nil)
