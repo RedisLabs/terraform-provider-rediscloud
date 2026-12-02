@@ -241,7 +241,7 @@ func AgentMemoryResourceSchema(ctx context.Context) schema.Schema {
 				Validators:  []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
 			"classification_api_key_version": schema.Int64Attribute{Optional: true, Description: "Positive credential rotation version. Increment whenever classification_api_key changes.", Validators: []validator.Int64{int64validator.AtLeast(1)}},
-			"endpoints":                      schema.SetAttribute{Computed: true, ElementType: endpointElementType, Description: "API endpoints for accessing the store."}}, Blocks: map[string]schema.Block{
+			"endpoints":                      schema.SetAttribute{Computed: true, ElementType: endpointElementType, Description: "API endpoints for accessing the store. Each has a `url`, the cloud `provider` and `region` it runs in, its `egress_ips`, and `accessible`, whether it can reach the database given those egress IPs and the database CIDR allow-list."}}, Blocks: map[string]schema.Block{
 			"timeouts":           timeouts.BlockAll(ctx),
 			"custom_memory_type": customMemoryTypeBlock(),
 			"built_in_detector":  builtInDetectorBlock(),

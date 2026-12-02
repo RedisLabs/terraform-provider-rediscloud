@@ -57,6 +57,7 @@ func IdentityAPIKeyResourceSchema(ctx context.Context) schema.Schema {
 		},
 		Attributes: map[string]schema.Attribute{
 			"created_at": schema.Int64Attribute{
+				Description:   "Unix timestamp, in seconds, at which Iris created the key.",
 				PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
 				Computed:      true,
 			},
@@ -75,7 +76,8 @@ func IdentityAPIKeyResourceSchema(ctx context.Context) schema.Schema {
 			},
 
 			"name": schema.StringAttribute{
-				Required: true,
+				Required:    true,
+				Description: "Name of the key. Changing it updates the key in place.",
 				Validators: []validator.String{
 					stringvalidator.LengthAtLeast(1),
 				},
