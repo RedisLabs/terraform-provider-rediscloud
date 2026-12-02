@@ -2,8 +2,6 @@ package iris
 
 import (
 	"context"
-	"net/http"
-	"net/url"
 	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -35,8 +33,8 @@ func (r *identityAPIKeyResource) Create(ctx context.Context, req resource.Create
 		Name:      optionalString(config.Name),
 		UserID:    optionalString(config.UserID),
 	}
-	var created identityAPIKeyResponse
-	if err := r.client.Do(ctx, http.MethodPost, "/v1/api-keys", nil, body, &created); err != nil {
+	created, err := createIdentityAPIKey(ctx, r.client, body)
+	if err != nil {
 		resp.Diagnostics.AddError("Failed to create Iris resource", err.Error())
 		return
 	}
@@ -121,7 +119,7 @@ func (r *identityAPIKeyResource) Update(ctx context.Context, req resource.Update
 		resp.Diagnostics.Append(saveState(ctx, &resp.State, &previous)...)
 		return
 	}
-	if err := r.client.Do(ctx, "PATCH", "/v1/api-keys/"+escaped(data.ID), nil, body, nil); err != nil {
+	if err := updateIdentityAPIKey(ctx, r.client, data.ID, body); err != nil {
 		resp.Diagnostics.AddError("Failed to update Iris resource", err.Error())
 		return
 	}
@@ -143,19 +141,11 @@ func (r *identityAPIKeyResource) Delete(ctx context.Context, req resource.Delete
 		return
 	}
 
-	query := url.Values{}
-	if err := r.client.Do(ctx, http.MethodDelete, "/v1/api-keys/"+escaped(data.ID), query, nil, nil); err != nil && !client.IrisNotFound(err) {
+	if err := deleteIdentityAPIKey(ctx, r.client, data.ID); err != nil && !client.IrisNotFound(err) {
 		resp.Diagnostics.AddError("Failed to delete Iris resource", err.Error())
 	}
 }
 
 func (r *identityAPIKeyResource) read(ctx context.Context, data *IdentityAPIKeyModel) (*identityAPIKeyResponse, error) {
-	var current identityAPIKeyResponse
-	if err := r.client.Do(ctx, http.MethodGet, "/v1/api-keys/"+escaped(data.ID), nil, nil, &current); err != nil {
-		return nil, err
-	}
-	if err := verifyID(data.ID, current.KeyID); err != nil {
-		return nil, err
-	}
-	return &current, nil
+	return getIdentityAPIKey(ctx, r.client, data.ID)
 }

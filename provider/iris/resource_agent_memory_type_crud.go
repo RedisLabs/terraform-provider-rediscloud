@@ -3,8 +3,6 @@ package iris
 import (
 	"context"
 	"fmt"
-	"net/http"
-	"net/url"
 	"sync"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -41,8 +39,8 @@ func (r *agentMemoryTypeResource) Create(ctx context.Context, req resource.Creat
 		return
 	}
 	defer unlock()
-	var created agentMemoryTypeResponse
-	if err := r.client.Do(ctx, http.MethodPost, "/iris/v1/agent-memory/stores/"+escaped(data.StoreID)+"/memory-types", nil, body, &created); err != nil {
+	created, err := createAgentMemoryType(ctx, r.client, data.StoreID, body)
+	if err != nil {
 		resp.Diagnostics.AddError("Failed to create Iris resource", err.Error())
 		return
 	}
@@ -50,7 +48,7 @@ func (r *agentMemoryTypeResource) Create(ctx context.Context, req resource.Creat
 		resp.Diagnostics.AddError("Missing Iris resource identifier", "The resource may have been created, but the response omitted its identifier. Inspect the service before retrying.")
 		return
 	}
-	resp.Diagnostics.Append(data.setFromAPI(ctx, &created)...)
+	resp.Diagnostics.Append(data.setFromAPI(ctx, created)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -115,7 +113,7 @@ func (r *agentMemoryTypeResource) Update(ctx context.Context, req resource.Updat
 		return
 	}
 	defer unlock()
-	if err := r.client.Do(ctx, "PATCH", "/iris/v1/agent-memory/stores/"+escaped(data.StoreID)+"/memory-types/"+escaped(data.Name), nil, body, nil); err != nil {
+	if err := updateAgentMemoryType(ctx, r.client, data.StoreID, data.Name, body, nil); err != nil {
 		resp.Diagnostics.AddError("Failed to update Iris resource", err.Error())
 		return
 	}
@@ -159,7 +157,7 @@ func (r *agentMemoryTypeResource) Delete(ctx context.Context, req resource.Delet
 		disabled := false
 		body := agentMemoryTypeUpdateRequest{ExpectedRevision: *current.Revision, ExtractionStrategy: &memoryExtraction{Enabled: &disabled}}
 		var updated agentMemoryTypeResponse
-		err = r.client.Do(ctx, http.MethodPatch, "/iris/v1/agent-memory/stores/"+escaped(data.StoreID)+"/memory-types/"+escaped(data.Name), nil, body, &updated)
+		err = updateAgentMemoryType(ctx, r.client, data.StoreID, data.Name, body, &updated)
 		if client.IrisNotFound(err) {
 			return
 		}
@@ -185,22 +183,14 @@ func (r *agentMemoryTypeResource) Delete(ctx context.Context, req resource.Delet
 		resp.Diagnostics.AddError("Missing Iris revision", "The service omitted the current memory-type revision; no deletion was sent.")
 		return
 	}
-	query := url.Values{"expectedRevision": {*current.Revision}}
-	if err := r.client.Do(ctx, http.MethodDelete, "/iris/v1/agent-memory/stores/"+escaped(data.StoreID)+"/memory-types/"+escaped(data.Name), query, nil, nil); err != nil && !client.IrisNotFound(err) {
+	if err := deleteAgentMemoryType(ctx, r.client, data.StoreID, data.Name, *current.Revision); err != nil && !client.IrisNotFound(err) {
 		resp.Diagnostics.AddError("Failed to delete Iris resource", err.Error())
 	}
 
 }
 
 func (r *agentMemoryTypeResource) read(ctx context.Context, data *AgentMemoryTypeModel) (*agentMemoryTypeResponse, error) {
-	var current agentMemoryTypeResponse
-	if err := r.client.Do(ctx, http.MethodGet, "/iris/v1/agent-memory/stores/"+escaped(data.StoreID)+"/memory-types/"+escaped(data.Name), nil, nil, &current); err != nil {
-		return nil, err
-	}
-	if err := verifyID(data.Name, current.Name); err != nil {
-		return nil, err
-	}
-	return &current, nil
+	return getAgentMemoryType(ctx, r.client, data.StoreID, data.Name)
 }
 
 func memoryTypeExtractionEnabled(current *agentMemoryTypeResponse) bool {
