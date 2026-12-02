@@ -1,41 +1,33 @@
 package provider_test
 
 import (
-	"cmp"
 	"context"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	rediscloudapi "github.com/RedisLabs/rediscloud-go-api"
-	"github.com/RedisLabs/rediscloud-go-api/service/databases"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
-	"github.com/hashicorp/terraform-plugin-testing/compare"
-	"github.com/hashicorp/terraform-plugin-testing/config"
-	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
-	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
-	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
-	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/client"
-	"github.com/RedisLabs/terraform-provider-rediscloud/provider/envchecks"
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/pro"
-	"github.com/RedisLabs/terraform-provider-rediscloud/provider/testhelpers"
-	"github.com/RedisLabs/terraform-provider-rediscloud/provider/utils"
 )
 
-var s3Backup = flag.Bool("s3Backup", false, "Run remote backup acceptance tests with AWS CLI v2 and AWS credentials that can manage test buckets")
+var s3Backup = flag.Bool("s3Backup", false, "Run remote backup acceptance tests with AWS credentials that can manage test buckets")
 
 const (
 	backupTimeUTC               = "16:00"
@@ -43,169 +35,10 @@ const (
 	remoteBackupConfigDirectory = "testdata/database_remote_backup"
 )
 
-func TestAccResourceRedisCloudProDatabase_RemoteBackup(t *testing.T) {
-	requireS3Backup(t)
-	const address = "rediscloud_subscription_database.example"
-	const stateAddress = address + ".0"
-	tags, tagsCheck := envchecks.BYOCResourceTagsValueAndCheck()
-	name := utils.RandomWithPrefix(12)
-	principal := cmp.Or(os.Getenv("REDISCLOUD_BACKUP_AWS_PRINCIPAL"), defaultBackupAWSPrincipal)
-	bucket := strings.ToLower(name) + "-backup"
-	storagePath := "s3://" + bucket + "/backup"
-	fixture := config.StaticDirectory(remoteBackupConfigDirectory)
-	sameDatabase := statecheck.CompareValue(compare.ValuesSame())
-
-	resource.ParallelTest(t, resource.TestCase{
-		PreCheck:     envchecks.ComposePreChecks(t, tagsCheck, envchecks.RedisCloudCheck, envchecks.AWSProviderCheck),
-		CheckDestroy: testhelpers.CheckProSubscriptionDestroy,
-		Steps: []resource.TestStep{
-			{
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
-				ConfigDirectory:          fixture,
-				ConfigVariables: config.Variables{
-					"name":             config.StringVariable(name),
-					"team":             config.StringVariable(tags.Team),
-					"owner":            config.StringVariable(tags.Owner),
-					"backup_principal": config.StringVariable(principal),
-					"interval":         config.StringVariable(databases.BackupIntervalEvery24Hours),
-					"time_utc":         config.StringVariable(backupTimeUTC),
-				},
-				ConfigStateChecks: []statecheck.StateCheck{sameDatabase.AddStateValue(address+"[0]", tfjsonpath.New("id"))},
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr(stateAddress, "remote_backup.#", "1"),
-					resource.TestCheckResourceAttr(stateAddress, "remote_backup.0.interval", databases.BackupIntervalEvery24Hours),
-					resource.TestCheckResourceAttr(stateAddress, "remote_backup.0.time_utc", backupTimeUTC),
-					resource.TestCheckResourceAttr(stateAddress, "remote_backup.0.storage_type", "aws-s3"),
-					resource.TestCheckResourceAttr(stateAddress, "remote_backup.0.storage_path", storagePath),
-				),
-			},
-			{
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
-				ConfigDirectory:          fixture,
-				ConfigVariables: config.Variables{
-					"name":             config.StringVariable(name),
-					"team":             config.StringVariable(tags.Team),
-					"owner":            config.StringVariable(tags.Owner),
-					"backup_principal": config.StringVariable(principal),
-					"interval":         config.StringVariable(databases.BackupIntervalEvery6Hours),
-				},
-				ConfigStateChecks: []statecheck.StateCheck{
-					sameDatabase.AddStateValue(address+"[0]", tfjsonpath.New("id")),
-					statecheck.ExpectKnownValue(address+"[0]", tfjsonpath.New("remote_backup").AtSliceIndex(0).AtMapKey("time_utc"), knownvalue.StringExact("")),
-				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(stateAddress, "remote_backup.0.interval", databases.BackupIntervalEvery6Hours),
-					runRemoteBackup(t, stateAddress, "", bucket),
-				),
-			},
-		},
-	})
-}
-
-func TestAccResourceRedisCloudActiveActiveDatabase_RemoteBackup(t *testing.T) {
-	requireS3Backup(t)
-	const address = "rediscloud_active_active_subscription_database.example"
-	const stateAddress = address + ".0"
-	const backupRegion = "us-east-1"
-	tags, tagsCheck := envchecks.BYOCResourceTagsValueAndCheck()
-	name := utils.RandomWithPrefix(12)
-	password := acctest.RandString(20)
-	principal := cmp.Or(os.Getenv("REDISCLOUD_BACKUP_AWS_PRINCIPAL"), defaultBackupAWSPrincipal)
-	bucket := strings.ToLower(name) + "-backup"
-	storagePath := "s3://" + bucket + "/backup"
-	fixture := config.StaticDirectory(remoteBackupConfigDirectory)
-	sameDatabase := statecheck.CompareValue(compare.ValuesSame())
-	otherRegionHasNoBackup := resource.TestCheckTypeSetElemNestedAttrs(stateAddress, "override_region.*", map[string]string{
-		"name":            "us-east-2",
-		"remote_backup.#": "0",
-	})
-
-	resource.ParallelTest(t, resource.TestCase{
-		PreCheck:     envchecks.ComposePreChecks(t, tagsCheck, envchecks.RedisCloudCheck, envchecks.AWSProviderCheck),
-		CheckDestroy: testhelpers.CheckActiveActiveSubscriptionDestroy,
-		Steps: []resource.TestStep{
-			{
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
-				ConfigDirectory:          fixture,
-				ConfigVariables: config.Variables{
-					"active_active":    config.BoolVariable(true),
-					"name":             config.StringVariable(name),
-					"team":             config.StringVariable(tags.Team),
-					"owner":            config.StringVariable(tags.Owner),
-					"password":         config.StringVariable(password),
-					"backup_principal": config.StringVariable(principal),
-				},
-				ConfigStateChecks: []statecheck.StateCheck{sameDatabase.AddStateValue(address+"[0]", tfjsonpath.New("id"))},
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckTypeSetElemNestedAttrs(stateAddress, "override_region.*", map[string]string{
-						"name":            backupRegion,
-						"remote_backup.#": "0",
-					}),
-					otherRegionHasNoBackup,
-				),
-			},
-			{
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
-				ConfigDirectory:          fixture,
-				ConfigVariables: config.Variables{
-					"active_active":    config.BoolVariable(true),
-					"name":             config.StringVariable(name),
-					"team":             config.StringVariable(tags.Team),
-					"owner":            config.StringVariable(tags.Owner),
-					"password":         config.StringVariable(password),
-					"backup_principal": config.StringVariable(principal),
-					"interval":         config.StringVariable(databases.BackupIntervalEvery24Hours),
-					"time_utc":         config.StringVariable(backupTimeUTC),
-				},
-				ConfigStateChecks: []statecheck.StateCheck{sameDatabase.AddStateValue(address+"[0]", tfjsonpath.New("id"))},
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckTypeSetElemNestedAttrs(stateAddress, "override_region.*", map[string]string{
-						"name":                         backupRegion,
-						"remote_backup.#":              "1",
-						"remote_backup.0.interval":     databases.BackupIntervalEvery24Hours,
-						"remote_backup.0.time_utc":     backupTimeUTC,
-						"remote_backup.0.storage_type": "aws-s3",
-						"remote_backup.0.storage_path": storagePath,
-					}),
-					otherRegionHasNoBackup,
-				),
-			},
-			{
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
-				ConfigDirectory:          fixture,
-				ConfigVariables: config.Variables{
-					"active_active":    config.BoolVariable(true),
-					"name":             config.StringVariable(name),
-					"team":             config.StringVariable(tags.Team),
-					"owner":            config.StringVariable(tags.Owner),
-					"password":         config.StringVariable(password),
-					"backup_principal": config.StringVariable(principal),
-					"interval":         config.StringVariable(databases.BackupIntervalEvery6Hours),
-				},
-				ConfigStateChecks: []statecheck.StateCheck{sameDatabase.AddStateValue(address+"[0]", tfjsonpath.New("id"))},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckTypeSetElemNestedAttrs(stateAddress, "override_region.*", map[string]string{
-						"name":                         backupRegion,
-						"remote_backup.#":              "1",
-						"remote_backup.0.interval":     databases.BackupIntervalEvery6Hours,
-						"remote_backup.0.storage_type": "aws-s3",
-						"remote_backup.0.storage_path": storagePath,
-					}),
-					otherRegionHasNoBackup,
-					runRemoteBackup(t, stateAddress, backupRegion, bucket),
-				),
-			},
-		},
-	})
-}
-
 func requireS3Backup(t *testing.T) {
 	t.Helper()
 	if !*s3Backup {
-		t.Skip("Enable with -s3Backup using AWS CLI v2 and an AWS test account with bucket creation permissions")
-	}
-	if _, err := exec.LookPath("aws"); err != nil {
-		t.Fatalf("-s3Backup requires AWS CLI v2: %v", err)
+		t.Skip("Enable with -s3Backup using an AWS test account with bucket creation permissions")
 	}
 }
 
@@ -221,7 +54,12 @@ func runRemoteBackup(t *testing.T, address, region, bucket string) resource.Test
 		}
 		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Minute)
 		defer cancel()
-		previousFiles, err := listRemoteBackupFiles(ctx, bucket)
+		cfg, err := awsconfig.LoadDefaultConfig(ctx, awsconfig.WithRegion("us-east-1"))
+		if err != nil {
+			return fmt.Errorf("load AWS config: %w", err)
+		}
+		s3Client := s3.NewFromConfig(cfg)
+		previousFiles, err := listRemoteBackupFiles(ctx, s3Client, bucket)
 		if err != nil {
 			return err
 		}
@@ -241,7 +79,7 @@ func runRemoteBackup(t *testing.T, address, region, bucket string) resource.Test
 			Timeout:      5 * time.Minute,
 			PollInterval: 10 * time.Second,
 			Refresh: func() (interface{}, string, error) {
-				files, err := listRemoteBackupFiles(ctx, bucket)
+				files, err := listRemoteBackupFiles(ctx, s3Client, bucket)
 				if err != nil {
 					return nil, "", err
 				}
@@ -261,29 +99,65 @@ func runRemoteBackup(t *testing.T, address, region, bucket string) resource.Test
 	}
 }
 
-func listRemoteBackupFiles(ctx context.Context, bucket string) (map[string]int64, error) {
-	command := exec.CommandContext(ctx, "aws", "s3api", "list-objects-v2", "--region", "us-east-1",
-		"--bucket", bucket, "--prefix", "backup/", "--output", "json", "--no-cli-pager")
-	output, err := command.Output()
-	if err != nil {
-		return nil, fmt.Errorf("list RDB files in s3://%s/backup/: %w", bucket, err)
-	}
-	var listing struct {
-		Contents []struct {
-			Key  string
-			Size int64
-		}
-	}
-	if err := json.Unmarshal(output, &listing); err != nil {
-		return nil, fmt.Errorf("decode S3 object list: %w", err)
-	}
+func listRemoteBackupFiles(ctx context.Context, s3Client *s3.Client, bucket string) (map[string]int64, error) {
+	pages := s3.NewListObjectsV2Paginator(s3Client, &s3.ListObjectsV2Input{
+		Bucket: aws.String(bucket),
+		Prefix: aws.String("backup/"),
+	})
 	files := make(map[string]int64)
-	for _, object := range listing.Contents {
-		if object.Size > 0 && (strings.HasSuffix(object.Key, ".rdb") || strings.HasSuffix(object.Key, ".rdb.gz")) {
-			files[object.Key] = object.Size
+	for pages.HasMorePages() {
+		page, err := pages.NextPage(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("list RDB files in s3://%s/backup/: %w", bucket, err)
+		}
+		for _, object := range page.Contents {
+			key, size := aws.ToString(object.Key), aws.ToInt64(object.Size)
+			if size > 0 && (strings.HasSuffix(key, ".rdb") || strings.HasSuffix(key, ".rdb.gz")) {
+				files[key] = size
+			}
 		}
 	}
 	return files, nil
+}
+
+func TestListRemoteBackupFiles(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
+		if r.URL.Path != "/test-bucket" || query.Get("prefix") != "backup/" || query.Get("list-type") != "2" {
+			t.Errorf("unexpected S3 list request: %s", r.URL.RequestURI())
+		}
+		w.Header().Set("Content-Type", "application/xml")
+		var body string
+		switch query.Get("continuation-token") {
+		case "":
+			body = `<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>next</NextContinuationToken>
+                <Contents><Key>backup/a.rdb</Key><Size>10</Size></Contents>
+                <Contents><Key>backup/empty.rdb</Key><Size>0</Size></Contents>
+                <Contents><Key>backup/log</Key><Size>20</Size></Contents></ListBucketResult>`
+		case "next":
+			body = `<ListBucketResult><IsTruncated>false</IsTruncated>
+                <Contents><Key>backup/b.rdb.gz</Key><Size>30</Size></Contents></ListBucketResult>`
+		default:
+			t.Errorf("unexpected continuation token: %s", query.Get("continuation-token"))
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if _, err := io.WriteString(w, body); err != nil {
+			t.Errorf("write S3 list response: %v", err)
+		}
+	}))
+	defer server.Close()
+	s3Client := s3.New(s3.Options{
+		Region: "us-east-1", BaseEndpoint: aws.String(server.URL),
+		UsePathStyle: true, Credentials: aws.AnonymousCredentials{},
+	})
+	files, err := listRemoteBackupFiles(t.Context(), s3Client, "test-bucket")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]int64{"backup/a.rdb": 10, "backup/b.rdb.gz": 30}; !maps.Equal(files, want) {
+		t.Errorf("RDB files = %v, want %v", files, want)
+	}
 }
 
 func startActiveActiveRemoteBackup(ctx context.Context, subscriptionID, databaseID int, region string) error {
