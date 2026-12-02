@@ -41,7 +41,7 @@ const tenantDescription = "Tenant that owns the key and all of its grants; Iris 
 
 func IdentityAPIKeyResourceSchema(ctx context.Context) schema.Schema {
 	return schema.Schema{
-		Description: "Manages an API key and its permission grants through the direct Iris Identity Service API. The generated token is returned only at creation and retained in Terraform state through refresh and updates. To replace a token, create another key resource, update consumers, then delete the old resource. Import is not supported because existing tokens cannot be recovered. Grant and action order does not matter. Constraint configuration is not supported. Keys with service-managed constraints can be refreshed, renamed and deleted with a warning. Grant-policy updates are blocked while constraints are present so Terraform cannot discard those restrictions.",
+		Description: "Manages an API key and its permission grants through the direct Iris Identity Service API. The generated token is returned only at creation and retained in Terraform state through refresh and updates. To replace a token, create another key resource, update consumers, then delete the old resource. Import is not supported because existing tokens cannot be recovered. Removing the key from Terraform state without destroying it, for example with `terraform state rm`, leaves it active in Iris. Grant and action order does not matter. Constraint configuration is not supported. Keys with service-managed constraints can be refreshed, renamed and deleted with a warning. Grant-policy updates are blocked while constraints are present so Terraform cannot discard those restrictions.",
 		Blocks: map[string]schema.Block{
 			"timeouts": timeouts.BlockAll(ctx),
 			"grant": schema.SetNestedBlock{
