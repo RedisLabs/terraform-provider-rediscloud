@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -98,19 +99,21 @@ func AgentMemoryResourceSchema(ctx context.Context) schema.Schema {
 				Computed:      true,
 				Description:   "Memory extraction strategy. Changing it replaces the store.",
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"short_memory_ttl_seconds": schema.Int64Attribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "Short-term memory TTL in seconds.",
-				Validators:  []validator.Int64{int64validator.AtLeast(1)},
+				Optional:      true,
+				Computed:      true,
+				Description:   "Short-term memory TTL in seconds.",
+				Validators:    []validator.Int64{int64validator.AtLeast(1)},
+				PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
 			},
 			"long_term_memory_ttl_seconds": schema.Int64Attribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "Long-term memory TTL in seconds.",
-				Validators:  []validator.Int64{int64validator.AtLeast(1)},
+				Optional:      true,
+				Computed:      true,
+				Description:   "Long-term memory TTL in seconds.",
+				Validators:    []validator.Int64{int64validator.AtLeast(1)},
+				PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
 			},
 			"session_summary_enabled": schema.BoolAttribute{
 				Optional:    true,
@@ -182,13 +185,14 @@ func AgentMemoryResourceSchema(ctx context.Context) schema.Schema {
 				Computed:      true,
 				Description:   "LLM provider. Changing it replaces the store.",
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"llm_model": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "LLM model.",
-				Validators:  []validator.String{stringvalidator.LengthAtLeast(1)},
+				Optional:      true,
+				Computed:      true,
+				Description:   "LLM model.",
+				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"llm_api_key": schema.StringAttribute{
 				Optional:    true,
@@ -203,14 +207,14 @@ func AgentMemoryResourceSchema(ctx context.Context) schema.Schema {
 				Computed:      true,
 				Description:   "Embedding provider. Changing it replaces the store.",
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"embedding_model": schema.StringAttribute{
 				Optional:      true,
 				Computed:      true,
 				Description:   "Embedding model. Changing it replaces the store.",
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"embedding_api_key": schema.StringAttribute{
 				Optional:    true,
@@ -225,13 +229,14 @@ func AgentMemoryResourceSchema(ctx context.Context) schema.Schema {
 				Computed:      true,
 				Description:   "Classification provider. Changing it replaces the store.",
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIf(classificationProviderChanged, "Changing the classification provider replaces the store.", "Changing the classification provider replaces the store.")},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIf(classificationProviderChanged, "Changing the classification provider replaces the store.", "Changing the classification provider replaces the store.")},
 			},
 			"classification_model": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "Classification model.",
-				Validators:  []validator.String{stringvalidator.LengthAtLeast(1)},
+				Optional:      true,
+				Computed:      true,
+				Description:   "Classification model.",
+				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"classification_api_key": schema.StringAttribute{
 				Optional:    true,
