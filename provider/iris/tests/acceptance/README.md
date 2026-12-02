@@ -29,9 +29,17 @@ against a configured Iris deployment and a disposable Redis Cloud account.
 
 Coverage follows the CAPI store scenarios: create and readiness, rename and TTL
 update, an empty follow-up plan, rejected configuration, import, refresh after
-out-of-band deletion, immutable custom-field replacement, and confirmed destroy.
-A second-database replacement is not run because each fixture provisions one
-database. Store-scoped CAPI API-key and sweeper tests are not reused:
+out-of-band deletion of a store, immutable custom-field replacement, and
+confirmed destroy. A second-database replacement is not run because each fixture
+provisions one database.
+
+These tests do not cover the following, which only the unit tests exercise
+against a mock server, so they have not been run against a real service by this
+suite: credential rotation (the fixtures set a credential version once and never
+change it), detector settings and semantic exclusions, out-of-band deletion of a
+memory type or an API key, API-key expiry, tenant changes and
+`create_before_destroy` replacements of a key, and the readiness retry and
+absence-grace behaviour. Store-scoped CAPI API-key and sweeper tests are not reused:
 those exercise separate resources and API paths. The shared sweeper registers
 Iris cleanup separately and limits store deletion to old stores in test-named
 databases inside old test-named Essentials subscriptions. The resource prefix and
