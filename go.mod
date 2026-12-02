@@ -6,6 +6,7 @@ toolchain go1.26.11
 
 require (
 	github.com/RedisLabs/rediscloud-go-api v0.54.0
+	github.com/gomodule/redigo v1.9.3
 	github.com/hashicorp/go-cty v1.5.0
 	github.com/hashicorp/go-version v1.9.0
 	github.com/hashicorp/terraform-plugin-framework v1.19.0
