@@ -125,11 +125,17 @@ does not produce a Terraform diff.
 Supported same-provider model updates retain the stored credentials; unchanged
 provider names, unrelated model settings and API keys need not be repeated.
 
-Store database changes require replacement. Changes to an embedding model or
-a model provider, or switching a store from platform models to its own LLM or
-embedding model, also require replacement. Credential rotation and supported
-same-provider LLM model changes use an update. Parent IDs and other create-only
-fields require replacement.
+Store database changes require replacement. Changes to the extraction strategy,
+an embedding model or a model provider, or switching a store from platform models
+to its own LLM or embedding model, also require replacement. Credential rotation
+and supported same-provider LLM model changes use an update. Parent IDs and other
+create-only fields require replacement.
+
+A replacement deletes the store and creates a new one with a new ID. The new store
+does not carry over the old store's memories or sessions, and anything outside
+Terraform that uses the old ID must switch to the new one. To stop an accidental
+change from replacing a store, set `lifecycle { prevent_destroy = true }` on the
+resource: Terraform then fails the plan instead of replacing the store.
 
 Memory stores wait for `READY` after creation and update. A failed readiness
 check retains the identifier and latest observed status in state. Operations
