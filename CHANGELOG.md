@@ -16,7 +16,7 @@
 ### Changed
 
 - Cloud credentials may be omitted together for Iris-only bearer configurations. Partial Cloud credential pairs are rejected when Iris is configured; Cloud-only configurations retain the existing missing-key diagnostics.
-- Provider URLs and credentials that are unknown during planning now produce explicit attribute diagnostics, including Cloud-only configurations, instead of being treated as empty or falling back to a default endpoint.
+- Provider URLs and credentials that are unknown during planning now produce explicit attribute diagnostics, including Cloud-only configurations, instead of being treated as empty or falling back to a default endpoint. This is intentional: an unknown endpoint or credential cannot be told apart from an omitted one, and silently using the default endpoint could send requests to the wrong API. A configuration that sets `url`, `api_key` or `secret_key` from something only known after apply must now supply it from variables, environment variables or data that is available during planning.
 - Raised the Go toolchain to 1.26.11 to pick up the fix for GO-2026-6859 in `net/http`.
 - Upgraded `rediscloud-go-api` from 0.53.0 to 0.54.0. GET requests to the API are now retried on connection resets and Cloudflare 520-524 responses, which made acceptance tests flaky.
 - Migrated `rediscloud_acl_role` data source from Terraform SDK v2 to the Terraform Plugin Framework with no schema changes.
