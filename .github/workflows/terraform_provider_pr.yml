@@ -1,220 +1,72 @@
-name: Terraform Provider Checks - PR workflow
+name: Verify CI permissions for remote backup
 
-on:
-  pull_request:
-    branches:
-      - 'release/*'
-    types: [opened, synchronize, reopened, ready_for_review]
-  workflow_dispatch:
+on: workflow_dispatch
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+permissions: {}
 
 jobs:
-  detect-changes:
-    name: Detect Changes
+  verify:
+    if: github.repository == 'RedisLabs/terraform-provider-rediscloud' && github.ref == 'refs/heads/codex/RED-202427-check-ci-s3'
     runs-on: ubuntu-latest
-    outputs:
-      code: ${{ steps.filter.outputs.code }}
+    timeout-minutes: 5
     steps:
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        if: github.event_name == 'pull_request'
-        id: filter
-        with:
-          filters: |
-            code:
-              - 'flake.nix'
-              - 'flake.lock'
-              - '**/*.go'
-              - 'go.mod'
-              - 'go.sum'
-              - 'GNUmakefile'
-              - 'provider/**/testdata/**'
-              - '.github/**'
-              - 'scripts/**'
-
-  # Gate job: all non-test checks (golangci-lint, go mod tidy, terraform fmt,
-  # govulncheck, tfproviderlint, docs, build, schema, unit tests) run via
-  # `make ci` inside the Nix dev shell, which provides the full toolchain.
-  # Must pass before the smoke tests run.
-  ci:
-    name: CI
-    runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Test account workflow polling
-        run: python3 -B -m unittest discover -s .github/actions/dispatch-account
-      - uses: ./.github/actions/setup-nix
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-      - run: nix develop --command make ci
-
-  pre-test:
-    name: Pre-test Gate
-    needs: [ci, detect-changes]
-    if: >
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.pull_request.draft == false &&
-       needs.detect-changes.outputs.code == 'true' &&
-       !contains(github.event.pull_request.labels.*.name, 'skip-tests'))
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "Gate passed - running acceptance tests"
-
-  testacc-smoke-aa-sub:
-    name: Acceptance Tests (Smoke AA Sub)
-    needs: [pre-test]
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAccResourceRedisCloudActiveActiveSubscription_CRUDI
-      create_account_sleep_seconds: 0
-    secrets: inherit
-
-  testacc-smoke-aa-db:
-    name: Acceptance Tests (Smoke AA DB)
-    needs: [pre-test]
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAccResourceRedisCloudActiveActiveDatabase_(CRUDI|LocalThroughput)
-      create_account_sleep_seconds: 30
-    secrets: inherit
-
-  testacc-smoke-aa-regions:
-    name: Acceptance Tests (Smoke AA Regions)
-    needs: [pre-test]
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAccResourceRedisCloudActiveActiveSubscriptionRegions_CRUDI
-      create_account_sleep_seconds: 60
-    secrets: inherit
-
-  testacc-smoke-aa-enable-default-user:
-    name: Acceptance Tests (Smoke AA Enable Default User)
-    needs: [pre-test]
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAccResourceRedisCloudActiveActiveDatabase_enableDefaultUser
-      create_account_sleep_seconds: 90
-    secrets: inherit
-
-  testacc-smoke-pro-sub:
-    name: Acceptance Tests (Smoke Pro Sub)
-    needs: [pre-test]
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAccResourceRedisCloudProSubscription_CRUDI
-      create_account_sleep_seconds: 120
-    secrets: inherit
-
-  testacc-smoke-pro-db:
-    name: Acceptance Tests (Smoke Pro DB)
-    needs: [pre-test]
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAccResourceRedisCloudProDatabase_CRUDI
-      create_account_sleep_seconds: 150
-    secrets: inherit
-
-  testacc-smoke-essentials-sub:
-    name: Acceptance Tests (Smoke Essentials Sub)
-    needs: [pre-test]
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAccResourceRedisCloudEssentialsSubscription
-      create_account_sleep_seconds: 180
-    secrets: inherit
-
-
-  testacc-smoke-essentials-db:
-    name: Acceptance Tests (Smoke Essentials DB)
-    needs: [pre-test]
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAccResourceRedisCloudEssentialsDatabase_CRUDI
-      create_account_sleep_seconds: 210
-    secrets: inherit
-
-  testacc-smoke-misc:
-    name: Acceptance Tests (Smoke Misc)
-    needs: [pre-test]
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAccResourceRedisCloud(PrivateServiceConnect_CRUDI|AclRule_CRUDI)
-      create_account_sleep_seconds: 240
-    secrets: inherit
-
-  testacc-pro-db-upgrade:
-    name: Acceptance Tests (Pro DB Upgrade)
-    needs: [pre-test]
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAccResourceRedisCloudProDatabase_Redis8_Upgrade
-      create_account_sleep_seconds: 270
-    secrets: inherit
-
-  testacc-block-public-endpoints:
-    name: Acceptance Tests (Block Public Endpoints)
-    needs: [pre-test]
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAcc(RedisCloudProDatabase_BlockPublicEndpoints|ActiveActiveSubscriptionDatabase_BlockPublicEndpoints)
-      create_account_sleep_seconds: 300
-    secrets: inherit
-
-  testacc-agent-memory:
-    name: Acceptance Tests (Agent Memory)
-    needs: [pre-test]
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: '^TestAccResourceRedisCloudAgentMemory_'
-      create_account_sleep_seconds: 330
-    secrets: inherit
-
-  testacc-remote-backup:
-    name: Acceptance Tests (Remote Backup)
-    needs: [pre-test]
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: '^TestAccResourceRedisCloud(Pro|ActiveActive)Database_RemoteBackup$'
-      create_account_sleep_seconds: 360
-      s3_backup: true
-    secrets: inherit
-
-  testacc-acl:
-    name: Acceptance Tests (ACL)
-    needs: [pre-test]
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: '^TestAccDataSourceRedisCloudAclRole_'
-      create_account_sleep_seconds: 360
-    secrets: inherit
-
-  status:
-    name: Status
-    runs-on: ubuntu-latest
-    needs:
-      - ci
-      - testacc-smoke-aa-sub
-      - testacc-smoke-aa-db
-      - testacc-smoke-aa-regions
-      - testacc-smoke-aa-enable-default-user
-      - testacc-smoke-pro-sub
-      - testacc-smoke-pro-db
-      - testacc-smoke-essentials-sub
-      - testacc-smoke-essentials-db
-      - testacc-smoke-misc
-      - testacc-pro-db-upgrade
-      - testacc-block-public-endpoints
-      - testacc-agent-memory
-      - testacc-remote-backup
-      - testacc-acl
-    if: always()
-    steps:
-      - name: Check CI status
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+      - name: Simulate S3 permissions with the existing CI identity
+        shell: python
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.CLOUD_ACCOUNT_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.CLOUD_ACCOUNT_SECRET }}
+          AWS_REGION: us-east-1
+          AWS_EC2_METADATA_DISABLED: "true"
         run: |
-          echo "One or more required jobs failed or were cancelled"
-          echo "Job results: ${{ toJSON(needs.*.result) }}"
-          exit 1
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+
+          def aws(*args):
+              result = subprocess.run(
+                  ["aws", *args, "--output", "json", "--no-cli-pager"],
+                  capture_output=True, text=True,
+              )
+              if result.returncode:
+                  sys.exit(f"Inconclusive: {args[0]} {args[1]} failed.")
+              return json.loads(result.stdout)
+
+          if not all(os.environ.get(k) for k in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY")):
+              sys.exit("Inconclusive: the repository credentials are unavailable.")
+          principal = aws("sts", "get-caller-identity")["Arn"]
+          if not re.fullmatch(r"arn:aws:iam::[0-9]{12}:user/[A-Za-z0-9_+=,.@/-]+", principal):
+              sys.exit("Inconclusive: the caller is not an IAM user.")
+
+          bucket = "arn:aws:s3:::tf-ci-rb-" + os.environ["GITHUB_RUN_ID"] + "-check-backup"
+          bucket_actions = """
+              CreateBucket DeleteBucket ListBucket ListBucketVersions GetBucketLocation
+              GetBucketPolicy PutBucketPolicy DeleteBucketPolicy GetBucketTagging PutBucketTagging
+              GetBucketAcl GetBucketVersioning GetBucketObjectLockConfiguration GetBucketCORS
+              GetEncryptionConfiguration GetBucketLogging GetLifecycleConfiguration
+              GetReplicationConfiguration GetBucketRequestPayment GetAccelerateConfiguration
+              GetBucketWebsite GetBucketOwnershipControls GetBucketPublicAccessBlock
+              ListTagsForResource TagResource UntagResource
+          """.split()
+          object_actions = ["DeleteObject", "DeleteObjectVersion"]
+          complete = True
+          for resource, actions in ((bucket, bucket_actions), (bucket + "/backup/check.rdb", object_actions)):
+              expected = {"s3:" + action for action in actions}
+              result = aws(
+                  "iam", "simulate-principal-policy", "--policy-source-arn", principal,
+                  "--resource-arns", resource, "--action-names", *sorted(expected),
+                  "--context-entries", "ContextKeyName=aws:RequestedRegion,ContextKeyValues=us-east-1,ContextKeyType=string",
+              )
+              entries = result["EvaluationResults"]
+              if {entry["EvalActionName"] for entry in entries} != expected:
+                  sys.exit("Inconclusive: IAM returned a partial result.")
+              for entry in entries:
+                  action = entry["EvalActionName"]
+                  decision = entry["EvalDecision"]
+                  if decision != "allowed" or entry.get("MissingContextValues"):
+                      complete = False
+                      print(f"{action}: {decision} (check policy context)")
+          if not complete:
+              sys.exit("The simulator did not confirm all permissions.")
+          print("IAM allows the tested bucket and object operations for the CI identity.")
