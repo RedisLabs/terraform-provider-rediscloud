@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -44,6 +45,7 @@ func TestReadinessRetriesDroppedResponses(t *testing.T) {
 }
 
 func TestReadinessSurvivesTruncatedResponse(t *testing.T) {
+	fastReadiness(t, time.Minute)
 	calls := 0
 	r := testResource(t, "iris_agent_memory", func(w http.ResponseWriter, req *http.Request) {
 		calls++
@@ -64,6 +66,7 @@ func TestReadinessSurvivesTruncatedResponse(t *testing.T) {
 }
 
 func TestReadinessSurvivesInitialNotFound(t *testing.T) {
+	fastReadiness(t, time.Minute)
 	calls := 0
 	r := testResource(t, "iris_agent_memory", func(w http.ResponseWriter, req *http.Request) {
 		calls++
@@ -80,4 +83,54 @@ func TestReadinessSurvivesInitialNotFound(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "READY", *current.State)
 	require.Equal(t, 2, calls)
+}
+
+// fastReadiness shortens the readiness polling for one test and restores it
+// afterwards, so a test does not wait out the real five-second interval.
+func fastReadiness(t *testing.T, grace time.Duration) {
+	t.Helper()
+	interval, previousGrace := readinessPollInterval, absentStoreGrace
+	readinessPollInterval, absentStoreGrace = 5*time.Millisecond, grace
+	t.Cleanup(func() { readinessPollInterval, absentStoreGrace = interval, previousGrace })
+}
+
+// A store that Iris keeps reporting as not found has been deleted, so the wait ends
+// after the grace period and not after the whole operation deadline. The error is
+// not a not-found response, or a caller could mistake it for a store to forget.
+func TestReadinessStopsWhenTheStoreStaysAbsent(t *testing.T) {
+	fastReadiness(t, 50*time.Millisecond)
+	var calls atomic.Int32
+	r := testResource(t, "iris_agent_memory", func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(http.StatusNotFound)
+	}).(*agentMemoryResource)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	start := time.Now()
+	_, err := r.read(ctx, &AgentMemoryModel{Timeouts: nullTimeouts(), ID: types.StringValue("store-1")}, true)
+	require.ErrorContains(t, err, "still not found in Iris")
+	require.False(t, client.IrisNotFound(err))
+	require.Less(t, time.Since(start), 10*time.Second)
+	require.Greater(t, calls.Load(), int32(1))
+}
+
+// Failures other than absence say nothing about the store, so they are not counted
+// against the grace period and only the operation deadline ends them.
+func TestReadinessKeepsRetryingTransientFailuresPastTheAbsenceGrace(t *testing.T) {
+	fastReadiness(t, 30*time.Millisecond)
+	const failures = 30
+	var calls atomic.Int32
+	r := testResource(t, "iris_agent_memory", func(w http.ResponseWriter, _ *http.Request) {
+		if calls.Add(1) <= failures {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"storeId": "store-1", "state": "READY"})
+	}).(*agentMemoryResource)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	current, err := r.read(ctx, &AgentMemoryModel{Timeouts: nullTimeouts(), ID: types.StringValue("store-1")}, true)
+	require.NoError(t, err)
+	require.Equal(t, "READY", *current.State)
+	require.Equal(t, int32(failures+1), calls.Load())
 }
