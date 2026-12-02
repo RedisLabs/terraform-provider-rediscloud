@@ -69,7 +69,7 @@ resource "rediscloud_iris_agent_memory" "example" {
 ### Read-Only
 
 - `created_at` (String) UTC creation timestamp.
-- `endpoints` (Set of Object) API endpoints for accessing the store. (see [below for nested schema](#nestedatt--endpoints))
+- `endpoints` (Set of Object) API endpoints for accessing the store. Each has a `url`, the cloud `provider` and `region` it runs in, its `egress_ips`, and `accessible`, whether it can reach the database given those egress IPs and the database CIDR allow-list. (see [below for nested schema](#nestedatt--endpoints))
 - `failure_message` (String) Failure message when the store is unavailable.
 - `failure_occurred_at` (String) UTC timestamp of the provisioning failure.
 - `id` (String) Resource identifier used for import.
