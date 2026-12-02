@@ -61,16 +61,14 @@ func IdentityAPIKeyResourceSchema(ctx context.Context) schema.Schema {
 				Computed:      true,
 			},
 			"expires_at": schema.Int64Attribute{
-				Optional:            true,
-				Computed:            true,
-				Default:             int64default.StaticInt64(0),
-				Description:         "Future Unix timestamp at which Iris deletes the key; 0 or omitted means never. After expiry, configure a new future timestamp or 0 before recreating the key; Iris rejects a past timestamp at creation, and changing the expiry of an existing key to a past timestamp is rejected during planning. Fixed past timestamps are never extended automatically.",
-				MarkdownDescription: "Future Unix timestamp at which Iris deletes the key; 0 or omitted means never. After expiry, configure a new future timestamp or 0 before recreating the key; Iris rejects a past timestamp at creation, and changing the expiry of an existing key to a past timestamp is rejected during planning. Fixed past timestamps are never extended automatically.",
+				Optional:    true,
+				Computed:    true,
+				Default:     int64default.StaticInt64(0),
+				Description: "Future Unix timestamp at which Iris deletes the key; 0 or omitted means never. After expiry, configure a new future timestamp or 0 before recreating the key; Iris rejects a past timestamp at creation, and changing the expiry of an existing key to a past timestamp is rejected during planning. Fixed past timestamps are never extended automatically.",
 			},
 			"id": schema.StringAttribute{
-				Computed:            true,
-				Description:         "Identity Service key identifier.",
-				MarkdownDescription: "Identity Service key identifier.",
+				Computed:    true,
+				Description: "Identity Service key identifier.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
@@ -83,10 +81,9 @@ func IdentityAPIKeyResourceSchema(ctx context.Context) schema.Schema {
 				},
 			},
 			"tenant": schema.StringAttribute{
-				Optional:            true,
-				Computed:            true,
-				Description:         tenantDescription,
-				MarkdownDescription: tenantDescription,
+				Optional:    true,
+				Computed:    true,
+				Description: tenantDescription,
 				// Without a configured value keep the tenant Iris assigned. A value that is
 				// only known at apply, or that differs from the state, replaces the key:
 				// Iris cannot move a key between tenants.
@@ -100,9 +97,8 @@ func IdentityAPIKeyResourceSchema(ctx context.Context) schema.Schema {
 				Description:   "Generated API key token, available only at creation and retained in Terraform state. It is stored unencrypted in the state file, because sensitive only hides it from command output, so keep the state in an encrypted backend with restricted access.",
 			},
 			"user_id": schema.StringAttribute{
-				Optional:            true,
-				Description:         "The user that the key acts as. Optional: a key without a user acts as no user. Changing or removing the user replaces the key. Requires API key user binding to be enabled in the deployment. Administrators can set any user; any other caller can set only their own user ID.",
-				MarkdownDescription: "The user that the key acts as. Optional: a key without a user acts as no user. Changing or removing the user replaces the key. Requires API key user binding to be enabled in the deployment. Administrators can set any user; any other caller can set only their own user ID.",
+				Optional:    true,
+				Description: "The user that the key acts as. Optional: a key without a user acts as no user. Changing or removing the user replaces the key. Requires API key user binding to be enabled in the deployment. Administrators can set any user; any other caller can set only their own user ID.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
