@@ -179,7 +179,10 @@ produces an error for the next refresh and plan to resolve. The provider does no
 retry with a newer revision automatically.
 
 The Identity API key `token` is sensitive and returned only at creation. It is
-retained through refresh and update. Identity API keys cannot be imported because
+retained through refresh and update. It is stored unencrypted in the state file,
+because sensitive only hides it from command output, so keep the state in an
+encrypted backend with restricted access, and mark any output or variable that
+carries the token as sensitive. Identity API keys cannot be imported because
 the service cannot return an existing token. Agent Memory imports cannot recover
 model credentials or credential versions; configure those separately after import.
 
