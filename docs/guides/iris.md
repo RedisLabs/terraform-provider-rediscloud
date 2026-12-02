@@ -189,8 +189,11 @@ retained through refresh and update. It is stored unencrypted in the state file,
 because sensitive only hides it from command output, so keep the state in an
 encrypted backend with restricted access, and mark any output or variable that
 carries the token as sensitive. Identity API keys cannot be imported because
-the service cannot return an existing token. Agent Memory imports cannot recover
-model credentials or credential versions; configure those separately after import.
+the service cannot return an existing token, and removing a key from state without
+destroying it, for example with `terraform state rm`, leaves the key active in
+Iris, so delete it through Iris if it must stop working. Agent Memory imports
+cannot recover model credentials or credential versions; configure those
+separately after import.
 
 Iris deletes expired key records, so refresh removes an expired key from state
 and Terraform plans to create it again. If `expires_at` is a fixed timestamp that
