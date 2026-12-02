@@ -46,7 +46,7 @@ resource "rediscloud_iris_identity_api_key" "example" {
 
 - `created_at` (Number)
 - `id` (String) Identity Service key identifier.
-- `token` (String, Sensitive) Generated API key token, available only at creation and retained in Terraform state.
+- `token` (String, Sensitive) Generated API key token, available only at creation and retained in Terraform state. It is stored unencrypted in the state file, because sensitive only hides it from command output, so keep the state in an encrypted backend with restricted access.
 
 <a id="nestedblock--grant"></a>
 ### Nested Schema for `grant`

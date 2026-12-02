@@ -97,7 +97,7 @@ func IdentityAPIKeyResourceSchema(ctx context.Context) schema.Schema {
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 				Computed:      true,
 				Sensitive:     true,
-				Description:   "Generated API key token, available only at creation and retained in Terraform state.",
+				Description:   "Generated API key token, available only at creation and retained in Terraform state. It is stored unencrypted in the state file, because sensitive only hides it from command output, so keep the state in an encrypted backend with restricted access.",
 			},
 			"user_id": schema.StringAttribute{
 				Optional:            true,
