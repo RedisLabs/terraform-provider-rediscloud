@@ -136,6 +136,17 @@ func (r *agentMemoryResource) Delete(ctx context.Context, req resource.DeleteReq
 	}
 }
 
+// readinessPollInterval is how often the readiness wait reads the store. It is a
+// variable only so that tests need not wait out the real interval.
+var readinessPollInterval = 5 * time.Second
+
+// absentStoreGrace bounds how long the readiness wait keeps reading a store that
+// Iris reports as not found. A read can briefly lag a create or an update, but a
+// store that stays absent has been deleted, and waiting out the whole operation
+// deadline (30 minutes by default) would only delay the error. Other transient
+// failures are not bounded by it because they say nothing about the store.
+var absentStoreGrace = 5 * time.Minute
+
 func (r *agentMemoryResource) read(ctx context.Context, data *AgentMemoryModel, wait bool) (*agentMemoryResponse, error) {
 	fetch := func(ctx context.Context) (*agentMemoryResponse, error) {
 		return getAgentMemoryStore(ctx, r.client, data.ID)
@@ -149,8 +160,7 @@ func (r *agentMemoryResource) read(ctx context.Context, data *AgentMemoryModel, 
 	if deadline, ok := ctx.Deadline(); ok {
 		duration = time.Until(deadline)
 	}
-	const pollInterval = 5 * time.Second
-	waiter := retry.StateChangeConf{Pending: []string{"PROVISIONING"}, Target: []string{"READY"}, Timeout: duration, PollInterval: pollInterval, NotFoundChecks: int(duration/pollInterval) + 1, Refresh: func() (any, string, error) {
+	waiter := retry.StateChangeConf{Pending: []string{"PROVISIONING"}, Target: []string{"READY"}, Timeout: duration, PollInterval: readinessPollInterval, NotFoundChecks: int(min(duration, absentStoreGrace)/readinessPollInterval) + 1, Refresh: func() (any, string, error) {
 		attempt, cancel := context.WithTimeout(ctx, time.Minute)
 		current, err := fetch(attempt)
 		cancel()
@@ -166,7 +176,15 @@ func (r *agentMemoryResource) read(ctx context.Context, data *AgentMemoryModel, 
 					case <-timer.C:
 					}
 				}
-				return nil, "PROVISIONING", nil
+				if client.IrisNotFound(err) {
+					// The waiter counts a nil result as an absent store and gives up after
+					// NotFoundChecks of them.
+					return nil, "", nil
+				}
+				// Any other transient failure says nothing about the store. A non-nil
+				// result keeps the wait pending without counting as absence, so only the
+				// operation deadline ends it.
+				return &agentMemoryResponse{}, "PROVISIONING", nil
 			}
 			return nil, "", err
 		}
@@ -180,6 +198,9 @@ func (r *agentMemoryResource) read(ctx context.Context, data *AgentMemoryModel, 
 		return current, state, nil
 	}}
 	_, err := waiter.WaitForStateContext(ctx)
+	if absent := (*retry.NotFoundError)(nil); errors.As(err, &absent) {
+		err = fmt.Errorf("the store was still not found in Iris after waiting %s for it to appear", min(duration, absentStoreGrace))
+	}
 	mu.Lock()
 	defer mu.Unlock()
 	return last, err
