@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -25,8 +26,8 @@ func TestConstrainedKeyRefreshMetadataAndDelete(t *testing.T) {
 		switch req.Method {
 		case http.MethodPatch:
 			var body map[string]any
-			require.NoError(t, json.NewDecoder(req.Body).Decode(&body))
-			require.NotContains(t, body, "grants")
+			assert.NoError(t, json.NewDecoder(req.Body).Decode(&body))
+			assert.NotContains(t, body, "grants")
 			patches++
 			name = body["name"].(string)
 		case http.MethodDelete:
@@ -34,7 +35,7 @@ func TestConstrainedKeyRefreshMetadataAndDelete(t *testing.T) {
 			w.WriteHeader(204)
 			return
 		}
-		require.NoError(t, json.NewEncoder(w).Encode(api))
+		assert.NoError(t, json.NewEncoder(w).Encode(api))
 	})
 	previous := IdentityAPIKeyModel{Timeouts: nullTimeouts()}
 	d := previous.setFromAPI(ctx, &api)

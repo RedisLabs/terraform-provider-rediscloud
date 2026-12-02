@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/client"
@@ -130,7 +131,7 @@ func TestCreateReadFailureRetainsOwnership(t *testing.T) {
 func TestMemoryTypeReadTimeoutRetainsCreationStateWithoutError(t *testing.T) {
 	r := testResource(t, "iris_agent_memory_type", func(w http.ResponseWriter, req *http.Request) {
 		if req.Method == http.MethodPost {
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]any{"name": "profile", "description": "Profile", "fields": []any{}, "revision": "1"}))
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"name": "profile", "description": "Profile", "fields": []any{}, "revision": "1"}))
 			return
 		}
 		select {
@@ -303,7 +304,7 @@ func TestSavedStatePreservesKnownValuesAndNormalizesNestedUnknowns(t *testing.T)
 func TestMemoryCreateReadFailureKeepsIDAndOmitsWriteOnlyKeys(t *testing.T) {
 	r := testResource(t, "iris_agent_memory", func(w http.ResponseWriter, req *http.Request) {
 		if req.Method == http.MethodPost {
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{"storeId": "store-1", "state": "PROVISIONING"}))
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{"storeId": "store-1", "state": "PROVISIONING"}))
 			return
 		}
 		w.WriteHeader(http.StatusForbidden)

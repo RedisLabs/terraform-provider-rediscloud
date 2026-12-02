@@ -13,6 +13,7 @@ import (
 
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/client"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -74,7 +75,7 @@ func TestIrisClientsIncludeProviderVersion(t *testing.T) {
 		t.Setenv(setting.env, "")
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		require.Equal(t, "terraform-provider-rediscloud/1.2.3 (iris)", req.UserAgent())
+		assert.Equal(t, "terraform-provider-rediscloud/1.2.3 (iris)", req.UserAgent())
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer server.Close()
