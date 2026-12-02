@@ -32,7 +32,7 @@ resource "rediscloud_iris_identity_api_key" "example" {
 
 ### Required
 
-- `name` (String)
+- `name` (String) Name of the key. Changing it updates the key in place.
 
 ### Optional
 
@@ -44,7 +44,7 @@ resource "rediscloud_iris_identity_api_key" "example" {
 
 ### Read-Only
 
-- `created_at` (Number)
+- `created_at` (Number) Unix timestamp, in seconds, at which Iris created the key.
 - `id` (String) Identity Service key identifier.
 - `token` (String, Sensitive) Generated API key token, available only at creation and retained in Terraform state. It is stored unencrypted in the state file, because sensitive only hides it from command output, so keep the state in an encrypted backend with restricted access.
 
