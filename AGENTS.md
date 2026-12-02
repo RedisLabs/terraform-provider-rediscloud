@@ -155,6 +155,15 @@ cannot be found, ask the user for its location or for the missing repository to
 be made available. Do not clone a service repository solely for the current work
 session. Architecture prose can lag behind deployed behaviour.
 
+## Framework resource state
+
+After a successful Create or Update, return known planned values and the
+confirmed ID. Leave the full refresh to Read when those values are sufficient.
+An immediate list or GET can return stale data and overwrite configuration.
+For a computed value that is unknown in the update plan, reuse prior state
+only if the operation guarantees it stays valid. Otherwise obtain its value
+from the write response or a targeted read before returning success.
+
 ## Task skills
 
 Recurring workflows live as Agent Skills:
