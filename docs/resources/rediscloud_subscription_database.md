@@ -98,9 +98,23 @@ The following arguments are supported:
 **Deprecated: This attribute is deprecated. Configure `ram_percentage` instead. This attribute will be removed in the next major version of the provider.**
 * `ram_percentage` - (Optional) Relevant only to ram-and-flash subscriptions. The percentage of data to be stored in RAM. Must be between 10 and 50 in steps of 10 (10, 20, 30, 40, 50). Default: 20
 * `source_ips` - (Optional) List of source IP addresses or subnet masks that are allowed to connect to the database (example: ['192.168.10.0/32', '192.168.12.0/24']). When not specified, the default behavior depends on the subscription's `public_endpoint_access` setting: if `false`, defaults to RFC1918 private IP ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10); if `true`, defaults to 0.0.0.0/0 (unrestricted public access)
-* `hashing_policy` - (Optional) List of regular expression rules to shard the database by. See
-  [the documentation on clustering](https://docs.redislabs.com/latest/rc/concepts/clustering/) for more information on the
-  hashing policy. This cannot be set when `support_oss_cluster_api` is set to true.
+* `hashing_policy` - (Optional, Computed) Ordered list of regular expression rules to shard the database by.
+  Rules are evaluated in order, and the first matching rule supplies the hash tag.
+  This cannot be set when `support_oss_cluster_api` is set to true.
+
+  On creation, a nonempty list selects regex hashing before the rules are applied. The canonical built-in
+  pair selects Standard regex hashing; other rules select Custom regex hashing, subject to account support.
+  Omitting this attribute, setting it to `null`, or providing `[]` lets Redis Cloud choose its default hashing mode.
+
+  For an existing database, omission or `null` preserves the existing policy. Changing a previously nonempty
+  policy to an explicit `[]` resets it to the built-in Standard regex rules. If the policy state is already
+  empty, `[]` leaves hashing unchanged. Empty policy state does not identify the hashing mode.
+  An existing database cannot switch between Redis OSS hashing and regex hashing through an update.
+
+  **Warning:** Changing the hashing policy can permanently delete all existing database data, including
+  when resetting to Standard rules or changing, reordering, inserting, or deleting rules. Terraform can
+  show these operations as an in-place update even when Redis Cloud clears the data. Back up or migrate
+  data before applying a policy change. See the [Redis Cloud hashing policy documentation](https://redis.io/docs/latest/operate/rc/databases/configuration/clustering/#custom-hashing-policy).
 * `enable_tls` - (Optional) Use TLS for authentication. Default: ‘false’
 * `port` - (Optional) TCP port on which the database is available - must be between 10000 and 19999. **Modifying this attribute will force creation of a new resource.**
 * `remote_backup` (Optional) Specifies the backup options for the database, documented below

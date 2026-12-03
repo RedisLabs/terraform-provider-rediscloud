@@ -173,13 +173,18 @@ func FlattenModules(modules []*databases.Module) []map[string]interface{} {
 }
 
 func FlattenRegexRules(rules []*databases.RegexRule) []string {
+	return flattenRegexRules(rules, false)
+}
+
+func flattenRegexRules(rules []*databases.RegexRule, keepIfDefaultRules bool) []string {
 	ret := make([]string, len(rules))
 	for _, rule := range rules {
 		ret[rule.Ordinal] = rule.Pattern
 	}
 
-	if len(ret) == 2 && ret[0] == ".*\\{(?<tag>.*)\\}.*" && ret[1] == "(?<tag>.*)" {
-		// This is the default regex rules - https://docs.redislabs.com/latest/rc/concepts/clustering/#custom-hashing-policy
+	// The API can return the built-in pair for an empty Terraform policy.
+	// Keep the pair when it is explicitly configured to avoid a recurring diff.
+	if !keepIfDefaultRules && isDefaultRegexRules(ret) {
 		return []string{}
 	}
 
