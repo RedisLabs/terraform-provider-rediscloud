@@ -32,6 +32,13 @@ actionable. Put multi-step procedures in a task skill instead.
   as not found and increments `NotFoundChecks` before evaluating the returned
   state. Return a non-nil result when the refresh should remain pending. Return
   nil only when absence is intentional.
+- **Active-Active PrivateLink placement.** Subscription provisioning chooses
+  the Availability Zone, and some AZs do not support Redis Cloud PrivateLink.
+  Coordinate acceptance-test region choices with RCP so PrivateLink is supported
+  in every AZ that provisioning may select. The AA PrivateLink fixtures currently
+  use `eu-west-3` and `eu-central-1`. Keep the region lists in the creation and
+  deletion fixtures identical so the deletion step does not also request
+  subscription region changes.
 - **Out-of-band deletion.** Treat a Redis Cloud resource that is missing during
   Read as an error. Resources recorded in Terraform state are expected to be
   managed exclusively through Terraform, so do not clear the resource ID to
