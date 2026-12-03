@@ -3,7 +3,6 @@ package privatelink
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log"
 	"sort"
 	"strconv"
@@ -39,13 +38,9 @@ func waitForPrivateLinkToBeActive(ctx context.Context, client *client.ApiClient,
 				return nil, "", err
 			}
 
-			// Preserve the response so a failed wait can include the API's error detail.
-			return privateLink, *privateLink.Status, nil
+			return *privateLink.ShareName, *privateLink.Status, nil
 		}}
-	if result, err := wait.WaitForStateContext(ctx); err != nil {
-		if privateLink, ok := result.(*pl.PrivateLink); ok && redis.StringValue(privateLink.ErrorMessage) != "" {
-			return fmt.Errorf("%w; API error: %s", err, *privateLink.ErrorMessage)
-		}
+	if _, err := wait.WaitForStateContext(ctx); err != nil {
 		return err
 	}
 
@@ -74,13 +69,9 @@ func waitForActiveActivePrivateLinkToBeActive(ctx context.Context, client *clien
 				return nil, "", err
 			}
 
-			// Preserve the response so a failed wait can include the API's error detail.
-			return privateLink, *privateLink.Status, nil
+			return *privateLink.ShareName, *privateLink.Status, nil
 		}}
-	if result, err := wait.WaitForStateContext(ctx); err != nil {
-		if privateLink, ok := result.(*pl.PrivateLink); ok && redis.StringValue(privateLink.ErrorMessage) != "" {
-			return fmt.Errorf("%w; API error: %s", err, *privateLink.ErrorMessage)
-		}
+	if _, err := wait.WaitForStateContext(ctx); err != nil {
 		return err
 	}
 
