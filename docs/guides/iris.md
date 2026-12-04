@@ -7,22 +7,21 @@ description: |-
 # Direct Iris control planes
 
 The `rediscloud_iris_*` resources call the Agent Memory and Identity Service
-control planes directly. Configure each service with its own base URL and bearer
-token. The base URL can include a reverse-proxy path prefix; do not append an
-operation path such as `/v1/api-keys`.
+control planes through a shared Iris gateway. Configure its origin or proxy
+prefix using `iris_url` or `REDISCLOUD_IRIS_URL`. Do not append a service or
+operation path: Agent Memory uses `/iris/v1/agent-memory` and Identity uses
+`/iris/identity` beneath that URL.
 
 ```hcl
 provider "rediscloud" {
-  iris_agent_memory_url = "https://memory-control.example.com"
-  iris_identity_url     = "https://identity.example.com"
+  iris_url = "https://iris.example.com"
 }
 ```
 
 Supply tokens using `REDISCLOUD_IRIS_AGENT_MEMORY_TOKEN` and
 `REDISCLOUD_IRIS_IDENTITY_TOKEN`, or the sensitive provider attributes
-`iris_agent_memory_token` and `iris_identity_token`. URLs can also be supplied
-using `REDISCLOUD_IRIS_AGENT_MEMORY_URL` and `REDISCLOUD_IRIS_IDENTITY_URL`.
-Only configure the services you use. Use a service bearer token, or use the
+`iris_agent_memory_token` and `iris_identity_token`. Configure the bearer tokens
+for the services you use, or use the
 Cloud API credentials described below for gateways that support them.
 
 Iris-only configurations using bearer authentication do not require Redis Cloud
@@ -271,15 +270,12 @@ deleted by anyone.
 
 ## Redis Cloud gateway authentication
 
-For Agent Memory behind a Cloud gateway, set `iris_agent_memory_url` to the
-origin (for example, `https://memory-control.example.com`). For Identity behind
-a Cloud gateway, set `iris_identity_url` to its base URL including any proxy
-prefix (for example, `https://cloud.example.com/iris/identity`). Supply the
+Set `iris_url` or `REDISCLOUD_IRIS_URL` to the shared gateway origin (for example,
+`https://cloud.example.com`). The provider derives both service paths. Supply the
 provider's `api_key` and `secret_key`, or `REDISCLOUD_ACCESS_KEY` and
 `REDISCLOUD_SECRET_KEY`.
 When no bearer token is supplied for a service, the provider uses
 `x-api-key` and `x-api-secret-key` headers. An explicit bearer token takes
 precedence. The gateway must support Cloud API authentication for that service.
-An Identity Service reached directly authenticates with a bearer token issued by
-its operator, set as `iris_identity_token`. Creating an API key does not issue
-that token.
+Identity bearer tokens are issued by the service operator and supplied as
+`iris_identity_token`. Creating an API key does not issue that token.

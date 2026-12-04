@@ -1,10 +1,10 @@
-variable "memory_url" { type = string }
+variable "iris_url" { type = string }
 variable "database_id" { default = "db-1" }
 variable "partial" { default = false }
 variable "edit" { default = "summary_threshold" }
 
 provider "rediscloud" {
-  iris_agent_memory_url   = var.memory_url
+  iris_url                = var.iris_url
   iris_agent_memory_token = "memory-token"
 }
 

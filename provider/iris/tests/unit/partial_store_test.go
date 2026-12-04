@@ -12,7 +12,7 @@ import (
 func TestIrisStoreCreationRejectsImplicitlyDisabledGroups(t *testing.T) {
 	f, server := newFixture(t)
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/partial_store.tf"), ConfigVariables: config.Variables{"memory_url": config.StringVariable(server.URL + "/memory-proxy"), "partial": config.BoolVariable(true)}, PlanOnly: true, ExpectError: regexp.MustCompile("Missing store setting")},
+		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/partial_store.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "partial": config.BoolVariable(true)}, PlanOnly: true, ExpectError: regexp.MustCompile("Missing store setting")},
 	}})
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -22,8 +22,8 @@ func TestIrisStoreCreationRejectsImplicitlyDisabledGroups(t *testing.T) {
 func TestIrisStoreReplacementRequiresCreationSettings(t *testing.T) {
 	f, server := newFixture(t)
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/partial_store.tf"), ConfigVariables: config.Variables{"memory_url": config.StringVariable(server.URL + "/memory-proxy")}},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/partial_store.tf"), ConfigVariables: config.Variables{"memory_url": config.StringVariable(server.URL + "/memory-proxy"), "partial": config.BoolVariable(true), "database_id": config.StringVariable("db-2")}, PlanOnly: true, ExpectError: regexp.MustCompile("Missing store setting")},
+		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/partial_store.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}},
+		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/partial_store.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "partial": config.BoolVariable(true), "database_id": config.StringVariable("db-2")}, PlanOnly: true, ExpectError: regexp.MustCompile("Missing store setting")},
 	}})
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -63,9 +63,9 @@ func TestIrisStorePartialSettingsPreserveOmittedValues(t *testing.T) {
 				checks = append(checks, resource.TestCheckResourceAttr(address, name, value))
 			}
 			resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/partial_store.tf"), ConfigVariables: config.Variables{"memory_url": config.StringVariable(server.URL + "/memory-proxy")}},
-				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/partial_store.tf"), ConfigVariables: config.Variables{"memory_url": config.StringVariable(server.URL + "/memory-proxy"), "partial": config.BoolVariable(true), "edit": config.StringVariable(tc.edit)}, Check: resource.ComposeTestCheckFunc(checks...)},
-				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/partial_store.tf"), ConfigVariables: config.Variables{"memory_url": config.StringVariable(server.URL + "/memory-proxy"), "partial": config.BoolVariable(true), "edit": config.StringVariable(tc.edit)}, PlanOnly: true},
+				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/partial_store.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}},
+				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/partial_store.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "partial": config.BoolVariable(true), "edit": config.StringVariable(tc.edit)}, Check: resource.ComposeTestCheckFunc(checks...)},
+				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/partial_store.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "partial": config.BoolVariable(true), "edit": config.StringVariable(tc.edit)}, PlanOnly: true},
 			}})
 			f.mu.Lock()
 			defer f.mu.Unlock()

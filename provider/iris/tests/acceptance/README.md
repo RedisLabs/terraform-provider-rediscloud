@@ -17,8 +17,7 @@ For a paid run, set `TF_VAR_plan_name` to an available plan and
 Configure credentials through environment variables; do not put them in fixtures:
 
 ```sh
-export REDISCLOUD_IRIS_AGENT_MEMORY_URL=https://your-memory-control-plane.example.com
-export REDISCLOUD_IRIS_IDENTITY_URL=https://your-identity-control-plane.example.com
+export REDISCLOUD_IRIS_URL=https://your-iris-gateway.example.com
 # Set REDISCLOUD_URL, REDISCLOUD_ACCESS_KEY and REDISCLOUD_SECRET_KEY securely.
 TF_ACC=1 nix develop --command go test ./provider/iris/tests/acceptance \
   -run '^TestAccResourceIris' -parallel=1 -count=1 -v -timeout=45m
@@ -79,13 +78,14 @@ inline custom-type snapshots and credential-version metadata.
 
 ## Identity Service
 
-Set `REDISCLOUD_IRIS_IDENTITY_URL` to the service's base URL, including any
-gateway prefix. Authenticate with `REDISCLOUD_IRIS_IDENTITY_TOKEN`, or use
+Set `REDISCLOUD_IRIS_URL` to the shared gateway origin or proxy prefix. The
+provider and acceptance clients derive `/iris/identity` automatically.
+Authenticate with `REDISCLOUD_IRIS_IDENTITY_TOKEN`, or use
 `REDISCLOUD_ACCESS_KEY` and `REDISCLOUD_SECRET_KEY` when the Cloud gateway
 supports those headers. An explicit bearer token takes precedence.
 
 ```sh
-export REDISCLOUD_IRIS_IDENTITY_URL=https://cloud.example.com/iris/identity
+export REDISCLOUD_IRIS_URL=https://cloud.example.com
 TF_ACC=1 nix develop --command go test ./provider/iris/tests/acceptance \
   -run '^TestAccResourceIrisIdentity' -count=1 -v -timeout=45m
 ```

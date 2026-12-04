@@ -33,7 +33,7 @@ func TestCloudOnlyPartialCredentialsKeepExistingDiagnostics(t *testing.T) {
 }
 
 func TestUnknownProviderSettingsHaveExplicitDiagnostics(t *testing.T) {
-	for _, attribute := range []string{"url", "api_key", "secret_key", "iris_agent_memory_url", "iris_agent_memory_token", "iris_identity_url", "iris_identity_token"} {
+	for _, attribute := range []string{"url", "api_key", "secret_key", "iris_url", "iris_agent_memory_token", "iris_identity_token"} {
 		t.Run(attribute, func(t *testing.T) {
 			server, err := factories(t)["rediscloud"]()
 			require.NoError(t, err)
@@ -44,7 +44,7 @@ func TestUnknownProviderSettingsHaveExplicitDiagnostics(t *testing.T) {
 			for name, valueType := range typ.AttributeTypes {
 				values[name] = tftypes.NewValue(valueType, nil)
 			}
-			values["iris_identity_url"] = tftypes.NewValue(tftypes.String, "https://identity.example.com")
+			values["iris_url"] = tftypes.NewValue(tftypes.String, "https://identity.example.com")
 			values["iris_identity_token"] = tftypes.NewValue(tftypes.String, "known-token")
 			values[attribute] = tftypes.NewValue(tftypes.String, tftypes.UnknownValue)
 			config, err := tfprotov5.NewDynamicValue(typ, tftypes.NewValue(typ, values))

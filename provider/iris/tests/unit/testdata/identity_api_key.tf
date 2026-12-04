@@ -1,4 +1,4 @@
-variable "identity_url" { type = string }
+variable "iris_url" { type = string }
 variable "product" { default = "memory" }
 variable "resource_type" { default = "mem-store" }
 variable "name" { default = "local-environment-test" }
@@ -7,7 +7,7 @@ variable "expires_at" { default = 0 }
 variable "user_id" { default = null }
 variable "tenant" { default = null }
 provider "rediscloud" {
-  iris_identity_url   = var.identity_url
+  iris_url            = var.iris_url
   iris_identity_token = "identity-token"
 }
 resource "rediscloud_iris_identity_api_key" "key" {

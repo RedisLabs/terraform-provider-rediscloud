@@ -1,10 +1,10 @@
-variable "identity_url" { type = string }
+variable "iris_url" { type = string }
 variable "keep_old" { default = true }
 variable "create_next" { default = false }
 variable "use_next" { default = false }
 
 provider "rediscloud" {
-  iris_identity_url   = var.identity_url
+  iris_url            = var.iris_url
   iris_identity_token = "identity-token"
 }
 

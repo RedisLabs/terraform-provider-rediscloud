@@ -13,8 +13,8 @@ func TestIrisTimeoutChangesDoNotMutateResources(t *testing.T) {
 	f, server := newFixture(t)
 	expiry := time.Now().Add(time.Hour).Unix()
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/timeouts.tf"), ConfigVariables: config.Variables{"memory_url": config.StringVariable(server.URL + "/memory-proxy"), "identity_url": config.StringVariable(server.URL + "/identity-proxy"), "expires_at": config.IntegerVariable(expiry)}},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/timeouts.tf"), ConfigVariables: config.Variables{"memory_url": config.StringVariable(server.URL + "/memory-proxy"), "identity_url": config.StringVariable(server.URL + "/identity-proxy"), "read_timeout": config.StringVariable("20m"), "expires_at": config.IntegerVariable(expiry)}, Check: resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr("rediscloud_iris_agent_memory.store", "timeouts.read", "20m"), resource.TestCheckResourceAttr("rediscloud_iris_agent_memory_type.type", "timeouts.read", "20m"), resource.TestCheckResourceAttr("rediscloud_iris_identity_api_key.key", "timeouts.read", "20m"))},
+		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/timeouts.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "expires_at": config.IntegerVariable(expiry)}},
+		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/timeouts.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "read_timeout": config.StringVariable("20m"), "expires_at": config.IntegerVariable(expiry)}, Check: resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr("rediscloud_iris_agent_memory.store", "timeouts.read", "20m"), resource.TestCheckResourceAttr("rediscloud_iris_agent_memory_type.type", "timeouts.read", "20m"), resource.TestCheckResourceAttr("rediscloud_iris_identity_api_key.key", "timeouts.read", "20m"))},
 	}})
 	f.mu.Lock()
 	defer f.mu.Unlock()

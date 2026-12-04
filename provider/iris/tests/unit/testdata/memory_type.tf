@@ -1,11 +1,11 @@
-variable "memory_url" { type = string }
+variable "iris_url" { type = string }
 variable "name" { default = "profile" }
 variable "description" { default = "Profile" }
 variable "field_type" { default = "STRING" }
 variable "with_strategy" { default = true }
 variable "enabled_without_prompt" { default = false }
 provider "rediscloud" {
-  iris_agent_memory_url   = var.memory_url
+  iris_url                = var.iris_url
   iris_agent_memory_token = "memory-token"
 }
 resource "rediscloud_iris_agent_memory_type" "type" {

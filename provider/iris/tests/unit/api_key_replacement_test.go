@@ -31,9 +31,9 @@ func TestIrisKeyReplacementKeepsOldKeyUntilConsumerSwitch(t *testing.T) {
 		)
 	}
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/key_replacement.tf"), ConfigVariables: config.Variables{"identity_url": config.StringVariable(server.URL + "/identity-proxy")}, Check: check(1, "create-only-secret", true)},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/key_replacement.tf"), ConfigVariables: config.Variables{"identity_url": config.StringVariable(server.URL + "/identity-proxy"), "create_next": config.BoolVariable(true), "use_next": config.BoolVariable(true)}, Check: check(2, "create-only-secret-2", true)},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/key_replacement.tf"), ConfigVariables: config.Variables{"identity_url": config.StringVariable(server.URL + "/identity-proxy"), "keep_old": config.BoolVariable(false), "create_next": config.BoolVariable(true), "use_next": config.BoolVariable(true)}, Check: check(1, "create-only-secret-2", false)},
+		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/key_replacement.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}, Check: check(1, "create-only-secret", true)},
+		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/key_replacement.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "create_next": config.BoolVariable(true), "use_next": config.BoolVariable(true)}, Check: check(2, "create-only-secret-2", true)},
+		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/key_replacement.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "keep_old": config.BoolVariable(false), "create_next": config.BoolVariable(true), "use_next": config.BoolVariable(true)}, Check: check(1, "create-only-secret-2", false)},
 	}})
 	f.mu.Lock()
 	defer f.mu.Unlock()
