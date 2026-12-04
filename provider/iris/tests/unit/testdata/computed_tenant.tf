@@ -1,11 +1,11 @@
-variable "identity_url" { type = string }
+variable "iris_url" { type = string }
 variable "tenant" { type = string }
 variable "computed_tenant" { default = true }
 variable "store_id" { default = "store-1" }
 variable "tenant_trigger" { default = null }
 
 provider "rediscloud" {
-  iris_identity_url   = var.identity_url
+  iris_url            = var.iris_url
   iris_identity_token = "identity-token"
 }
 

@@ -43,9 +43,8 @@ type redisCloudProviderModel struct {
 	Url                  types.String `tfsdk:"url"`
 	ApiKey               types.String `tfsdk:"api_key"`
 	SecretKey            types.String `tfsdk:"secret_key"`
-	IrisAgentMemoryURL   types.String `tfsdk:"iris_agent_memory_url"`
+	IrisURL              types.String `tfsdk:"iris_url"`
 	IrisAgentMemoryToken types.String `tfsdk:"iris_agent_memory_token"`
-	IrisIdentityURL      types.String `tfsdk:"iris_identity_url"`
 	IrisIdentityToken    types.String `tfsdk:"iris_identity_token"`
 }
 
@@ -106,8 +105,8 @@ func (p *redisCloudFrameworkProvider) Configure(ctx context.Context, req provide
 		value types.String
 	}{
 		{"url", config.Url}, {"api_key", config.ApiKey}, {"secret_key", config.SecretKey},
-		{"iris_agent_memory_url", config.IrisAgentMemoryURL}, {"iris_agent_memory_token", config.IrisAgentMemoryToken},
-		{"iris_identity_url", config.IrisIdentityURL}, {"iris_identity_token", config.IrisIdentityToken},
+		{"iris_url", config.IrisURL}, {"iris_agent_memory_token", config.IrisAgentMemoryToken},
+		{"iris_identity_token", config.IrisIdentityToken},
 	} {
 		if setting.value.IsUnknown() {
 			resp.Diagnostics.AddAttributeError(path.Root(setting.name), "Unknown provider setting", "The provider requires a known value for "+setting.name+" before planning resources. Use a value that is available during planning.")
@@ -135,9 +134,8 @@ func (p *redisCloudFrameworkProvider) Configure(ctx context.Context, req provide
 
 	connectors, err := irisClients(map[string]string{
 		"api_key": apiKey, "secret_key": secretKey,
-		"iris_agent_memory_url":   config.IrisAgentMemoryURL.ValueString(),
+		"iris_url":                config.IrisURL.ValueString(),
 		"iris_agent_memory_token": config.IrisAgentMemoryToken.ValueString(),
-		"iris_identity_url":       config.IrisIdentityURL.ValueString(),
 		"iris_identity_token":     config.IrisIdentityToken.ValueString(),
 	}, p.version)
 	if err != nil {

@@ -3,7 +3,6 @@ package provider_test
 import (
 	"context"
 	"fmt"
-	"log"
 	"net/url"
 	"os"
 	"strconv"
@@ -21,7 +20,7 @@ func init() {
 	resource.AddTestSweepers("rediscloud_iris_agent_memory", &resource.Sweeper{Name: "rediscloud_iris_agent_memory", F: testSweepIrisAgentMemory, Dependencies: []string{"rediscloud_iris_identity_api_key"}})
 }
 func testSweepIrisAgentMemory(region string) error {
-	if os.Getenv("REDISCLOUD_IRIS_AGENT_MEMORY_URL") == "" {
+	if os.Getenv("REDISCLOUD_IRIS_URL") == "" {
 		return nil
 	}
 	age, err := irisSweepAge()
@@ -52,7 +51,7 @@ func irisOwnedStoreIDs(ctx context.Context, region string, age time.Duration) (*
 	if err != nil || len(owned) == 0 {
 		return nil, nil, err
 	}
-	c, err := client.NewIrisServiceClient(client.IrisServiceConfig{URL: os.Getenv("REDISCLOUD_IRIS_AGENT_MEMORY_URL"), Token: os.Getenv("REDISCLOUD_IRIS_AGENT_MEMORY_TOKEN"), APIKey: os.Getenv("REDISCLOUD_ACCESS_KEY"), SecretKey: os.Getenv("REDISCLOUD_SECRET_KEY")})
+	c, err := client.NewIrisServiceClient(client.IrisServiceConfig{URL: os.Getenv("REDISCLOUD_IRIS_URL"), Token: os.Getenv("REDISCLOUD_IRIS_AGENT_MEMORY_TOKEN"), APIKey: os.Getenv("REDISCLOUD_ACCESS_KEY"), SecretKey: os.Getenv("REDISCLOUD_SECRET_KEY")})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -145,17 +144,13 @@ func irisSweepAge() (time.Duration, error) {
 // those stores still exist. Keys whose stores are already gone cannot be proven
 // ours and are left alone.
 func testSweepIrisIdentityAPIKeys(region string) error {
-	endpoint := os.Getenv("REDISCLOUD_IRIS_IDENTITY_URL")
+	endpoint := client.IrisIdentityURL(os.Getenv("REDISCLOUD_IRIS_URL"))
 	if endpoint == "" {
 		return nil
 	}
 	age, err := irisSweepAge()
 	if err != nil {
 		return err
-	}
-	if os.Getenv("REDISCLOUD_IRIS_AGENT_MEMORY_URL") == "" {
-		log.Printf("[WARN] Skipping the Iris Identity key sweep: without the Agent Memory endpoint, key ownership cannot be proven")
-		return nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()

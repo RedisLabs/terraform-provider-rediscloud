@@ -45,17 +45,15 @@ by the `REDISCLOUD_SECRET_KEY` environment variable.
 
 The provider also supports separate `rediscloud_iris_*` resources for the Agent
 Memory and Identity Service control planes. Iris-only configurations use their
-service URLs and bearer tokens and do not need Redis Cloud CAPI credentials.
+shared Iris URL and service bearer tokens and do not need Redis Cloud CAPI credentials.
 Cloud gateways that support API-key authentication can instead use the
 provider's Redis Cloud key and secret for either service. A bearer token for a
 service takes precedence over the key and secret for that service.
 See the [direct Iris guide](guides/iris.md) for configuration and usage.
 
-* `iris_agent_memory_url` - (Optional) Agent Memory control-plane base URL, or
-  `REDISCLOUD_IRIS_AGENT_MEMORY_URL`.
+* `iris_url` - (Optional) Shared Iris gateway origin or proxy prefix, or
+  `REDISCLOUD_IRIS_URL`. Do not include an Agent Memory or Identity service path.
 * `iris_agent_memory_token` - (Optional, Sensitive) Agent Memory bearer token, or
   `REDISCLOUD_IRIS_AGENT_MEMORY_TOKEN`.
-* `iris_identity_url` - (Optional) Identity Service base URL, or
-  `REDISCLOUD_IRIS_IDENTITY_URL`.
 * `iris_identity_token` - (Optional, Sensitive) Identity Service bearer token, or
   `REDISCLOUD_IRIS_IDENTITY_TOKEN`.

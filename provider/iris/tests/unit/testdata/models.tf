@@ -1,4 +1,4 @@
-variable "memory_url" { type = string }
+variable "iris_url" { type = string }
 variable "model_providers" {
   type = map(string)
   default = {
@@ -27,7 +27,7 @@ variable "versions" {
 }
 
 provider "rediscloud" {
-  iris_agent_memory_url   = var.memory_url
+  iris_url                = var.iris_url
   iris_agent_memory_token = "memory-token"
 }
 

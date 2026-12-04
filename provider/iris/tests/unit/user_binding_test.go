@@ -13,8 +13,8 @@ func TestIrisRemovingUserBindingReplacesKey(t *testing.T) {
 	f, server := newFixture(t)
 	const address = "rediscloud_iris_identity_api_key.key"
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"identity_url": config.StringVariable(server.URL + "/identity-proxy"), "user_id": config.StringVariable("alice")}, Check: resource.TestCheckResourceAttr(address, "user_id", "alice")},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"identity_url": config.StringVariable(server.URL + "/identity-proxy")}, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(address, plancheck.ResourceActionDestroyBeforeCreate)}}, Check: resource.TestCheckNoResourceAttr(address, "user_id")},
+		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "user_id": config.StringVariable("alice")}, Check: resource.TestCheckResourceAttr(address, "user_id", "alice")},
+		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(address, plancheck.ResourceActionDestroyBeforeCreate)}}, Check: resource.TestCheckNoResourceAttr(address, "user_id")},
 	}})
 	f.mu.Lock()
 	defer f.mu.Unlock()

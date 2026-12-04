@@ -49,15 +49,16 @@ func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	p := r.URL.Path
-	if strings.HasPrefix(p, "/memory-proxy/") {
-		assert.Equal(f.t, "Bearer memory-token", r.Header.Get("Authorization"))
-		p = strings.TrimPrefix(p, "/memory-proxy")
-	} else if strings.HasPrefix(p, "/identity-proxy/") {
-		assert.Equal(f.t, "Bearer identity-token", r.Header.Get("Authorization"))
-		p = strings.TrimPrefix(p, "/identity-proxy")
-	} else {
+	if !strings.HasPrefix(p, "/gateway/") {
 		http.Error(w, "unknown service", 404)
 		return
+	}
+	p = strings.TrimPrefix(p, "/gateway")
+	if strings.HasPrefix(p, "/iris/identity/") {
+		assert.Equal(f.t, "Bearer identity-token", r.Header.Get("Authorization"))
+		p = strings.TrimPrefix(p, "/iris/identity")
+	} else {
+		assert.Equal(f.t, "Bearer memory-token", r.Header.Get("Authorization"))
 	}
 	isType := strings.Contains(p, "/memory-types/")
 	isKey := strings.HasPrefix(p, "/v1/api-keys/")
@@ -279,8 +280,8 @@ func factories(t *testing.T) map[string]func() (tfprotov5.ProviderServer, error)
 	// Local mux tests must not inherit live endpoints or account credentials.
 	for _, name := range []string{
 		rediscloudApi.RedisCloudUrlEnvVar, rediscloudApi.AccessKeyEnvVar, rediscloudApi.SecretKeyEnvVar,
-		"REDISCLOUD_IRIS_AGENT_MEMORY_URL", "REDISCLOUD_IRIS_AGENT_MEMORY_TOKEN",
-		"REDISCLOUD_IRIS_IDENTITY_URL", "REDISCLOUD_IRIS_IDENTITY_TOKEN",
+		"REDISCLOUD_IRIS_URL", "REDISCLOUD_IRIS_AGENT_MEMORY_TOKEN",
+		"REDISCLOUD_IRIS_IDENTITY_TOKEN",
 	} {
 		t.Setenv(name, "")
 	}
@@ -300,14 +301,14 @@ func TestIrisResourcesLifecycle(t *testing.T) {
 	const key = "rediscloud_iris_identity_api_key.key"
 	const store = "rediscloud_iris_agent_memory.store"
 	steps := []resource.TestStep{
-		{ConfigFile: config.StaticFile("testdata/lifecycle.tf"), ConfigVariables: config.Variables{"memory_url": config.StringVariable(server.URL + "/memory-proxy"), "identity_url": config.StringVariable(server.URL + "/identity-proxy"), "name": config.StringVariable("initial")}, Check: resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(store, "id", storeID), resource.TestCheckResourceAttr(store, "state", "READY"), resource.TestCheckNoResourceAttr(store, "llm_api_key"), resource.TestCheckNoResourceAttr(store, "embedding_api_key"), resource.TestCheckResourceAttr(key, "token", "create-only-secret"))},
-		{ConfigFile: config.StaticFile("testdata/lifecycle.tf"), ConfigVariables: config.Variables{"memory_url": config.StringVariable(server.URL + "/memory-proxy"), "identity_url": config.StringVariable(server.URL + "/identity-proxy"), "name": config.StringVariable("initial"), "model_key_suffix": config.StringVariable("-unversioned")}, PlanOnly: true},
-		{ConfigFile: config.StaticFile("testdata/lifecycle.tf"), ConfigVariables: config.Variables{"memory_url": config.StringVariable(server.URL + "/memory-proxy"), "identity_url": config.StringVariable(server.URL + "/identity-proxy"), "name": config.StringVariable("initial"), "key_name": config.StringVariable("renamed")}},
-		{ConfigFile: config.StaticFile("testdata/lifecycle.tf"), ConfigVariables: config.Variables{"memory_url": config.StringVariable(server.URL + "/memory-proxy"), "identity_url": config.StringVariable(server.URL + "/identity-proxy"), "name": config.StringVariable("updated")}, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectKnownValue(key, tfjsonpath.New("token"), knownvalue.StringExact("create-only-secret")), plancheck.ExpectKnownValue(key, tfjsonpath.New("tenant"), knownvalue.StringExact("tenant-1")), plancheck.ExpectKnownValue(store, tfjsonpath.New("created_at"), knownvalue.StringExact("2026-11-19T12:00:00Z")), plancheck.ExpectKnownValue(store, tfjsonpath.New("extraction_strategy"), knownvalue.StringExact("INSTRUCT"))}}, Check: resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(store, "name", "updated"), resource.TestCheckResourceAttr(store, "llm_model", "gpt-4.1-mini"), resource.TestCheckNoResourceAttr(store, "llm_api_key"), resource.TestCheckResourceAttr(key, "token", "create-only-secret"), resource.TestCheckResourceAttr(key, "expires_at", "0"))},
+		{ConfigFile: config.StaticFile("testdata/lifecycle.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "name": config.StringVariable("initial")}, Check: resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(store, "id", storeID), resource.TestCheckResourceAttr(store, "state", "READY"), resource.TestCheckNoResourceAttr(store, "llm_api_key"), resource.TestCheckNoResourceAttr(store, "embedding_api_key"), resource.TestCheckResourceAttr(key, "token", "create-only-secret"))},
+		{ConfigFile: config.StaticFile("testdata/lifecycle.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "name": config.StringVariable("initial"), "model_key_suffix": config.StringVariable("-unversioned")}, PlanOnly: true},
+		{ConfigFile: config.StaticFile("testdata/lifecycle.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "name": config.StringVariable("initial"), "key_name": config.StringVariable("renamed")}},
+		{ConfigFile: config.StaticFile("testdata/lifecycle.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "name": config.StringVariable("updated")}, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectKnownValue(key, tfjsonpath.New("token"), knownvalue.StringExact("create-only-secret")), plancheck.ExpectKnownValue(key, tfjsonpath.New("tenant"), knownvalue.StringExact("tenant-1")), plancheck.ExpectKnownValue(store, tfjsonpath.New("created_at"), knownvalue.StringExact("2026-11-19T12:00:00Z")), plancheck.ExpectKnownValue(store, tfjsonpath.New("extraction_strategy"), knownvalue.StringExact("INSTRUCT"))}}, Check: resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(store, "name", "updated"), resource.TestCheckResourceAttr(store, "llm_model", "gpt-4.1-mini"), resource.TestCheckNoResourceAttr(store, "llm_api_key"), resource.TestCheckResourceAttr(key, "token", "create-only-secret"), resource.TestCheckResourceAttr(key, "expires_at", "0"))},
 	}
 	steps = append(steps,
-		resource.TestStep{ConfigFile: config.StaticFile("testdata/lifecycle.tf"), ConfigVariables: config.Variables{"memory_url": config.StringVariable(server.URL + "/memory-proxy"), "identity_url": config.StringVariable(server.URL + "/identity-proxy"), "name": config.StringVariable("updated")}, PlanOnly: true},
-		resource.TestStep{ConfigFile: config.StaticFile("testdata/lifecycle.tf"), ConfigVariables: config.Variables{"memory_url": config.StringVariable(server.URL + "/memory-proxy"), "identity_url": config.StringVariable(server.URL + "/identity-proxy"), "name": config.StringVariable("updated"), "embedding_model": config.StringVariable("text-embedding-3-large")}, PlanOnly: true, ExpectNonEmptyPlan: true, ConfigPlanChecks: resource.ConfigPlanChecks{PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectResourceAction(store, plancheck.ResourceActionDestroyBeforeCreate)}}},
+		resource.TestStep{ConfigFile: config.StaticFile("testdata/lifecycle.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "name": config.StringVariable("updated")}, PlanOnly: true},
+		resource.TestStep{ConfigFile: config.StaticFile("testdata/lifecycle.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "name": config.StringVariable("updated"), "embedding_model": config.StringVariable("text-embedding-3-large")}, PlanOnly: true, ExpectNonEmptyPlan: true, ConfigPlanChecks: resource.ConfigPlanChecks{PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectResourceAction(store, plancheck.ResourceActionDestroyBeforeCreate)}}},
 	)
 	for _, entry := range []struct {
 		address, id string
@@ -316,7 +317,7 @@ func TestIrisResourcesLifecycle(t *testing.T) {
 		{store, storeID, []string{"custom_memory_type", "llm_api_key_version", "embedding_api_key_version"}},
 		{"rediscloud_iris_agent_memory_type.profile", storeID + "/profile", nil},
 	} {
-		steps = append(steps, resource.TestStep{ConfigFile: config.StaticFile("testdata/lifecycle.tf"), ConfigVariables: config.Variables{"memory_url": config.StringVariable(server.URL + "/memory-proxy"), "identity_url": config.StringVariable(server.URL + "/identity-proxy"), "name": config.StringVariable("updated")}, ResourceName: entry.address, ImportState: true, ImportStateId: entry.id, ImportStateVerify: true, ImportStateVerifyIgnore: entry.ignore})
+		steps = append(steps, resource.TestStep{ConfigFile: config.StaticFile("testdata/lifecycle.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "name": config.StringVariable("updated")}, ResourceName: entry.address, ImportState: true, ImportStateId: entry.id, ImportStateVerify: true, ImportStateVerifyIgnore: entry.ignore})
 	}
 	for i := range steps {
 		steps[i].ProtoV5ProviderFactories = factories(t)

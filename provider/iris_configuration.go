@@ -15,9 +15,8 @@ type irisSetting struct {
 }
 
 var irisSettings = []irisSetting{
-	{"iris_agent_memory_url", "REDISCLOUD_IRIS_AGENT_MEMORY_URL", "Direct Iris Agent Memory control-plane origin or path prefix.", false},
+	{"iris_url", "REDISCLOUD_IRIS_URL", "Shared Iris gateway origin or proxy prefix, without service paths. Used for both Agent Memory and Identity Service.", false},
 	{"iris_agent_memory_token", "REDISCLOUD_IRIS_AGENT_MEMORY_TOKEN", "Bearer token for the direct Iris Agent Memory control plane.", true},
-	{"iris_identity_url", "REDISCLOUD_IRIS_IDENTITY_URL", "Direct Iris Identity Service control-plane origin or path prefix.", false},
 	{"iris_identity_token", "REDISCLOUD_IRIS_IDENTITY_TOKEN", "Bearer token for the direct Iris Identity Service control plane.", true},
 }
 
@@ -34,8 +33,9 @@ func irisServiceConfigs(values map[string]string) (map[string]client.IrisService
 		}
 	}
 	services := map[string]client.IrisServiceConfig{}
+	hasBearer := values["iris_agent_memory_token"] != "" || values["iris_identity_token"] != ""
 	for _, service := range []struct{ name, prefix string }{{"agent-memory", "iris_agent_memory"}, {"identity", "iris_identity"}} {
-		endpoint, token := values[service.prefix+"_url"], values[service.prefix+"_token"]
+		endpoint, token := values["iris_url"], values[service.prefix+"_token"]
 		if endpoint == "" && token == "" {
 			continue
 		}
@@ -43,7 +43,15 @@ func irisServiceConfigs(values map[string]string) (map[string]client.IrisService
 			return nil, fmt.Errorf("api_key and secret_key must be provided together, including when using Iris; set the missing credential or omit both for Iris-only bearer authentication")
 		}
 		if endpoint == "" {
-			return nil, fmt.Errorf("%s_url is required when its token is set", service.prefix)
+			return nil, fmt.Errorf("iris_url is required when an Iris token is set")
+		}
+		// A bearer-only configuration may manage just one service. Cloud gateway
+		// credentials authenticate both services when no bearer overrides them.
+		if token == "" && values["api_key"] == "" && hasBearer {
+			continue
+		}
+		if service.name == "identity" {
+			endpoint = client.IrisIdentityURL(endpoint)
 		}
 		serviceConfig := client.IrisServiceConfig{URL: endpoint, Token: token, APIKey: values["api_key"], SecretKey: values["secret_key"]}
 		err := client.ValidateIrisServiceConfig(serviceConfig)

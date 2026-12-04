@@ -17,6 +17,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestIrisIdentityGatewayURL(t *testing.T) {
+	for _, test := range []struct{ gateway, identity string }{
+		{"", ""},
+		{"https://cloud.example.com", "https://cloud.example.com/iris/identity"},
+		{"https://cloud.example.com/", "https://cloud.example.com/iris/identity"},
+		{"https://cloud.example.com/proxy/", "https://cloud.example.com/proxy/iris/identity"},
+	} {
+		t.Run(test.gateway, func(t *testing.T) {
+			require.Equal(t, test.identity, IrisIdentityURL(test.gateway))
+		})
+	}
+}
+
 func TestIrisTransportIsolationAndRedirects(t *testing.T) {
 	redirected := false
 	target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { redirected = true }))
