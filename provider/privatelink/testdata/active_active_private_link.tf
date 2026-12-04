@@ -82,6 +82,8 @@ resource "rediscloud_active_active_private_link" "aa_private_link" {
 data "rediscloud_active_active_private_link" "aa_private_link" {
   subscription_id = rediscloud_active_active_private_link.aa_private_link.subscription_id
   region_id       = data.rediscloud_active_active_subscription_regions.aa_regions_info.regions[0].region_id
+
+  depends_on = [rediscloud_active_active_private_link.aa_private_link]
 }
 
 # data "rediscloud_private_link_endpoint_script" "endpoint_script" {
