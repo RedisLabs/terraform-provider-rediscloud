@@ -18,7 +18,7 @@ func TestIrisStoreModelSelectionCredentials(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			f, server := newFixture(t)
-			variables := config.Variables{"memory_url": config.StringVariable(server.URL + "/memory-proxy")}
+			variables := config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}
 			if authenticatedLLM {
 				variables["model_providers"] = config.MapVariable(map[string]config.Variable{"llm": config.StringVariable("openai"), "embedding": config.StringVariable("redis_local"), "classification": config.StringVariable("redis_local")})
 				variables["models"] = config.MapVariable(map[string]config.Variable{"llm": config.StringVariable("gpt-4o-mini"), "embedding": config.StringVariable("redis-embed-v1"), "classification": config.StringVariable("redis-llm-v1")})
@@ -55,14 +55,14 @@ func TestIrisStoreModelSelectionCredentials(t *testing.T) {
 func TestIrisStoreModelOnlyUpdatePreservesCredentials(t *testing.T) {
 	f, server := newFixture(t)
 	initial := config.Variables{
-		"memory_url":      config.StringVariable(server.URL + "/memory-proxy"),
+		"iris_url":        config.StringVariable(server.URL + "/gateway"),
 		"model_providers": config.MapVariable(map[string]config.Variable{"llm": config.StringVariable("openai"), "embedding": config.StringVariable("openai"), "classification": config.StringVariable("openai")}),
 		"models":          config.MapVariable(map[string]config.Variable{"llm": config.StringVariable("gpt-4o-mini"), "embedding": config.StringVariable("text-embedding-3-small"), "classification": config.StringVariable("gpt-4o-mini")}),
 		"keys":            config.MapVariable(map[string]config.Variable{"llm": config.StringVariable("fake-llm-key"), "embedding": config.StringVariable("fake-embedding-key"), "classification": config.StringVariable("fake-classification-key")}),
 		"versions":        config.MapVariable(map[string]config.Variable{"llm": config.IntegerVariable(1), "embedding": config.IntegerVariable(1), "classification": config.IntegerVariable(1)}),
 	}
 	partial := config.Variables{
-		"memory_url":      config.StringVariable(server.URL + "/memory-proxy"),
+		"iris_url":        config.StringVariable(server.URL + "/gateway"),
 		"model_providers": config.MapVariable(map[string]config.Variable{}),
 		"models":          config.MapVariable(map[string]config.Variable{"llm": config.StringVariable("gpt-4.1-mini"), "classification": config.StringVariable("gpt-4.1-mini")}),
 	}
@@ -99,7 +99,7 @@ func TestIrisStoreModelKeysRequireMatchingVersions(t *testing.T) {
 		for _, missing := range []string{"keys", "versions"} {
 			t.Run(purpose+"/missing_"+missing, func(t *testing.T) {
 				f, server := newFixture(t)
-				variables := config.Variables{"memory_url": config.StringVariable(server.URL + "/memory-proxy")}
+				variables := config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}
 				if missing == "keys" {
 					variables["versions"] = config.MapVariable(map[string]config.Variable{purpose: config.IntegerVariable(1)})
 				} else {
@@ -131,7 +131,7 @@ func TestIrisStoreModelSelectionsRequireCompleteMetadata(t *testing.T) {
 					}
 				}
 				resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-					{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/models.tf"), ConfigVariables: config.Variables{"memory_url": config.StringVariable(server.URL + "/memory-proxy"), "model_providers": config.MapVariable(providers), "models": config.MapVariable(models)}, PlanOnly: true, ExpectError: regexp.MustCompile("Configure " + purpose + "_" + missing)},
+					{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/models.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "model_providers": config.MapVariable(providers), "models": config.MapVariable(models)}, PlanOnly: true, ExpectError: regexp.MustCompile("Configure " + purpose + "_" + missing)},
 				}})
 				f.mu.Lock()
 				defer f.mu.Unlock()
@@ -143,7 +143,7 @@ func TestIrisStoreModelSelectionsRequireCompleteMetadata(t *testing.T) {
 		t.Run("only_"+purpose, func(t *testing.T) {
 			f, server := newFixture(t)
 			resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/models.tf"), ConfigVariables: config.Variables{"memory_url": config.StringVariable(server.URL + "/memory-proxy"), "model_providers": config.MapVariable(map[string]config.Variable{purpose: config.StringVariable("redis_local")}), "models": config.MapVariable(map[string]config.Variable{purpose: config.StringVariable("redis-model")})}, PlanOnly: true, ExpectError: regexp.MustCompile("Missing store setting")},
+				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/models.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "model_providers": config.MapVariable(map[string]config.Variable{purpose: config.StringVariable("redis_local")}), "models": config.MapVariable(map[string]config.Variable{purpose: config.StringVariable("redis-model")})}, PlanOnly: true, ExpectError: regexp.MustCompile("Missing store setting")},
 			}})
 			f.mu.Lock()
 			defer f.mu.Unlock()

@@ -1,8 +1,8 @@
-variable "identity_url" { type = string }
+variable "iris_url" { type = string }
 variable "tenant" { type = string }
 
 provider "rediscloud" {
-  iris_identity_url   = var.identity_url
+  iris_url            = var.iris_url
   iris_identity_token = "identity-token"
 }
 

@@ -1,7 +1,7 @@
-variable "memory_url" { type = string }
+variable "iris_url" { type = string }
 variable "prompt" { default = "Extract" }
 provider "rediscloud" {
-  iris_agent_memory_url   = var.memory_url
+  iris_url                = var.iris_url
   iris_agent_memory_token = "memory-token"
 }
 resource "rediscloud_iris_agent_memory_type" "type" {

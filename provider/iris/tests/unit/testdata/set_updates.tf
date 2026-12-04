@@ -1,12 +1,10 @@
-variable "memory_url" { type = string }
-variable "identity_url" { type = string }
+variable "iris_url" { type = string }
 variable "kind" { type = string }
 variable "items" { type = set(string) }
 variable "detector_action" { default = "DROP" }
 provider "rediscloud" {
-  iris_agent_memory_url   = var.memory_url
+  iris_url                = var.iris_url
   iris_agent_memory_token = "memory-token"
-  iris_identity_url       = var.identity_url
   iris_identity_token     = "identity-token"
 }
 resource "rediscloud_iris_identity_api_key" "key" {

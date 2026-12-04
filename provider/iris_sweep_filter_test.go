@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -82,9 +83,8 @@ func irisSweepEnv(t *testing.T, serverURL string) {
 	t.Setenv("REDISCLOUD_URL", serverURL)
 	t.Setenv("REDISCLOUD_ACCESS_KEY", "test-key")
 	t.Setenv("REDISCLOUD_SECRET_KEY", "test-secret")
-	t.Setenv("REDISCLOUD_IRIS_AGENT_MEMORY_URL", serverURL)
+	t.Setenv("REDISCLOUD_IRIS_URL", serverURL)
 	t.Setenv("REDISCLOUD_IRIS_AGENT_MEMORY_TOKEN", "test-token")
-	t.Setenv("REDISCLOUD_IRIS_IDENTITY_URL", serverURL)
 	t.Setenv("REDISCLOUD_IRIS_IDENTITY_TOKEN", "test-token")
 	t.Setenv("SWEEP_AGE_THRESHOLD", "2h")
 }
@@ -108,6 +108,7 @@ func irisSweepServer(t *testing.T, identity http.HandlerFunc) *httptest.Server {
 			}}))
 			return
 		}
+		r.URL.Path = strings.TrimPrefix(r.URL.Path, "/iris/identity")
 		identity(w, r)
 	}))
 	t.Cleanup(server.Close)
@@ -148,8 +149,7 @@ func TestSweeperFailureDoesNotSuppressInfrastructureCleanup(t *testing.T) {
 func TestIrisSweepRequiresOptInForZeroAge(t *testing.T) {
 	t.Setenv("SWEEP_AGE_THRESHOLD", "0s")
 	t.Setenv("IRIS_SWEEP_ALLOW_ACTIVE", "")
-	t.Setenv("REDISCLOUD_IRIS_AGENT_MEMORY_URL", "https://must-not-be-called.example.com")
-	t.Setenv("REDISCLOUD_IRIS_IDENTITY_URL", "https://must-not-be-called.example.com")
+	t.Setenv("REDISCLOUD_IRIS_URL", "https://must-not-be-called.example.com")
 	require.ErrorContains(t, testSweepIrisAgentMemory(t.Name()), "IRIS_SWEEP_ALLOW_ACTIVE")
 	require.ErrorContains(t, testSweepIrisIdentityAPIKeys(t.Name()), "IRIS_SWEEP_ALLOW_ACTIVE")
 	t.Setenv("IRIS_SWEEP_ALLOW_ACTIVE", "1")
@@ -220,13 +220,13 @@ func TestIrisKeySweepDeletesOnlyKeysOfOwnedStores(t *testing.T) {
 	require.Equal(t, []string{"/v1/api-keys/owned", "/v1/api-keys/two-owned"}, deleted)
 }
 
-func TestIrisKeySweepNeedsAgentMemoryToProveOwnership(t *testing.T) {
+func TestIrisKeySweepWithoutURLSkipsRequests(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		t.Error("the key sweeper must not call any service when ownership cannot be proven")
 	}))
 	defer server.Close()
 	irisSweepEnv(t, server.URL)
-	t.Setenv("REDISCLOUD_IRIS_AGENT_MEMORY_URL", "")
+	t.Setenv("REDISCLOUD_IRIS_URL", "")
 	require.NoError(t, testSweepIrisIdentityAPIKeys(t.Name()))
 }
 
