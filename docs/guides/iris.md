@@ -10,7 +10,7 @@ The `rediscloud_iris_*` resources call the Agent Memory and Identity Service
 control planes through a shared Iris gateway. Configure its origin or proxy
 prefix using `iris_url` or `REDISCLOUD_IRIS_URL`. Do not append a service or
 operation path: Agent Memory uses `/iris/v1/agent-memory` and Identity uses
-`/iris/identity` beneath that URL.
+`/iris/v1/identity` beneath that URL.
 
 ```hcl
 provider "rediscloud" {

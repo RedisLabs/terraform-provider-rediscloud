@@ -83,7 +83,7 @@ func TestIrisClientsIncludeProviderVersion(t *testing.T) {
 	defer server.Close()
 	services, err := irisClients(map[string]string{"iris_url": server.URL, "iris_identity_token": "test-token", "api_key": "test-key", "secret_key": "test-secret"}, "1.2.3")
 	require.NoError(t, err)
-	require.NoError(t, services["identity"].Do(context.Background(), http.MethodGet, "/v1/api-keys", nil, nil, nil))
+	require.NoError(t, services["identity"].Do(context.Background(), http.MethodGet, "/api-keys", nil, nil, nil))
 }
 
 func TestIrisSharedGatewayRoutesBothServices(t *testing.T) {
@@ -112,8 +112,8 @@ func TestIrisSharedGatewayRoutesBothServices(t *testing.T) {
 			require.Len(t, services, 2)
 			require.NoError(t, services["agent-memory"].Do(context.Background(), http.MethodGet, "/iris/v1/agent-memory/stores", nil, nil, nil))
 			require.Equal(t, "/proxy/iris/v1/agent-memory/stores", <-paths)
-			require.NoError(t, services["identity"].Do(context.Background(), http.MethodGet, "/v1/api-keys", nil, nil, nil))
-			require.Equal(t, "/proxy/iris/identity/v1/api-keys", <-paths)
+			require.NoError(t, services["identity"].Do(context.Background(), http.MethodGet, "/api-keys", nil, nil, nil))
+			require.Equal(t, "/proxy/iris/v1/identity/api-keys", <-paths)
 		})
 	}
 }

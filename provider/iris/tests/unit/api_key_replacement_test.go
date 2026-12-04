@@ -18,7 +18,7 @@ func TestIrisKeyReplacementKeepsOldKeyUntilConsumerSwitch(t *testing.T) {
 				f.mu.Lock()
 				defer f.mu.Unlock()
 				require.Len(t, f.objects, keys)
-				_, exists := f.objects["/v1/api-keys/"+keyID]
+				_, exists := f.objects["/api-keys/"+keyID]
 				require.Equal(t, oldExists, exists)
 				if keys == 2 {
 					old := state.RootModule().Resources["rediscloud_iris_identity_api_key.old.0"].Primary

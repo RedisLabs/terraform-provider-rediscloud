@@ -79,7 +79,7 @@ inline custom-type snapshots and credential-version metadata.
 ## Identity Service
 
 Set `REDISCLOUD_IRIS_URL` to the shared gateway origin or proxy prefix. The
-provider and acceptance clients derive `/iris/identity` automatically.
+provider and acceptance clients derive `/iris/v1/identity` automatically.
 Authenticate with `REDISCLOUD_IRIS_IDENTITY_TOKEN`, or use
 `REDISCLOUD_ACCESS_KEY` and `REDISCLOUD_SECRET_KEY` when the Cloud gateway
 supports those headers. An explicit bearer token takes precedence.

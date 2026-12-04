@@ -25,7 +25,7 @@ func TestAccResourceIrisIdentityAPIKey_CRUDI(t *testing.T) {
 	expiry := time.Now().Add(time.Hour).Unix()
 	t.Cleanup(func() {
 		if keyID != "" {
-			cleanupIdentity(t, api, "/v1/api-keys/"+url.PathEscape(keyID))
+			cleanupIdentity(t, api, "/api-keys/"+url.PathEscape(keyID))
 		}
 	})
 	checkKey := func(name string, grants int, expiresAt int64) resource.TestCheckFunc {
@@ -54,7 +54,7 @@ func TestAccResourceIrisIdentityAPIKey_CRUDI(t *testing.T) {
 					Actions    []string `json:"actions"`
 				} `json:"grants"`
 			}
-			if err := api.Do(ctx, http.MethodGet, "/v1/api-keys/"+url.PathEscape(keyID), nil, nil, &current); err != nil {
+			if err := api.Do(ctx, http.MethodGet, "/api-keys/"+url.PathEscape(keyID), nil, nil, &current); err != nil {
 				return err
 			}
 			if current.Name != name || current.TenantID == "" || len(current.Grants) != grants {
@@ -86,7 +86,7 @@ func TestAccResourceIrisIdentityAPIKey_CRUDI(t *testing.T) {
 			}
 			return fmt.Errorf("secondary test store still exists")
 		}
-		return identityAbsent(api, "/v1/api-keys/"+url.PathEscape(keyID))
+		return identityAbsent(api, "/api-keys/"+url.PathEscape(keyID))
 	})
 	testCase.Steps = []resource.TestStep{
 		{ConfigDirectory: config.StaticDirectory(f.directory), ConfigVariables: config.Variables{"name": config.StringVariable(f.name), "key_name": config.StringVariable(f.name), "tenant": config.StringVariable(os.Getenv("REDISCLOUD_IRIS_IDENTITY_TENANT"))}, Check: checkKey(f.name, 1, 0)},

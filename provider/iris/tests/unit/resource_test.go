@@ -54,14 +54,14 @@ func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p = strings.TrimPrefix(p, "/gateway")
-	if strings.HasPrefix(p, "/iris/identity/") {
+	if strings.HasPrefix(p, "/iris/v1/identity/") {
 		assert.Equal(f.t, "Bearer identity-token", r.Header.Get("Authorization"))
-		p = strings.TrimPrefix(p, "/iris/identity")
+		p = strings.TrimPrefix(p, "/iris/v1/identity")
 	} else {
 		assert.Equal(f.t, "Bearer memory-token", r.Header.Get("Authorization"))
 	}
 	isType := strings.Contains(p, "/memory-types/")
-	isKey := strings.HasPrefix(p, "/v1/api-keys/")
+	isKey := strings.HasPrefix(p, "/api-keys/")
 	if isKey {
 		if expires, ok := f.objects[p]["expiresAt"].(float64); ok && expires > 0 && expires <= float64(time.Now().Unix()) {
 			delete(f.objects, p) // Redis expires the record before any read or write.
@@ -137,7 +137,7 @@ func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request", 400)
 		return
 	}
-	if strings.HasPrefix(p, "/v1/api-keys") {
+	if strings.HasPrefix(p, "/api-keys") {
 		if expires, ok := body["expiresAt"].(float64); ok && expires != 0 && expires <= float64(time.Now().Unix()) {
 			http.Error(w, "expiresAt must be in the future or zero", http.StatusBadRequest)
 			return
@@ -174,7 +174,7 @@ func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "memory type name retired", http.StatusConflict)
 				return
 			}
-		case p == "/v1/api-keys":
+		case p == "/api-keys":
 			out["tenantId"] = "tenant-1"
 			if grants := out["grants"].([]any); len(grants) > 0 {
 				if tenant, ok := grants[0].(map[string]any)["tenant"].(string); ok && strings.TrimSpace(tenant) != "" {
@@ -218,7 +218,7 @@ func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
 		f.creates++
 		f.objects[p] = out
 		w.WriteHeader(201)
-		if strings.HasPrefix(p, "/v1/api-keys/") {
+		if strings.HasPrefix(p, "/api-keys/") {
 			write(w, map[string]any{"keyId": out["keyId"], "token": out["token"], "createdAt": out["createdAt"]})
 		} else {
 			write(w, out)

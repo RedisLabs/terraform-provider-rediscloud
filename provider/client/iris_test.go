@@ -20,9 +20,9 @@ import (
 func TestIrisIdentityGatewayURL(t *testing.T) {
 	for _, test := range []struct{ gateway, identity string }{
 		{"", ""},
-		{"https://cloud.example.com", "https://cloud.example.com/iris/identity"},
-		{"https://cloud.example.com/", "https://cloud.example.com/iris/identity"},
-		{"https://cloud.example.com/proxy/", "https://cloud.example.com/proxy/iris/identity"},
+		{"https://cloud.example.com", "https://cloud.example.com/iris/v1/identity"},
+		{"https://cloud.example.com/", "https://cloud.example.com/iris/v1/identity"},
+		{"https://cloud.example.com/proxy/", "https://cloud.example.com/proxy/iris/v1/identity"},
 	} {
 		t.Run(test.gateway, func(t *testing.T) {
 			require.Equal(t, test.identity, IrisIdentityURL(test.gateway))
