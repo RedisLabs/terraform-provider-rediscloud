@@ -150,6 +150,11 @@ Acceptance tests run in CI based on the PR's target branch:
 
 These provider test workflows no longer run on pushes. The broader suite can also be run manually using `workflow_dispatch`.
 
+Callers of `.github/workflows/testacc.yml` can set `with.env` to select the GitHub
+Environment in the private account-provisioning repository. It defaults to
+`staging`, and the same value is forwarded to account creation and deletion.
+The public test job continues using `integration-tests` for its own secrets.
+
 Functionality that requires additional setup or environment variables can be executed using the following flags.
 
 | Flag        | Description                                       |
