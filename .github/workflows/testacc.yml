@@ -14,6 +14,11 @@ name: Acceptance Tests (reusable)
 on:
   workflow_call:
     inputs:
+      env:
+        description: 'GitHub Environment used by the private account workflows'
+        required: false
+        type: string
+        default: staging
       test_pattern:
         description: 'Test pattern passed to the -run flag'
         required: true
@@ -116,6 +121,7 @@ jobs:
           token: ${{ steps.app-token-create-account.outputs.token }}
           inputs: |
             {
+              "env": ${{ toJSON(inputs.env) }},
               "age_recipient": "${{ steps.keygen.outputs.public_key }}"
             }
 
@@ -220,6 +226,7 @@ jobs:
           token: ${{ steps.app-token-delete-account.outputs.token }}
           inputs: |
             {
+              "env": ${{ toJSON(inputs.env) }},
               "token": "${{ steps.cleanup-handle.outputs.token }}"
             }
 
