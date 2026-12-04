@@ -79,6 +79,80 @@ func TestWaitForPrivateLinkPrincipals(t *testing.T) {
 		}
 	})
 
+	t.Run("failed association takes precedence over pending membership", func(t *testing.T) {
+		// A pending first principal must not postpone reporting a later
+		// principal's association failure until another poll or the timeout.
+		for _, tc := range []struct {
+			name      string
+			expected  []pl.PrivateLinkPrincipal
+			actual    []*pl.PrivateLinkPrincipal
+			wantError string
+		}{
+			{
+				name: "missing first principal",
+				expected: []pl.PrivateLinkPrincipal{
+					privateLinkPrincipal("111111111111"),
+					privateLinkPrincipal("222222222222"),
+				},
+				actual: []*pl.PrivateLinkPrincipal{
+					{
+						Principal: redis.String("222222222222"),
+						Type:      redis.String(principalTypeAWSAccount),
+						Status:    redis.String(pl.PrivateLinkPrincipalStatusFailed),
+					},
+				},
+				wantError: `PrivateLink principal "222222222222" association failed`,
+			},
+			{
+				name: "initializing first principal",
+				expected: []pl.PrivateLinkPrincipal{
+					privateLinkPrincipal("111111111111"),
+					privateLinkPrincipal("222222222222"),
+				},
+				actual: []*pl.PrivateLinkPrincipal{
+					{
+						Principal: redis.String("111111111111"),
+						Type:      redis.String(principalTypeAWSAccount),
+						Status:    redis.String(pl.PrivateLinkPrincipalStatusInitializing),
+					},
+					{
+						Principal: redis.String("222222222222"),
+						Type:      redis.String(principalTypeAWSAccount),
+						Status:    redis.String(pl.PrivateLinkPrincipalStatusFailed),
+					},
+				},
+				wantError: `PrivateLink principal "222222222222" association failed`,
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				// Use fake time so a regression reaches the deadline without
+				// wall-clock polling. See https://go.dev/blog/synctest#testing-time.
+				synctest.Test(t, func(t *testing.T) {
+					fake := testhelpers.NewFakeAPI()
+					calls := 0
+					getPrincipals := func(*http.Request) (any, error) {
+						calls++
+						return privateLinkReadTask(fake, tc.actual), nil
+					}
+					fake.Handle("GET /subscriptions/123/private-link", getPrincipals)
+					api := testhelpers.NewAPIClient(t, fake)
+					ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+					t.Cleanup(cancel)
+
+					err := utils.WaitForPrivateLinkPrincipals(
+						ctx, 123, api, tc.expected, 15*time.Second,
+						subscriptions.SubscriptionDeploymentTypeSingleRegion, 0,
+					)
+					require.ErrorContains(t, err, tc.wantError)
+					assertReads := func() {
+						require.Equal(t, 1, calls, "report the failed association on the first read")
+					}
+					fake.WithHandlersPaused(assertReads)
+				})
+			})
+		}
+	})
+
 	t.Run("Active-Active endpoint", func(t *testing.T) {
 		fake := testhelpers.NewFakeAPI()
 		getPrincipals := func(*http.Request) (any, error) {

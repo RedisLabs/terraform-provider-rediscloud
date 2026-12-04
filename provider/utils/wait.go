@@ -401,6 +401,7 @@ func WaitForPrivateLinkToBeDeleted(
 // Aliases label principals without changing access, so match membership by
 // principal value and type while checking association status.
 func privateLinkPrincipalsMatch(actual []*pl.PrivateLinkPrincipal, expected []pl.PrivateLinkPrincipal) (bool, error) {
+	allMatched := true
 	for _, principal := range expected {
 		found := false
 		for _, candidate := range actual {
@@ -417,12 +418,16 @@ func privateLinkPrincipalsMatch(actual []*pl.PrivateLinkPrincipal, expected []pl
 			break
 		}
 		if !found {
-			return false, nil
+			// Missing or initializing principals can become ready on a later poll.
+			// Record the mismatch, but keep checking the remaining requested
+			// principals. An association already marked failed must be reported
+			// immediately, even while other principals are not ready.
+			allMatched = false
 		}
 	}
 	// The resource owns the complete principal set, so an extra principal is
 	// also a mismatch.
-	return len(actual) == len(expected), nil
+	return allMatched && len(actual) == len(expected), nil
 }
 
 func formatPrincipalLists(expected []pl.PrivateLinkPrincipal, actual []*pl.PrivateLinkPrincipal) string {
