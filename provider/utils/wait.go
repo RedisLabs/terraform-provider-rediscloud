@@ -418,7 +418,7 @@ func privateLinkPrincipalsMatch(actual []*pl.PrivateLinkPrincipal, expected []pl
 			break
 		}
 		if !found {
-			// Missing or initializing principals can become ready on a later poll.
+			// Missing or initialising principals can become ready on a later poll.
 			// Record the mismatch, but keep checking the remaining requested
 			// principals. An association already marked failed must be reported
 			// immediately, even while other principals are not ready.

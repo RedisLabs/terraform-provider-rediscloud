@@ -104,7 +104,7 @@ func TestWaitForPrivateLinkPrincipals(t *testing.T) {
 				wantError: `PrivateLink principal "222222222222" association failed`,
 			},
 			{
-				name: "initializing first principal",
+				name: "initialising first principal",
 				expected: []pl.PrivateLinkPrincipal{
 					privateLinkPrincipal("111111111111"),
 					privateLinkPrincipal("222222222222"),
