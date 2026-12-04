@@ -12,7 +12,7 @@ import (
 // The Identity Service's API-key endpoints. The resource calls these instead of
 // assembling paths, so a key identifier is always escaped the same way.
 
-const identityAPIKeysPath = "/v1/api-keys"
+const identityAPIKeysPath = "/api-keys"
 
 func identityAPIKeyPath(id types.String) string { return identityAPIKeysPath + "/" + escaped(id) }
 

@@ -108,7 +108,7 @@ func irisSweepServer(t *testing.T, identity http.HandlerFunc) *httptest.Server {
 			}}))
 			return
 		}
-		r.URL.Path = strings.TrimPrefix(r.URL.Path, "/iris/identity")
+		r.URL.Path = strings.TrimPrefix(r.URL.Path, "/iris/v1/identity")
 		identity(w, r)
 	}))
 	t.Cleanup(server.Close)
@@ -190,7 +190,7 @@ func TestIrisKeySweepDeletesOnlyKeysOfOwnedStores(t *testing.T) {
 			}
 			return
 		}
-		assert.Equal(t, "/v1/api-keys", req.URL.Path)
+		assert.Equal(t, "/api-keys", req.URL.Path)
 		assert.Empty(t, deleted, "finish listing before deleting paginated records")
 		assert.Equal(t, "memory", req.URL.Query().Get("product"))
 		assert.Equal(t, "mem-store", req.URL.Query().Get("resourceType"))
@@ -217,7 +217,7 @@ func TestIrisKeySweepDeletesOnlyKeysOfOwnedStores(t *testing.T) {
 	require.NoError(t, testSweepIrisIdentityAPIKeys(t.Name()))
 	mu.Lock()
 	defer mu.Unlock()
-	require.Equal(t, []string{"/v1/api-keys/owned", "/v1/api-keys/two-owned"}, deleted)
+	require.Equal(t, []string{"/api-keys/owned", "/api-keys/two-owned"}, deleted)
 }
 
 func TestIrisKeySweepWithoutURLSkipsRequests(t *testing.T) {
