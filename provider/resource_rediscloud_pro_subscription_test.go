@@ -15,6 +15,7 @@ import (
 	sdkterraform "github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -285,6 +286,98 @@ func TestAccResourceRedisCloudProSubscription_CRUDI_Redis8(t *testing.T) {
 				Config:       fmt.Sprintf(testAccResourceRedisCloudProSubscriptionNoCreationPlan, cloudAccountName, name, "ram-and-flash"),
 				ResourceName: resourceName,
 				ExpectError:  regexp.MustCompile(`Error: the "creation_plan" block is required`),
+			},
+		},
+	})
+}
+
+func TestAccResourceRedisCloudProSubscription_DeploymentReplacement(t *testing.T) {
+	resourceTags, resourceTagsCheck := envchecks.BYOCResourceTagsValueAndCheck()
+	cloudAccountName, cloudAccountCheck := envchecks.AWSBYOCValueAndCheck()
+	name := testRandomWithPrefix()
+	const resourceName = "rediscloud_subscription.example"
+	const configFile = "./pro/testdata/pro_subscription_replacement.tf"
+
+	var previousID string
+	checkNewSubscriptionID := resource.TestCheckResourceAttrWith(resourceName, "id", func(id string) error {
+		if id == "" {
+			return fmt.Errorf("subscription ID is empty")
+		}
+		if id == previousID {
+			return fmt.Errorf("expected a new subscription ID after replacement, got %s", id)
+		}
+		previousID = id
+		return nil
+	})
+
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:                 envchecks.ComposePreChecks(t, resourceTagsCheck, envchecks.RedisCloudCheck, cloudAccountCheck),
+		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		CheckDestroy:             testhelpers.CheckProSubscriptionDestroy,
+		Steps: []resource.TestStep{
+			{
+				ConfigFile: config.StaticFile(configFile),
+				ConfigVariables: config.Variables{
+					"team":                        config.StringVariable(resourceTags.Team),
+					"owner":                       config.StringVariable(resourceTags.Owner),
+					"name":                        config.StringVariable(name),
+					"cloud_account_name":          config.StringVariable(cloudAccountName),
+					"region":                      config.StringVariable("eu-west-1"),
+					"multiple_availability_zones": config.BoolVariable(false),
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckTypeSetElemNestedAttrs(resourceName, "cloud_provider.0.region.*", map[string]string{
+						"region":                      "eu-west-1",
+						"multiple_availability_zones": "false",
+					}),
+					checkNewSubscriptionID,
+				),
+			},
+			{
+				ConfigFile: config.StaticFile(configFile),
+				ConfigVariables: config.Variables{
+					"team":                        config.StringVariable(resourceTags.Team),
+					"owner":                       config.StringVariable(resourceTags.Owner),
+					"name":                        config.StringVariable(name),
+					"cloud_account_name":          config.StringVariable(cloudAccountName),
+					"region":                      config.StringVariable("eu-west-1"),
+					"multiple_availability_zones": config.BoolVariable(true),
+				},
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionDestroyBeforeCreate),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckTypeSetElemNestedAttrs(resourceName, "cloud_provider.0.region.*", map[string]string{
+						"region":                      "eu-west-1",
+						"multiple_availability_zones": "true",
+					}),
+					checkNewSubscriptionID,
+				),
+			},
+			{
+				ConfigFile: config.StaticFile(configFile),
+				ConfigVariables: config.Variables{
+					"team":                        config.StringVariable(resourceTags.Team),
+					"owner":                       config.StringVariable(resourceTags.Owner),
+					"name":                        config.StringVariable(name),
+					"cloud_account_name":          config.StringVariable(cloudAccountName),
+					"region":                      config.StringVariable("eu-west-2"),
+					"multiple_availability_zones": config.BoolVariable(true),
+				},
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionDestroyBeforeCreate),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckTypeSetElemNestedAttrs(resourceName, "cloud_provider.0.region.*", map[string]string{
+						"region":                      "eu-west-2",
+						"multiple_availability_zones": "true",
+					}),
+					checkNewSubscriptionID,
+				),
 			},
 		},
 	})
