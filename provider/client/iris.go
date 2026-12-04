@@ -17,14 +17,14 @@ import (
 // IrisServiceConfig supports service bearer tokens or Cloud gateway API credentials.
 type IrisServiceConfig struct{ URL, Token, APIKey, SecretKey, Version string }
 
-// IrisIdentityURL adds the Identity gateway prefix to the shared Iris origin.
+// IrisIdentityURL adds the versioned Identity gateway prefix to the shared Iris origin.
 // Agent Memory requests already include their full gateway path. An empty URL
 // leaves the service unconfigured for test and sweeper callers.
 func IrisIdentityURL(gatewayURL string) string {
 	if gatewayURL == "" {
 		return ""
 	}
-	return strings.TrimRight(gatewayURL, "/") + "/iris/identity"
+	return strings.TrimRight(gatewayURL, "/") + "/iris/v1/identity"
 }
 
 // IrisServiceClient sends synchronous requests to one direct-service control plane.

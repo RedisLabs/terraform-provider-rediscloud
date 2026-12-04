@@ -18,7 +18,7 @@ func TestIrisExpiredKeyIsRecreatedAfterRefresh(t *testing.T) {
 		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "name": config.StringVariable("renewed")}, PreConfig: func() {
 			f.mu.Lock()
 			defer f.mu.Unlock()
-			f.objects["/v1/api-keys/"+keyID]["expiresAt"] = float64(time.Now().Unix() - 10)
+			f.objects["/api-keys/"+keyID]["expiresAt"] = float64(time.Now().Unix() - 10)
 		}, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction("rediscloud_iris_identity_api_key.key", plancheck.ResourceActionCreate)}}},
 	}})
 	f.mu.Lock()

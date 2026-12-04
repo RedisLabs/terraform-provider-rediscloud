@@ -186,7 +186,7 @@ func testSweepIrisIdentityAPIKeys(region string) error {
 			} `json:"apiKeys"`
 			NextToken string `json:"nextToken"`
 		}
-		if err := api.Do(ctx, "GET", "/v1/api-keys", query, nil, &page); err != nil {
+		if err := api.Do(ctx, "GET", "/api-keys", query, nil, &page); err != nil {
 			return err
 		}
 		for _, key := range page.APIKeys {
@@ -215,7 +215,7 @@ func testSweepIrisIdentityAPIKeys(region string) error {
 		query.Set("nextToken", page.NextToken)
 	}
 	for _, id := range candidates {
-		if err := api.Do(ctx, "DELETE", "/v1/api-keys/"+url.PathEscape(id), nil, nil, nil); err != nil && !client.IrisNotFound(err) {
+		if err := api.Do(ctx, "DELETE", "/api-keys/"+url.PathEscape(id), nil, nil, nil); err != nil && !client.IrisNotFound(err) {
 			return err
 		}
 	}
