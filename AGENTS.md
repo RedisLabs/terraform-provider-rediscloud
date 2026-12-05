@@ -162,6 +162,11 @@ Recurring workflows live as Agent Skills:
 | Skill | Use it for |
 | --- | --- |
 | `migrate-to-plugin-framework` | Migrating an SDKv2 resource or data source, or adding a new Framework implementation. |
+| `terraform-provider-release-qa` | Answer release questions and verify readiness using public evidence. |
+| `terraform-provider-release` | Prepare, publish or resume a stable provider release. |
+| `test-tf-migration-feature` | Test migration behavior against a released provider and an isolated fixture. |
+| `terraform-provider-migration-reviewer` | Review compatibility, state recovery and CI coverage in a migration. |
+| `terraform-provider-review-walkthrough` | Trace a migration diff from workflow selection to schema, API calls and tests. |
 
 Skills are stored at `.agents/skills/<skill-name>/SKILL.md`. When adding or
 changing a skill, validate it with the available Agent Skills validator.
