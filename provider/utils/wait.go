@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"log"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/RedisLabs/rediscloud-go-api/service/databases"
+	pl "github.com/RedisLabs/rediscloud-go-api/service/privatelink"
 	"github.com/RedisLabs/rediscloud-go-api/service/transit_gateway/attachments"
 
 	"github.com/RedisLabs/rediscloud-go-api/redis"
@@ -302,4 +304,142 @@ func WaitForSubscriptionToBeEncryptionKeyPending(ctx context.Context, id int, ap
 	}
 
 	return nil
+}
+
+// Use WaitForPrivateLinkPrincipals to verify exact membership once all expected
+// principals are associated or associating. Retry temporary mismatches to allow
+// API reads to catch up with writes.
+// The region ID is only used for Active-Active subscriptions.
+// Pass a context bounded by the calling operation's timeout.
+func WaitForPrivateLinkPrincipals(
+	ctx context.Context,
+	subId int,
+	api *client.ApiClient,
+	expected []pl.PrivateLinkPrincipal,
+	timeout time.Duration,
+	subscriptionType string,
+	regionId int,
+) error {
+	// Refresh and timeout handling can run concurrently, so share the last
+	// observation atomically for error reporting.
+	var lastObservation atomic.Value
+	lastObservation.Store("no principal list returned")
+	wait := &retry.StateChangeConf{
+		Pending:      []string{"pending"},
+		Target:       []string{"matched"},
+		Timeout:      timeout,
+		PollInterval: 10 * time.Second,
+		Refresh: func() (interface{}, string, error) {
+			var link *pl.PrivateLink
+			var err error
+			if subscriptionType == subscriptions.SubscriptionDeploymentTypeActiveActive {
+				link, err = api.Client.PrivateLink.GetActiveActivePrivateLink(ctx, subId, regionId)
+			} else {
+				link, err = api.Client.PrivateLink.GetPrivateLink(ctx, subId)
+			}
+			if err != nil {
+				return nil, "", err
+			}
+			matched, err := privateLinkPrincipalsMatch(link.Principals, expected)
+			if err != nil {
+				return nil, "", err
+			}
+			if matched {
+				return link, "matched", nil
+			}
+			lastObservation.Store(formatPrincipalLists(expected, link.Principals))
+			return link, "pending", nil
+		},
+	}
+	if _, err := wait.WaitForStateContext(ctx); err != nil {
+		return fmt.Errorf("verifying PrivateLink principals: %w (last observed: %s)", err, lastObservation.Load().(string))
+	}
+	return nil
+}
+
+// Use WaitForPrivateLinkToBeDeleted after a delete task completes to confirm API
+// absence. The region ID is only used for Active-Active subscriptions. Pass a
+// context bounded by the calling operation's timeout.
+func WaitForPrivateLinkToBeDeleted(
+	ctx context.Context,
+	subId int,
+	api *client.ApiClient,
+	timeout time.Duration,
+	subscriptionType string,
+	regionId int,
+) error {
+	wait := &retry.StateChangeConf{
+		Pending:      []string{"pending"},
+		Target:       []string{"deleted"},
+		Timeout:      timeout,
+		PollInterval: api.WaitPollInterval(10 * time.Second),
+		Refresh: func() (interface{}, string, error) {
+			var link *pl.PrivateLink
+			var err error
+			if subscriptionType == subscriptions.SubscriptionDeploymentTypeActiveActive {
+				link, err = api.Client.PrivateLink.GetActiveActivePrivateLink(ctx, subId, regionId)
+			} else {
+				link, err = api.Client.PrivateLink.GetPrivateLink(ctx, subId)
+			}
+			if err != nil {
+				var notFound *pl.NotFound
+				var notFoundActiveActive *pl.NotFoundActiveActive
+				if errors.As(err, &notFound) || errors.As(err, &notFoundActiveActive) {
+					return "deleted", "deleted", nil
+				}
+				return nil, "", err
+			}
+			return link, "pending", nil
+		},
+	}
+	if _, err := wait.WaitForStateContext(ctx); err != nil {
+		return fmt.Errorf("verifying PrivateLink deletion: %w", err)
+	}
+	return nil
+}
+
+// Aliases label principals without changing access, so match membership by
+// principal value and type while checking association status.
+func privateLinkPrincipalsMatch(actual []*pl.PrivateLinkPrincipal, expected []pl.PrivateLinkPrincipal) (bool, error) {
+	allMatched := true
+	for _, principal := range expected {
+		found := false
+		for _, candidate := range actual {
+			if candidate == nil || redis.StringValue(candidate.Principal) != redis.StringValue(principal.Principal) || redis.StringValue(candidate.Type) != redis.StringValue(principal.Type) {
+				continue
+			}
+			status := redis.StringValue(candidate.Status)
+			if status == pl.PrivateLinkPrincipalStatusFailed {
+				return false, fmt.Errorf("PrivateLink principal %q association failed", redis.StringValue(principal.Principal))
+			}
+			// An associating principal can be waiting for the consumer to accept
+			// its invitation. Acceptance happens separately from this operation.
+			found = status == pl.PrivateLinkPrincipalStatusAssociated || status == pl.PrivateLinkPrincipalStatusAssociating
+			break
+		}
+		if !found {
+			// Missing or initialising principals can become ready on a later poll.
+			// Record the mismatch, but keep checking the remaining requested
+			// principals. An association already marked failed must be reported
+			// immediately, even while other principals are not ready.
+			allMatched = false
+		}
+	}
+	// The resource owns the complete principal set, so an extra principal is
+	// also a mismatch.
+	return allMatched && len(actual) == len(expected), nil
+}
+
+func formatPrincipalLists(expected []pl.PrivateLinkPrincipal, actual []*pl.PrivateLinkPrincipal) string {
+	expectedPrincipals := make([]string, len(expected))
+	for i, principal := range expected {
+		expectedPrincipals[i] = redis.StringValue(principal.Principal)
+	}
+	actualPrincipals := make([]string, len(actual))
+	for i, principal := range actual {
+		if principal != nil {
+			actualPrincipals[i] = redis.StringValue(principal.Principal)
+		}
+	}
+	return fmt.Sprintf("expected %v, got %v", expectedPrincipals, actualPrincipals)
 }
