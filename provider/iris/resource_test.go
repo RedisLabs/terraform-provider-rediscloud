@@ -152,7 +152,7 @@ func TestMemoryTypeReadTimeoutRetainsCreationStateWithoutError(t *testing.T) {
 	require.Equal(t, "1", saved.Revision.ValueString())
 }
 func TestReadAndDeleteNotFound(t *testing.T) {
-	r := testResource(t, "iris_identity_api_key", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) })
+	r := testResource(t, "iris_identity_api_key", func(w http.ResponseWriter, _ *http.Request) { irisNotFound(w) })
 	_, plan := objects(t, r, map[string]attr.Value{"id": types.StringValue("key-1"), "name": types.StringValue("key")})
 	state := tfsdk.State(plan)
 	read := resource.ReadResponse{State: state}
@@ -162,6 +162,19 @@ func TestReadAndDeleteNotFound(t *testing.T) {
 	deleted := resource.DeleteResponse{}
 	r.Delete(context.Background(), resource.DeleteRequest{State: state}, &deleted)
 	require.False(t, deleted.Diagnostics.HasError())
+}
+
+// A 404 that does not come from Iris, such as a gateway that cannot route the
+// request, says nothing about the key. Deleting must fail and keep the key in
+// state, or the key would stay active in Iris with nothing left to remove it.
+func TestDeleteKeepsStateWhenTheNotFoundIsNotFromIris(t *testing.T) {
+	r := testResource(t, "iris_identity_api_key", func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "404 page not found", http.StatusNotFound) })
+	_, plan := objects(t, r, map[string]attr.Value{"id": types.StringValue("key-1"), "name": types.StringValue("key")})
+	state := tfsdk.State(plan)
+	deleted := resource.DeleteResponse{State: state}
+	r.Delete(context.Background(), resource.DeleteRequest{State: state}, &deleted)
+	require.True(t, deleted.Diagnostics.HasError())
+	require.False(t, deleted.State.Raw.IsNull(), "a failed delete must keep the key in state")
 }
 
 func TestFailedStoreReadinessRetainsLatestState(t *testing.T) {

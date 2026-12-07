@@ -90,7 +90,45 @@ func TestIrisTransportCancellationAndConfiguration(t *testing.T) {
 	require.True(t, errors.Is(err, context.Canceled))
 	require.False(t, called)
 	require.False(t, IrisNotFound(errors.New(strings.Repeat("error", 2))))
-	require.True(t, IrisNotFound(&IrisHTTPError{StatusCode: 404}))
+	require.True(t, IrisNotFound(&IrisHTTPError{StatusCode: 404, Code: "resource-not-found"}))
+}
+
+// Only Iris's own not-found problem means that an object is gone. A gateway that
+// cannot route a request also answers 404, and treating that as a deletion would
+// make Terraform forget, or recreate, an object that still exists.
+func TestIrisNotFoundNeedsTheServicesOwnProblem(t *testing.T) {
+	for name, tc := range map[string]struct {
+		status      int
+		contentType string
+		body        string
+		notFound    bool
+	}{
+		"iris problem":      {404, "application/problem+json", `{"type":"/errors/resource-not-found","title":"Store Not Found","status":404}`, true},
+		"gateway plain":     {404, "text/plain", "404 page not found", false},
+		"gateway html":      {404, "text/html", "<span>The page you're looking for could not be found.</span>", false},
+		"empty":             {404, "", "", false},
+		"other problem":     {404, "application/problem+json", `{"type":"/errors/something-else","status":404}`, false},
+		"not a 404":         {403, "application/problem+json", `{"type":"/errors/resource-not-found","status":403}`, false},
+		"conflict":          {409, "application/problem+json", `{"type":"/errors/conflict","status":409}`, false},
+		"unavailable":       {503, "text/plain", "upstream unavailable", false},
+		"problem code only": {404, "application/problem+json", `{"code":"resource-not-found"}`, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if tc.contentType != "" {
+					w.Header().Set("Content-Type", tc.contentType)
+				}
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer server.Close()
+			c, err := NewIrisServiceClient(IrisServiceConfig{URL: server.URL, Token: "secret"})
+			require.NoError(t, err)
+			err = c.Do(context.Background(), http.MethodGet, "/iris/v1/agent-memory/stores/store-1", nil, nil, nil)
+			require.Error(t, err)
+			require.Equal(t, tc.notFound, IrisNotFound(err))
+		})
+	}
 }
 
 func TestIrisCloudGatewayAuthentication(t *testing.T) {
