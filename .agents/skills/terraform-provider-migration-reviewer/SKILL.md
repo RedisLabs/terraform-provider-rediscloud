@@ -35,6 +35,19 @@ Use the PR's actual parent and the released SDKv2 contract as baselines. Follow 
    Verify [migration parity](../migrate-to-plugin-framework/SKILL.md#verify-the-migration)
    and report any missing evidence.
 
+## Re-review after fixes
+
+1. Open the fixing commit linked in each original thread. Trace the reported
+   case through that commit and check the regression assertion when applicable.
+   Record any concern the fix leaves open.
+2. Inspect the complete diff from the merge base with the actual PR target to
+   the final head. Check interactions between the fixes and earlier changes,
+   including any assumptions a later commit invalidated.
+3. Verify [CI coverage](../terraform-provider-testing/SKILL.md#verify-acceptance-coverage-in-ci)
+   for that final revision. Link the run and state any missing job or test.
+   Use the [reviewer testing responsibilities](../terraform-provider-testing/SKILL.md#author-and-reviewer-responsibilities)
+   for independent manual live checks.
+
 ## Guided walkthrough
 
 For a walkthrough, take one review step at a time and show the evidence for
