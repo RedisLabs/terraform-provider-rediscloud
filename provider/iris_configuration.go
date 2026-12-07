@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"os"
 
-	rediscloudApi "github.com/RedisLabs/rediscloud-go-api"
-
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/client"
 )
 
@@ -20,16 +18,14 @@ var irisSettings = []irisSetting{
 	{"iris_identity_token", "REDISCLOUD_IRIS_IDENTITY_TOKEN", "Bearer token for the direct Iris Identity Service control plane.", true},
 }
 
-// Both halves of the mux use identical settings and environment fallbacks.
+// Both halves of the mux use identical settings and environment fallbacks. The
+// caller passes the Cloud key and secret already resolved (see
+// resolveCloudCredential), so that an empty value is not replaced by the
+// environment here after the Cloud client has been given the empty one.
 func irisServiceConfigs(values map[string]string) (map[string]client.IrisServiceConfig, error) {
 	for _, setting := range irisSettings {
 		if values[setting.name] == "" {
 			values[setting.name] = os.Getenv(setting.env)
-		}
-	}
-	for _, key := range []struct{ name, env string }{{"api_key", rediscloudApi.AccessKeyEnvVar}, {"secret_key", rediscloudApi.SecretKeyEnvVar}} {
-		if values[key.name] == "" {
-			values[key.name] = os.Getenv(key.env)
 		}
 	}
 	services := map[string]client.IrisServiceConfig{}
