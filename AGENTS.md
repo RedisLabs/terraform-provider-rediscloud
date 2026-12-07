@@ -194,8 +194,8 @@ Recurring workflows live as Agent Skills:
 | --- | --- |
 | `migrate-to-plugin-framework` | Migrating an SDKv2 resource or data source, or adding a new Framework implementation. |
 | [terraform-provider-release](.agents/skills/terraform-provider-release/SKILL.md) | Answer release questions, verify readiness, or carry out a stable provider release. |
-| `test-tf-migration-feature` | Test migration behavior against a released provider and an isolated fixture. |
 | [terraform-provider-migration-reviewer](.agents/skills/terraform-provider-migration-reviewer/SKILL.md) | Review migration compatibility and CI coverage, or walk through a migration step by step. |
+| [terraform-provider-testing](.agents/skills/terraform-provider-testing/SKILL.md) | Select and verify automated and manual tests for provider features, fixes and migrations. |
 | [write-terraform-unit-tests](.agents/skills/write-terraform-unit-tests/SKILL.md) | Read before writing or refactoring fake-API-backed Terraform resource or data-source unit tests, including during migrations. |
 
 Skills are stored at `.agents/skills/<skill-name>/SKILL.md`. When adding or

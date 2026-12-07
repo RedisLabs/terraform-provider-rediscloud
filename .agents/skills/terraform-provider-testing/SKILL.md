@@ -1,20 +1,14 @@
 ---
-name: test-tf-migration-feature
-description: Build and run targeted regression tests for individual Redis Cloud Terraform provider features migrated from SDKv2 to Plugin Framework. Use when asked to test a migration PR, resource, data source or stack, validate upgrade from existing state, or improve confidence in acceptance coverage.
+name: terraform-provider-testing
+description: Select and verify tests for Redis Cloud Terraform provider features, bug fixes and migrations, including Go and Terraform unit tests, live acceptance CI and manual Terraform checks.
 ---
 
-# Test a Terraform provider migration
+# Test Redis Cloud Terraform provider changes
 
-Produce evidence for each migrated public resource or data source and each materially changed behavior. Use a PR, ref, worktree or Terraform type supplied by the user. With a current diff, infer the targets from registration changes and callers. For a stack, compare each layer with its immediate parent and use the last released SDKv2 implementation of each type as its compatibility baseline. Reuse one fixture across layers where appropriate and exercise each distinct caller.
-
-## Choose and run the tests
-
-1. Read the target checkout's `AGENTS.md`, migration guidance, old implementation, candidate and nearby tests. Record the candidate SHA and any local edits, the released baseline version, and the intended exception if the ticket changes behavior on purpose.
-2. For each target, write down the contract as a concrete input, operation and expected observable result. Include the ordinary configured case and the highest-impact behavior that the diff could break. Follow shared mappers to other affected consumers. A single test can cover multiple rows if it asserts each outcome.
-3. Run the closest existing tests and inspect their assertions. Derive an additional scenario wherever a changed behavior could break while those assertions stay green. Construct a fixture, run the scenario, and inspect its result before assigning a verdict. Use a temporary checkout or a Go test overlay for test-only requests. Keep durable regression tests in the migration package when edits are requested. If the environment blocks the live test, exercise the same contract locally as far as possible and record the remaining boundary.
-4. Compare baseline and candidate with the same fixture. A failure only on the candidate identifies a regression. A failure on both identifies an inherited defect when the fixture models the supported contract. For an intentional fix, verify that the old revision reproduces the bug and that the candidate handles both the original trigger and the nearest unaffected case. If an old binary or a faithful fixture is unavailable, qualify the attribution.
-5. Read [differential and recovery testing](references/differential-testing.md) when a diff changes persisted state, a wire payload, read ordering, retries, or the plan. Use its Terraform CLI recipe and fault-injection cases for an end-to-end check with a local fake CAPI. When testing a stack, repeat the failing or corrected scenario at each affected child's exact SHA through its actual caller. Record the owner of the original defect and the descendants where it still reproduces.
-6. Choose the cheapest layer that observes the failure. Use Go tests for typed mapping, the in-memory fake API for request and retry behavior, and Terraform plan checks for Core's diff, deferred reads and replacement decisions. Keep at least one component-specific acceptance path mapped to release-PR CI. Use live runs for behavior that depends on the real service.
+1. Identify the candidate commit, the changed Terraform types and their affected callers. For a stack, compare each PR with its immediate parent. For a fix, reproduce the original trigger on the baseline and verify the candidate also preserves the nearest unaffected case.
+2. Choose the checks that observe the changed contract. Go unit tests exercise mapping and retry decisions. Terraform unit tests exercise the provider through plans, state and API fixtures. Use the [unit-test writing guide](../write-terraform-unit-tests/SKILL.md) for case structure, fixtures and harness conventions.
+3. Select live acceptance scenarios for behavior that depends on the deployed service. Use direct Terraform configurations in gitignored `playground/` for manual live verification. Record the account or environment type, provider revision and actual observations without including credentials or raw state.
+4. For SDKv2 migrations, follow the [migration verification criteria](../migrate-to-plugin-framework/SKILL.md#verify-the-migration) and its [documented exceptions](../migrate-to-plugin-framework/SKILL.md#migration-exceptions). Use the [comparison reference](references/differential-testing.md) when a change affects persisted state, wire requests, ordering, or the next plan.
 
 | Changed behavior | Discriminating test |
 | --- | --- |
