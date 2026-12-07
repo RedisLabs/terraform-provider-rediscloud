@@ -106,9 +106,20 @@ The following arguments are supported:
   pair selects Standard regex hashing; other rules select Custom regex hashing, subject to account support.
   Omitting this attribute, setting it to `null`, or providing `[]` lets Redis Cloud choose its default hashing mode.
 
-  For an existing database, omission or `null` preserves the existing policy. Changing a previously nonempty
-  policy to an explicit `[]` resets it to the built-in Standard regex rules. If the policy state is already
-  empty, `[]` leaves hashing unchanged. Empty policy state does not identify the hashing mode.
+  For an existing database, omission, `null`, or `[]` preserves the existing policy. An empty list does not
+  clear custom rules and can leave a recurring plan difference when custom rules remain in state.
+  Omit the attribute or use `null` to preserve those rules without requesting an empty list.
+  To restore the built-in Standard regex rules, configure the pair explicitly:
+
+  ```hcl
+  hashing_policy = [
+    ".*\\{(?<tag>.*)\\}.*",
+    "(?<tag>.*)",
+  ]
+  ```
+
+  Hashing rules are sent when applying a configured policy change, including drift detected during planning.
+  Unrelated database updates do not resend the policy. Empty policy state does not identify the hashing mode.
   An existing database cannot switch between Redis OSS hashing and regex hashing through an update.
 
   **Warning:** Changing the hashing policy can permanently delete all existing database data, including
