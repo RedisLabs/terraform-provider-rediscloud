@@ -324,7 +324,7 @@ func ResourceRedisCloudProDatabase() *schema.Resource {
 				},
 			},
 			"hashing_policy": {
-				Description: "Ordered list of regular expression rules to shard the database by. Omit or set to null to preserve an existing policy. Set to an empty list to reset a previously nonempty policy to the built-in Standard regex rules. Changing the policy can delete all existing database data, even during an in-place Terraform update. See https://redis.io/docs/latest/operate/rc/databases/configuration/clustering/",
+				Description: "Ordered list of regular expression rules to shard the database by. Omit, set to null, or use an empty list to preserve an existing policy. To restore Standard regex hashing, configure the built-in pair explicitly. Changing the policy can delete all existing database data, even during an in-place Terraform update. See https://redis.io/docs/latest/operate/rc/databases/configuration/clustering/",
 				Type:        schema.TypeList,
 				Optional:    true,
 				Computed:    true,
@@ -765,14 +765,9 @@ func resourceRedisCloudProDatabaseReadWithTimeout(ctx context.Context, d *schema
 	// supplied in configuration and prevents a recurring diff. Omitting the policy
 	// or setting it to null preserves an existing policy, including an explicit pair.
 	//
-	// Setting a previously nonempty policy to [] resets the database to Standard.
-	// The planned policy is empty during the read after that reset. Collapse the
-	// API's built-in pair back to [] so the reset does not create another diff.
-	// An already-empty Standard policy must also remain empty.
-	//
 	// With no current policy, including an import or creation without configured
 	// rules, represent Standard as []. Custom rules returned by the API are always
-	// retained, including when the policy is omitted or null.
+	// retained, including when configuration omits the policy or supplies null or [].
 	//
 	// Redis OSS hashing also has an empty policy. The length check below controls
 	// only whether to retain the built-in pair. An empty list cannot identify the
@@ -989,15 +984,12 @@ func resourceRedisCloudProDatabaseUpdateWithTimeout(ctx context.Context, d *sche
 		}
 	}
 
-	hashingPolicy := d.Get("hashing_policy").([]interface{})
-	if len(hashingPolicy) > 0 {
-		update.RegexRules = utils.InterfaceToStringSlice(hashingPolicy)
-	} else if isHashingPolicyExplicitlyCleared(d) {
-		// The API interprets an empty regexRules list as OSS hashing. Send the built-in
-		// pair to reset to Standard while staying within regex hashing.
-		update.RegexRules = []*string{
-			redis.String(defaultRegexRuleWithTag),
-			redis.String(defaultRegexRuleEntireKey),
+	// A nonempty computed policy can come from state even when configuration omits it.
+	// Send configured rules only during creation or a planned policy change because
+	// changing regexRules can flush a sharded database.
+	if d.IsNewResource() || d.HasChange("hashing_policy") {
+		if rules, isConfigured := configuredHashingPolicy(d); isConfigured && len(rules) > 0 {
+			update.RegexRules = redis.StringSlice(rules...)
 		}
 	}
 

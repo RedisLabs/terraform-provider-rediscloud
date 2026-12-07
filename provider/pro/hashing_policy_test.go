@@ -1,7 +1,6 @@
 package pro
 
 import (
-	"strconv"
 	"testing"
 
 	"github.com/RedisLabs/rediscloud-go-api/service/databases"
@@ -97,75 +96,6 @@ func TestConfiguredHashingPolicy(t *testing.T) {
 			rules, isConfigured := configuredHashingPolicy(data)
 			require.Equal(t, test.expectedConfigured, isConfigured)
 			require.Equal(t, test.expectedRules, rules)
-		})
-	}
-}
-
-func TestIsHashingPolicyExplicitlyCleared(t *testing.T) {
-	policyType := cty.List(cty.String)
-	res := &schema.Resource{Schema: map[string]*schema.Schema{
-		"hashing_policy": {
-			Type: schema.TypeList, Optional: true, Computed: true,
-			Elem: &schema.Schema{Type: schema.TypeString},
-		},
-	}}
-	testCases := []struct {
-		name          string
-		previousRules []string
-		policy        cty.Value
-		expected      bool
-	}{
-		{
-			name:          "explicit empty list clears custom rules",
-			previousRules: []string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`},
-			policy:        cty.ListValEmpty(cty.String),
-			expected:      true,
-		},
-		{
-			name:          "explicit empty list clears an explicit built-in pair",
-			previousRules: []string{`.*\{(?<tag>.*)\}.*`, `(?<tag>.*)`},
-			policy:        cty.ListValEmpty(cty.String),
-			expected:      true,
-		},
-		{
-			name:          "already-empty policy does not reset again",
-			previousRules: []string{},
-			policy:        cty.ListValEmpty(cty.String),
-		},
-		{
-			name:   "empty list without a previous policy does not reset",
-			policy: cty.ListValEmpty(cty.String),
-		},
-		{
-			name:          "omitted or null policy preserves previous rules",
-			previousRules: []string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`},
-			policy:        cty.NullVal(policyType),
-		},
-		{
-			name:          "unknown policy does not request a reset",
-			previousRules: []string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`},
-			policy:        cty.UnknownVal(policyType),
-		},
-		{
-			name:          "nonempty policy does not request a reset",
-			previousRules: []string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`},
-			policy:        cty.ListVal([]cty.Value{cty.StringVal(`^user:(?<tag>[0-9]+):.*$`), cty.StringVal(`(?<tag>.*)`)}),
-		},
-	}
-	for _, test := range testCases {
-		t.Run(test.name, func(t *testing.T) {
-			attributes := map[string]string{}
-			if test.previousRules != nil {
-				attributes["hashing_policy.#"] = strconv.Itoa(len(test.previousRules))
-				for i, rule := range test.previousRules {
-					attributes["hashing_policy."+strconv.Itoa(i)] = rule
-				}
-			}
-			data := res.Data(&terraform.InstanceState{
-				Attributes: attributes,
-				RawConfig:  cty.ObjectVal(map[string]cty.Value{"hashing_policy": test.policy}),
-			})
-			require.Equal(t, test.expected, isHashingPolicyExplicitlyCleared(data))
 		})
 	}
 }

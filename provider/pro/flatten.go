@@ -183,7 +183,7 @@ func flattenRegexRules(rules []*databases.RegexRule, keepIfDefaultRules bool) []
 	}
 
 	// The API can return the built-in pair for an empty Terraform policy.
-	// Keep the pair when it is explicitly configured to avoid a recurring diff.
+	// Keep the pair when Terraform already represents the policy explicitly to avoid a recurring diff.
 	if !keepIfDefaultRules && isDefaultRegexRules(ret) {
 		return []string{}
 	}

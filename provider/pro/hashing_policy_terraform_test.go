@@ -136,12 +136,12 @@ func TestProDatabaseHashingPolicyTerraformUpdate(t *testing.T) {
 		expectedState        []string
 	}{
 		{
-			name:                 "unchanged custom policy accompanies unrelated update",
+			name:                 "unchanged custom policy is omitted from unrelated update",
 			initialMode:          "custom-regex-rules",
 			initialRules:         []string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`},
 			customHashingEnabled: true,
 			policy:               `["^order:(?<tag>[0-9]+):.*$", "(?<tag>.*)"]`,
-			expectedRules:        []string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`},
+			expectedRules:        nil,
 			expectedState:        []string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`},
 		},
 		{
@@ -226,6 +226,137 @@ func TestProDatabaseHashingPolicyTerraformUpdate(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestProDatabaseHashingPolicyTerraformLegacyEmptyConfig(t *testing.T) {
+	fixture := newHashingPolicyAPI("redis-oss-hashing", "custom-regex-rules", []string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`}, true)
+	resource.UnitTest(t, resource.TestCase{
+		ProviderFactories: hashingPolicyProviderFactories(t, fixture),
+		Steps: []resource.TestStep{
+			{
+				// A nonempty policy in state and [] in configuration do not establish a new request to reset the policy.
+				Config:             hashingPolicyTerraformConfig("example", "[]"),
+				ResourceName:       "rediscloud_subscription_database.example",
+				ImportState:        true,
+				ImportStateId:      "123/456",
+				ImportStatePersist: true,
+			},
+			{
+				Config:             hashingPolicyTerraformConfig("example", "[]"),
+				ExpectNonEmptyPlan: true,
+				Check:              checkHashingPolicyState([]string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`}),
+			},
+			{
+				Config:             hashingPolicyTerraformConfig("renamed", "[]"),
+				ExpectNonEmptyPlan: true,
+				Check:              checkHashingPolicyState([]string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`}),
+			},
+		},
+	})
+	fixture.fake.WithHandlersPaused(func() {
+		require.Empty(t, fixture.createRequests)
+		require.Equal(t, "custom-regex-rules", fixture.mode)
+		require.Len(t, fixture.updateRequests, 2)
+		assertHashingPolicyRequest(t, fixture.updateRequests[0], nil)
+		assertHashingPolicyRequest(t, fixture.updateRequests[1], nil)
+	})
+}
+
+func TestProDatabaseHashingPolicyTerraformSavedRenamePlan(t *testing.T) {
+	fixture := newHashingPolicyAPI("redis-oss-hashing", "custom-regex-rules", []string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`}, true)
+	resource.UnitTest(t, resource.TestCase{
+		ProviderFactories: hashingPolicyProviderFactories(t, fixture),
+		Steps: []resource.TestStep{
+			{
+				Config:             hashingPolicyTerraformConfig("example", ""),
+				ResourceName:       "rediscloud_subscription_database.example",
+				ImportState:        true,
+				ImportStateId:      "123/456",
+				ImportStatePersist: true,
+			},
+			{
+				PreConfig: func() {
+					fixture.fake.WithHandlersPaused(func() {
+						fixture.mode = "default-regex-rules"
+						fixture.storeDatabase("example", []string{`.*\{(?<tag>.*)\}.*`, `(?<tag>.*)`})
+					})
+				},
+				Config: hashingPolicyTerraformConfig("renamed", ""),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("rediscloud_subscription_database.example", plancheck.ResourceActionUpdate),
+						hashingPolicyPlanCheckFunc(func(_ context.Context, req plancheck.CheckPlanRequest, _ *plancheck.CheckPlanResponse) {
+							require.Len(t, req.Plan.ResourceChanges, 1)
+							change := req.Plan.ResourceChanges[0].Change
+							before := change.Before.(map[string]any)
+							after := change.After.(map[string]any)
+							require.Equal(t, []any{`.*\{(?<tag>.*)\}.*`, `(?<tag>.*)`}, before["hashing_policy"])
+							require.Equal(t, before["hashing_policy"], after["hashing_policy"])
+							require.Equal(t, "example", before["name"])
+							require.Equal(t, "renamed", after["name"])
+
+							// PreApply runs after saving the plan, so this policy must not be overwritten by the rename.
+							fixture.fake.WithHandlersPaused(func() {
+								fixture.mode = "custom-regex-rules"
+								fixture.storeDatabase("example", []string{`^user:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`})
+							})
+						}),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("rediscloud_subscription_database.example", "name", "renamed"),
+					checkHashingPolicyState([]string{`^user:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`}),
+				),
+			},
+		},
+	})
+	fixture.fake.WithHandlersPaused(func() {
+		require.Empty(t, fixture.createRequests)
+		require.Equal(t, "custom-regex-rules", fixture.mode)
+		require.Len(t, fixture.updateRequests, 1)
+		assertHashingPolicyRequest(t, fixture.updateRequests[0], nil)
+	})
+}
+
+func TestProDatabaseHashingPolicyTerraformConfiguredPolicyReconcilesDrift(t *testing.T) {
+	fixture := newHashingPolicyAPI("redis-oss-hashing", "custom-regex-rules", []string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`}, true)
+	resource.UnitTest(t, resource.TestCase{
+		ProviderFactories: hashingPolicyProviderFactories(t, fixture),
+		Steps: []resource.TestStep{
+			{
+				Config:             hashingPolicyTerraformConfig("example", `["^order:(?<tag>[0-9]+):.*$", "(?<tag>.*)"]`),
+				ResourceName:       "rediscloud_subscription_database.example",
+				ImportState:        true,
+				ImportStateId:      "123/456",
+				ImportStatePersist: true,
+			},
+			{
+				PreConfig: func() {
+					fixture.fake.WithHandlersPaused(func() {
+						fixture.storeDatabase("example", []string{`^user:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`})
+					})
+				},
+				Config: hashingPolicyTerraformConfig("example", `["^order:(?<tag>[0-9]+):.*$", "(?<tag>.*)"]`),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("rediscloud_subscription_database.example", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: checkHashingPolicyState([]string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`}),
+			},
+		},
+	})
+	fixture.fake.WithHandlersPaused(func() {
+		require.Empty(t, fixture.createRequests)
+		require.Len(t, fixture.updateRequests, 1)
+		assertHashingPolicyRequest(t, fixture.updateRequests[0], []string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`})
+	})
+}
+
+type hashingPolicyPlanCheckFunc func(context.Context, plancheck.CheckPlanRequest, *plancheck.CheckPlanResponse)
+
+func (f hashingPolicyPlanCheckFunc) CheckPlan(ctx context.Context, req plancheck.CheckPlanRequest, resp *plancheck.CheckPlanResponse) {
+	f(ctx, req, resp)
 }
 
 func TestProDatabaseHashingPolicyTerraformRejectedUpdate(t *testing.T) {
@@ -371,23 +502,27 @@ func TestProDatabaseHashingPolicyTerraformLifecycle(t *testing.T) {
 				Check:  checkHashingPolicyState([]string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`}),
 			},
 			{
-				Config: hashingPolicyTerraformConfig("reset", "[]"),
-				Check:  checkHashingPolicyState([]string{}),
-			},
-			{
-				Config: hashingPolicyTerraformConfig("reset", "[]"), PlanOnly: true,
-			},
-			{
-				Config: hashingPolicyTerraformConfig("after-reset", "[]"),
-				Check:  checkHashingPolicyState([]string{}),
-			},
-			{
 				Config: hashingPolicyTerraformConfig("explicit-defaults", `[".*\\{(?<tag>.*)\\}.*", "(?<tag>.*)"]`),
 				Check:  checkHashingPolicyState([]string{`.*\{(?<tag>.*)\}.*`, `(?<tag>.*)`}),
 			},
 			{
-				Config: hashingPolicyTerraformConfig("reset-defaults", "[]"),
+				Config: hashingPolicyTerraformConfig("unchanged-defaults", `[".*\\{(?<tag>.*)\\}.*", "(?<tag>.*)"]`),
+				Check:  checkHashingPolicyState([]string{`.*\{(?<tag>.*)\}.*`, `(?<tag>.*)`}),
+			},
+			{
+				Config: hashingPolicyTerraformConfig("omitted-defaults", ""),
+				Check:  checkHashingPolicyState([]string{`.*\{(?<tag>.*)\}.*`, `(?<tag>.*)`}),
+			},
+			{
+				Config: hashingPolicyTerraformConfig("null-defaults", "null"),
+				Check:  checkHashingPolicyState([]string{`.*\{(?<tag>.*)\}.*`, `(?<tag>.*)`}),
+			},
+			{
+				Config: hashingPolicyTerraformConfig("empty-defaults", "[]"),
 				Check:  checkHashingPolicyState([]string{}),
+			},
+			{
+				Config: hashingPolicyTerraformConfig("empty-defaults", "[]"), PlanOnly: true,
 			},
 			{
 				ResourceName: "rediscloud_subscription_database.example", ImportState: true, ImportStateVerify: true,
@@ -397,14 +532,15 @@ func TestProDatabaseHashingPolicyTerraformLifecycle(t *testing.T) {
 	fixture.fake.WithHandlersPaused(func() {
 		require.Len(t, fixture.createRequests, 1)
 		require.Equal(t, "custom-regex-rules", fixture.createRequests[0]["shardingType"])
-		require.Len(t, fixture.updateRequests, 7)
+		require.Len(t, fixture.updateRequests, 8)
 		assertHashingPolicyRequest(t, fixture.updateRequests[0], []string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`})
-		assertHashingPolicyRequest(t, fixture.updateRequests[1], []string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`})
-		assertHashingPolicyRequest(t, fixture.updateRequests[2], []string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`})
+		assertHashingPolicyRequest(t, fixture.updateRequests[1], nil)
+		assertHashingPolicyRequest(t, fixture.updateRequests[2], nil)
 		assertHashingPolicyRequest(t, fixture.updateRequests[3], []string{`.*\{(?<tag>.*)\}.*`, `(?<tag>.*)`})
 		assertHashingPolicyRequest(t, fixture.updateRequests[4], nil)
-		assertHashingPolicyRequest(t, fixture.updateRequests[5], []string{`.*\{(?<tag>.*)\}.*`, `(?<tag>.*)`})
-		assertHashingPolicyRequest(t, fixture.updateRequests[6], []string{`.*\{(?<tag>.*)\}.*`, `(?<tag>.*)`})
+		assertHashingPolicyRequest(t, fixture.updateRequests[5], nil)
+		assertHashingPolicyRequest(t, fixture.updateRequests[6], nil)
+		assertHashingPolicyRequest(t, fixture.updateRequests[7], nil)
 	})
 }
 
@@ -426,6 +562,8 @@ resource "terraform_data" "rules" {
 	fixture.fake.WithHandlersPaused(func() {
 		require.Len(t, fixture.createRequests, 1)
 		require.Equal(t, "custom-regex-rules", fixture.createRequests[0]["shardingType"])
+		require.Len(t, fixture.updateRequests, 1)
+		assertHashingPolicyRequest(t, fixture.updateRequests[0], []string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`})
 	})
 }
 
