@@ -38,6 +38,23 @@ and manual-provider setup.
    match the implementation being migrated. Preserve existing behavior
    everywhere else.
 
+For a filtered lookup, compare the legacy outcomes for no match, one match
+and ambiguous matches. Include a selector that does not match and assert the
+values returned from the selected API object. A positive fixture alone can
+pass when the filter is ignored.
+
+For helpers shared across resource families or regions, use distinct IDs and
+scopes so a request to the wrong endpoint is observable. When a change touches
+field ownership, compare the serialized payload on the targeted edit and again
+after an unrelated edit. Check that the latter preserves independently managed
+or create-only settings.
+
+Trace operation-specific timeouts through to the API or waiter. Reuse prior
+state for an unknown value only if that operation preserves the value. When a
+schema version or replacement rule changes, verify the state upgrade path,
+import identity, affected dependants and rollback limits against the released
+implementation.
+
 ## Migration exceptions
 
 The exceptions below intentionally change SDKv2 behavior during migration.
