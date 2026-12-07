@@ -18,7 +18,11 @@ The [selector](scripts/release-notes.sh) takes the body of the first numbered se
 
 ## Validate reviews and CI
 
-Read all release PR review bodies and discussions, including approvals, and check the manual verification results. Require the [main-branch checks](.github/workflows/terraform_provider_main.yml) and the broader acceptance jobs to pass on the final release PR revision. Verify the build, lint, provider schema, Go unit tests and individual acceptance job results on the tested head (or GitHub's test merge for that head and base). Record the Actions run link. Investigate failures before rerunning the affected jobs. Recheck the gates when the candidate changes.
+Inventory the PRs included in the candidate by tracing the commits since the previous release to their merged PRs. Reconcile that list with the release diff so squash merges and changes brought in through a stack are accounted for. For every included PR and the release PR itself, read review bodies (including approvals), general comments, inline threads and subsequent replies, including comments posted around approval or merge.
+
+For each unanswered or potentially unaddressed concern, inspect the candidate code and its tests. A resolved or outdated thread can still apply. Record the PR/thread link and the evidence for whether the fix reached the candidate. If the concern remains or the evidence is inconclusive, highlight it to the release owner and require an explicit manual check and greenlight before proceeding. Recheck new comments and replies before merging and again before tagging if there has been further activity.
+
+Check the manual verification results. Require the [main-branch checks](.github/workflows/terraform_provider_main.yml) and the broader acceptance jobs to pass on the final release PR revision. Verify the build, lint, provider schema, Go unit tests and individual acceptance job results on the tested head (or GitHub's test merge for that head and base). Record the Actions run link. Investigate failures before rerunning the affected jobs. Recheck the gates when the candidate changes.
 
 Feature PRs targeting `release/*` use the [smoke workflow](.github/workflows/terraform_provider_pr.yml). The draft state, changed files and `skip-tests` label affect which jobs run. Green smoke checks or a manual dispatch on a different revision do not establish release readiness.
 
