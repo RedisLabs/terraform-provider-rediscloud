@@ -296,7 +296,6 @@ func TestAccResourceRedisCloudProSubscription_DeploymentReplacement(t *testing.T
 	cloudAccountName, cloudAccountCheck := envchecks.AWSBYOCValueAndCheck()
 	name := testRandomWithPrefix()
 	const resourceName = "rediscloud_subscription.example"
-	const configFile = "./pro/testdata/pro_subscription_replacement.tf"
 
 	var previousID string
 	checkNewSubscriptionID := resource.TestCheckResourceAttrWith(resourceName, "id", func(id string) error {
@@ -316,7 +315,7 @@ func TestAccResourceRedisCloudProSubscription_DeploymentReplacement(t *testing.T
 		CheckDestroy:             testhelpers.CheckProSubscriptionDestroy,
 		Steps: []resource.TestStep{
 			{
-				ConfigFile: config.StaticFile(configFile),
+				ConfigFile: config.StaticFile("./pro/testdata/pro_subscription_replacement.tf"),
 				ConfigVariables: config.Variables{
 					"team":                        config.StringVariable(resourceTags.Team),
 					"owner":                       config.StringVariable(resourceTags.Owner),
@@ -334,7 +333,7 @@ func TestAccResourceRedisCloudProSubscription_DeploymentReplacement(t *testing.T
 				),
 			},
 			{
-				ConfigFile: config.StaticFile(configFile),
+				ConfigFile: config.StaticFile("./pro/testdata/pro_subscription_replacement.tf"),
 				ConfigVariables: config.Variables{
 					"team":                        config.StringVariable(resourceTags.Team),
 					"owner":                       config.StringVariable(resourceTags.Owner),
@@ -357,7 +356,7 @@ func TestAccResourceRedisCloudProSubscription_DeploymentReplacement(t *testing.T
 				),
 			},
 			{
-				ConfigFile: config.StaticFile(configFile),
+				ConfigFile: config.StaticFile("./pro/testdata/pro_subscription_replacement.tf"),
 				ConfigVariables: config.Variables{
 					"team":                        config.StringVariable(resourceTags.Team),
 					"owner":                       config.StringVariable(resourceTags.Owner),
