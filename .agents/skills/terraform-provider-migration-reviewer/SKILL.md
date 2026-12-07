@@ -21,6 +21,10 @@ Use the PR's actual parent and the released SDKv2 contract as baselines. Follow 
    [state mapping](../migrate-to-plugin-framework/SKILL.md#map-values-without-changing-state-semantics)
    and any [migration exception](../migrate-to-plugin-framework/SKILL.md#migration-exceptions).
    Follow each changed helper through its consumers.
+   Where the behaviour is clear but its correctness depends on an obscure
+   invariant, ask the author to clarify it. Request a refactor, a comment that
+   explains the reason, or both as needed. Follow the repository's
+   [implementation comment guidance](../../../AGENTS.md#implementation-comments).
 4. Inspect the following two areas on the reviewed revision.
 
 - **API and ownership.** Trace endpoints, payloads and composite IDs through mutation, readiness and refresh. Verify confirmed identity, preservation of known planned values and partial updates against the [resource lifecycle requirements](../migrate-to-plugin-framework/SKILL.md#preserve-framework-resource-lifecycle-behaviour).
