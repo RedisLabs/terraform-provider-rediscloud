@@ -118,19 +118,13 @@ func (p *redisCloudFrameworkProvider) Configure(ctx context.Context, req provide
 
 	// Default values from environment variables
 	url := os.Getenv(rediscloudApi.RedisCloudUrlEnvVar)
-	apiKey := os.Getenv(rediscloudApi.AccessKeyEnvVar)
-	secretKey := os.Getenv(rediscloudApi.SecretKeyEnvVar)
 
 	// Override with config values if provided
 	if !config.Url.IsNull() {
 		url = config.Url.ValueString()
 	}
-	if !config.ApiKey.IsNull() {
-		apiKey = config.ApiKey.ValueString()
-	}
-	if !config.SecretKey.IsNull() {
-		secretKey = config.SecretKey.ValueString()
-	}
+	apiKey := resolveCloudCredential(frameworkConfigured(config.ApiKey), rediscloudApi.AccessKeyEnvVar)
+	secretKey := resolveCloudCredential(frameworkConfigured(config.SecretKey), rediscloudApi.SecretKeyEnvVar)
 
 	connectors, err := irisClients(map[string]string{
 		"api_key": apiKey, "secret_key": secretKey,
