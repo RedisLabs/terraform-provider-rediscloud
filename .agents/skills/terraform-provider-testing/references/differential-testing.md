@@ -8,33 +8,18 @@ For a shared helper, drive the public resource and data-source callers whose con
 
 Use fixed synthetic inputs and controllable fixture state. Match the real async task response shape for that endpoint with its SDK/client version. Reject unexpected operations, including unexpected writes, so a fake cannot make a passing test by silently accepting a wrong route. Confirm an ordinary successful sequence before injecting a failure. Use side-effect counters and a stable synthetic backend object ID as independent evidence.
 
-## A/B with Terraform Core, a local backend, and a fake CAPI
+## Compare live Terraform results
 
-Use this level when an assertion depends on protocol-v5 schema, prior state, plan actions, unknown values, or persistence after errors. The in-memory Go fake is useful for provider tests. A separate CLI provider process needs a reachable loopback HTTP fixture. An existing plugin-testing harness using real Terraform is also appropriate when it exposes the required state transition and wire calls.
+1. Create a fixture under gitignored `playground/` for an authorized disposable account. Pin the Terraform CLI and registry provider source. Use the [repository's development override setup](../../../../AGENTS.md#build-and-test-commands) to select a local build. Run the same configuration and inputs from the same directory and backend for each revision.
+2. Apply the fixture with the baseline provider. Inspect the affected addresses and outputs with `terraform show -json`, and check the baseline plan. Record the baseline version and candidate SHA. Keep local state and plan snapshots private, since their JSON can contain unredacted sensitive values.
+3. Switch the provider binary. Run `terraform plan -detailed-exitcode -out=candidate.tfplan` and inspect `terraform show -json candidate.tfplan` with the candidate. Exit code 0 means no changes, 2 means there is a diff, and 1 means an error. Compare the actual values read during refresh with the baseline state, alongside planned values, affected addresses, actions and outputs. Inspect ID, null/empty, unknown markers and meaningful order as applicable. If a saved plan needs to be applied to inspect persisted state, review its actions before applying it. For migrations, use the [migration parity requirements](../../migrate-to-plugin-framework/SKILL.md#verify-the-migration).
+4. For an intended fix or feature, exercise the user-visible edit and check that the next plan converges. Check any replacement order and dependent addresses at plan time. After a disposable live check, destroy the fixture and verify cleanup even if an intermediate assertion failed.
 
-1. In isolated checkouts, build the pinned released SDK provider and the candidate with separate binary directories. Keep their registry provider source identical. Use the repo's `make build` dev overrides or a local filesystem mirror. Inspect the two CLI configs and retain the tag/SHA and binary hashes. In the HCL fixture choose the actual public type and set the provider URL to the loopback fixture, using dummy credentials. Use a local state backend and native Terraform outputs to expose the relevant fields, omitting sensitive values. If initialization is needed, initialize from a local mirror or pinned release before switching to dev overrides. Ensure any external providers in the fixture are installed independently. Direct test writes only to the fake or an explicitly authorized disposable account.
-2. Establish released behavior with synthetic backend state. Create and apply the fixture with the SDK version. Run an unchanged full plan once with the SDK as a control. Switch only the provider binary to the candidate while retaining exactly the same HCL inputs, Terraform state, and backend fixture state. Capture the first refreshed plan. To make parallel A/B runs independent, clone both the local state *and* the matching fake backend snapshot.
-3. Make a meaningful user edit, inspect the precise resource actions and the API journal, apply a non-destructive change against the fake, then plan again. For an intended replacement, check both replacement order and dependent addresses. For an upgrade with unchanged HCL, inspect output changes, resource drift, identity, optional values and sensitive/unknown markers relevant to the diff. An empty action plan alone cannot prove those properties.
+If the service or account blocks a check, investigate with its owner and report the exact missing observation and prerequisite. Live acceptance jobs may share that dependency. Source inspection and simulated API responses can explain a failure but cannot establish deployed behavior.
 
-For a prepared, initialized scratch fixture, point `sdk_cli` and `candidate_cli` at the respective CLI configurations, and `skill_dir` at this skill directory. Substitute the real resource address. Run commands sequentially so a failed command stops the scenario.
+## Controlled cases for automated tests
 
-```sh
-set -e
-set -o pipefail
-umask 077
-TF_CLI_CONFIG_FILE="$sdk_cli" terraform plan -input=false -out=seed.tfplan
-TF_CLI_CONFIG_FILE="$sdk_cli" terraform apply -input=false seed.tfplan
-TF_CLI_CONFIG_FILE="$sdk_cli" terraform plan -input=false -out=sdk.tfplan
-TF_CLI_CONFIG_FILE="$candidate_cli" terraform plan -input=false -out=candidate.tfplan
-TF_CLI_CONFIG_FILE="$sdk_cli" terraform show -json sdk.tfplan |
-  python3 "$skill_dir/scripts/assert_plan_actions.py" --expect "$address" no-op
-TF_CLI_CONFIG_FILE="$candidate_cli" terraform show -json candidate.tfplan |
-  python3 "$skill_dir/scripts/assert_plan_actions.py" --expect "$address" no-op
-```
-
-The helper checks exact action order for each expected address and rejects additional resource actions. Use repeated `--expect ADDRESS ACTIONS` for dependents, passing `delete,create` or `create,delete` for replacements. An expected address must appear in the plan. For data sources resolved during planning, inspect their fields in planned values or a fixture output when Core omits the address from resource changes. Separately inspect output changes, sensitive/unknown metadata, and relevant state fields locally. For an unchanged full plan, `terraform plan -detailed-exitcode` should return 0 (2 denotes a diff, 1 an error). The helper does not determine overall plan emptiness. Use field-level predicates for moves/imports or deposed instances. Keep raw plans and state private.
-
-## Stress the changed boundary
+When the diff changes these boundaries, use the [Terraform unit-test guide](../../write-terraform-unit-tests/SKILL.md) for fixture and harness conventions.
 
 | Risk suggested by the diff | Fault or sequence | Expected observations |
 | --- | --- | --- |
