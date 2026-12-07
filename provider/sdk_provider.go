@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/http"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -149,6 +150,9 @@ func configure(version string, p *schema.Provider) func(context.Context, *schema
 		}
 
 		config = append(config, rediscloudApi.Auth(apiKey, secretKey))
+		// Iris-only configurations omit the Cloud credentials, so a Cloud call without them
+		// is refused when it is made and not when the provider is configured.
+		config = append(config, rediscloudApi.Transporter(client.RequireCloudCredentials(http.DefaultTransport)))
 
 		if logging.IsDebugOrHigher() {
 			config = append(config, rediscloudApi.LogRequests(true))

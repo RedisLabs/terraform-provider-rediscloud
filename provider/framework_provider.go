@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 
 	rediscloudApi "github.com/RedisLabs/rediscloud-go-api"
@@ -169,6 +170,9 @@ func (p *redisCloudFrameworkProvider) Configure(ctx context.Context, req provide
 	}
 
 	clientConfig = append(clientConfig, rediscloudApi.Auth(apiKey, secretKey))
+	// Iris-only configurations omit the Cloud credentials, so a Cloud call without them
+	// is refused when it is made and not when the provider is configured.
+	clientConfig = append(clientConfig, rediscloudApi.Transporter(client.RequireCloudCredentials(http.DefaultTransport)))
 
 	// Enable request logging in debug mode
 	clientConfig = append(clientConfig, rediscloudApi.LogRequests(true))

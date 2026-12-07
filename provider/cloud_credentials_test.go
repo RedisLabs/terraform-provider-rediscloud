@@ -32,6 +32,7 @@ func TestResolveCloudCredential(t *testing.T) {
 type configuredIris struct {
 	failure string
 	headers http.Header
+	api     *client.ApiClient
 }
 
 // configureBothHalves configures the Framework and the SDK provider with the same
@@ -53,7 +54,7 @@ func configureBothHalves(t *testing.T, block map[string]string) map[string]confi
 		}
 		require.Contains(t, wrapped.Iris, "agent-memory")
 		require.NoError(t, wrapped.Iris["agent-memory"].Do(context.Background(), http.MethodGet, "/iris/v1/agent-memory/stores", nil, nil, nil))
-		return configuredIris{headers: <-received}
+		return configuredIris{headers: <-received, api: wrapped}
 	}
 
 	ctx := context.Background()
@@ -104,6 +105,9 @@ func configureBothHalves(t *testing.T, block map[string]string) map[string]confi
 	// The SDK half only validates Iris; the Framework half owns its clients. The
 	// SDK result therefore carries the configuration error but no headers.
 	results["sdk"] = configuredIris{failure: failure}
+	if failure == "" {
+		results["sdk"] = configuredIris{api: sdk.Meta().(*client.ApiClient)}
+	}
 	return results
 }
 
@@ -150,4 +154,31 @@ func TestCloudCredentialsAreResolvedOnceForBothHalves(t *testing.T) {
 			assert.Contains(t, result.failure, "api_key and secret_key must be provided together", half)
 		}
 	})
+}
+
+// Iris-only configurations may leave the Cloud credentials out, so a configuration
+// that also uses Cloud resources cannot be rejected when the provider is
+// configured. The Cloud call itself must fail with a clear error, before anything
+// is sent, instead of sending empty authentication headers.
+func TestCloudCallsWithoutCredentialsFailBeforeTheRequest(t *testing.T) {
+	for _, setting := range irisSettings {
+		t.Setenv(setting.env, "")
+	}
+	t.Setenv("REDISCLOUD_ACCESS_KEY", "")
+	t.Setenv("REDISCLOUD_SECRET_KEY", "")
+	requests := 0
+	cloud := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests++
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	t.Cleanup(cloud.Close)
+
+	results := configureBothHalves(t, map[string]string{"url": cloud.URL, "iris_agent_memory_token": "bearer", "iris_identity_token": "bearer"})
+	for half, result := range results {
+		require.Empty(t, result.failure, half)
+		_, err := result.api.Client.Account.ListPaymentMethods(context.Background())
+		require.ErrorIs(t, err, client.ErrMissingCloudCredentials, half)
+		assert.ErrorContains(t, err, "REDISCLOUD_ACCESS_KEY", half)
+	}
+	assert.Zero(t, requests, "no Cloud request may be sent without credentials")
 }
