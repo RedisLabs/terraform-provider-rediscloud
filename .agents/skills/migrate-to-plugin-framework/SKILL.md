@@ -398,6 +398,13 @@ Drive HCL through `config.StaticFile` or `config.StaticDirectory`. Put the HCL i
 `testdata/*.tf` and declare variables there. Pass values with
 `config.Variables`; do not interpolate a Go string with `fmt.Sprintf`.
 
+For an automated provider upgrade check, use two `resource.TestStep`s. Apply
+the first step with the pinned registry release that owns the type through
+SDKv2. In the second, keep the provider source, configuration inputs and state
+unchanged, select the candidate with step-scoped `ProtoV5ProviderFactories`,
+and assert `plancheck.ExpectEmptyPlan()` in `ConfigPlanChecks.PreApply`.
+Inspect the state values relevant to the migration as well.
+
 For every acceptance test touched by a migration, define `ConfigVariables`
 inline in each `resource.TestStep`:
 
