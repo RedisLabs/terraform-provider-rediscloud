@@ -27,8 +27,8 @@ Use the PR's actual parent and the released SDKv2 contract as baselines. Follow 
    [implementation comment guidance](../../../AGENTS.md#implementation-comments).
 4. Inspect the following two areas on the reviewed revision.
 
-- **API and ownership.** Trace endpoints, payloads and composite IDs through mutation, readiness and refresh. Verify confirmed identity, preservation of known planned values and partial updates against the [resource lifecycle requirements](../migrate-to-plugin-framework/SKILL.md#preserve-framework-resource-lifecycle-behaviour).
-- **Evidence.** Run focused unit or fake-API regressions and any affected shared tests with the repository toolchain. For a resource migration, apply the last released SDKv2 implementation of that type, keep its registry source, state and inputs, and require an empty plan using candidate factories scoped to the upgrade step. Check import separately. Map each migrated component to its `TestAcc*` test, release-PR workflow pattern and job, and exact-head run. If coverage is absent, identify the precise test or workflow job to add in the migration PR. Record skipped live coverage separately from local tests.
+   - **API and ownership.** Trace endpoints, payloads and composite IDs through mutation, readiness and refresh. Verify confirmed identity, preservation of known planned values and partial updates against the [resource lifecycle requirements](../migrate-to-plugin-framework/SKILL.md#preserve-framework-resource-lifecycle-behaviour).
+   - **Evidence.** Follow the [author and reviewer testing responsibilities](../terraform-provider-testing/SKILL.md#author-and-reviewer-responsibilities). Cite the reviewed revision, its CI results, independent live observations and remaining gaps.
 
 5. Compare old and new assertions with the [migration test requirements](../migrate-to-plugin-framework/SKILL.md#update-tests-with-the-migration)
    and [unit-test guidance](../write-terraform-unit-tests/SKILL.md#prove-the-intended-behaviour).

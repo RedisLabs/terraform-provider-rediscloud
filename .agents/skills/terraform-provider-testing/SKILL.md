@@ -18,6 +18,12 @@ description: Select and verify tests for Redis Cloud Terraform provider features
 | Async create, update or delete | Script task completion followed by stale or incomplete GETs, then convergence. Count writes and check state identity. When the diff touches retries, simulate a lost write response and check recovery against the endpoint's idempotency semantics. Test terminal errors or timeout if the waiter changed. |
 | Replacement, import or activation | Inspect the plan's affected addresses, dependent resources and replacement prerequisites. If partial reads occur during activation, exercise that lifecycle phase with unchanged config. For import changes, import a disposable resource with the old public ID format and check refresh and the next plan. A destructive replacement can be verified at plan time. |
 
+## Author and reviewer responsibilities
+
+- **Author.** Update coverage and run the relevant automated tests locally before pushing. Perform manual live checks against the affected behavior. Use controlled automated fixtures for transient omissions, persistent omissions and permission errors. When retrying a mutation with an uncertain outcome, assert the exact write count, resulting identity and recovery behavior against the endpoint's idempotency contract.
+- **Reviewer.** Inspect the test inputs and assertions for the reported failure and nearby cases. Ask the author for missing coverage. Verify the selected tests ran and passed in CI for the reviewed revision. Focus independent execution on direct manual live checks in `playground/`, particularly SDKv2-to-Framework parity. Routine local repetition of the automated suites is unnecessary.
+- **Evidence.** Cite the exact revision, the named automated tests and CI run, independent live observations, and any remaining gap. For a blocked live check, identify the missing prerequisite and coordinate with the environment owner.
+
 ## Reuse repository precedents
 
 Choose a test that exists on the revision under review.
