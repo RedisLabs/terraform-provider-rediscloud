@@ -4,8 +4,14 @@ Each resource uses an explicit Terraform Plugin Framework model, REST request an
 response structs, and CRUD methods. There is no runtime API specification,
 metadata interpreter, reflection-based mapping or custom code generation step.
 
-- `resource_<name>_schema.go` declares its Terraform schema and model.
-- `resource_<name>.go` implements resource lifecycle methods.
+- `resource_<name>.go` holds the resource type, its schema declaration,
+  `Configure`, plan validation and import.
+- `resource_<name>_crud.go` implements the Create, Read, Update and Delete
+  methods.
+- `resource_<name>_model.go` holds the Terraform model and its mapping to and
+  from the API structures.
+- `resource_<name>_api_model.go` holds the request and response structs, and
+  `resource_<name>_api.go` the functions that call the service, one per endpoint.
 - `memory_blocks.go` and `identity_grants.go` define typed native-set elements.
 - `identity_grants.go` defines REST grant structs and their explicit conversion. API keys require at least one grant and expose no JSON or
   constraints configuration. Grant and action sets are order-independent.
