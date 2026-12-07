@@ -32,6 +32,20 @@ actionable. Put multi-step procedures in a task skill instead.
   as not found and increments `NotFoundChecks` before evaluating the returned
   state. Return a non-nil result when the refresh should remain pending. Return
   nil only when absence is intentional.
+- **Data-source verification in Terraform tests.** When a unit or acceptance
+  test creates a resource and verifies it through a data source, add an explicit
+  `depends_on` in the `data` block listing the resource being verified. Keep this
+  explicit even when an attribute reference already implies the dependency, so
+  the fixture makes it clear that verification must follow resource creation or
+  updates. This rule applies to tests that run Terraform. Exclude setup lookups
+  that supply inputs for resource creation, such as payment-method data sources.
+- **Active-Active PrivateLink placement.** Subscription provisioning chooses
+  the Availability Zone, and some AZs do not support Redis Cloud PrivateLink.
+  Coordinate acceptance-test region choices with RCP so PrivateLink is supported
+  in every AZ that provisioning may select. The AA PrivateLink fixtures currently
+  use `eu-west-3` and `eu-central-1`. Keep the region lists in the creation and
+  deletion fixtures identical so the deletion step does not also request
+  subscription region changes.
 - **Out-of-band deletion.** Treat a Redis Cloud resource that is missing during
   Read as an error. Resources recorded in Terraform state are expected to be
   managed exclusively through Terraform, so do not clear the resource ID to
@@ -94,6 +108,18 @@ Document user-visible changes in `CHANGELOG.md`. A behavioral change that may
 break an existing workflow must state both what changes and why the new behavior
 is intentional. Describe the user-visible impact and any action users must take.
 A fact-only entry is not sufficient.
+
+## Verify resource deletion
+
+Confirm asynchronous deletion through the resource's own API before removing it
+from Terraform state. Task completion and parent readiness do not prove that the
+resource is gone. Keep the resource in state if verification fails or times out
+so Terraform can retry deletion. Use the configured Delete timeout for the request
+and every subsequent wait.
+
+Include an explicit final deletion step in resource acceptance tests. Verify
+absence through the resource's API while any parent resources still exist.
+Parent cleanup can hide an incomplete child deletion.
 
 ## Branches and pull requests
 
@@ -167,6 +193,7 @@ Recurring workflows live as Agent Skills:
 | `test-tf-migration-feature` | Test migration behavior against a released provider and an isolated fixture. |
 | `terraform-provider-migration-reviewer` | Review compatibility, state recovery and CI coverage in a migration. |
 | `terraform-provider-review-walkthrough` | Trace a migration diff from workflow selection to schema, API calls and tests. |
+| [write-terraform-unit-tests](.agents/skills/write-terraform-unit-tests/SKILL.md) | Read before writing or refactoring fake-API-backed Terraform resource or data-source unit tests, including during migrations. |
 
 Skills are stored at `.agents/skills/<skill-name>/SKILL.md`. When adding or
 changing a skill, validate it with the available Agent Skills validator.

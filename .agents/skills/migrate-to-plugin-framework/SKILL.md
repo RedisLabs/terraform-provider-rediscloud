@@ -312,6 +312,10 @@ test.
 
 ## Update tests with the migration
 
+When writing fake-API-backed resource or data-source unit tests, also read
+[write-terraform-unit-tests](../write-terraform-unit-tests/SKILL.md). Apply it to
+direct handler tests and `resource.UnitTest` cases.
+
 Add table-driven unit tests for pure filters, mapping helpers, sort keys, custom
 types, and model conversions. Keep those tests independent of Terraform and live
 API credentials where possible.
@@ -351,6 +355,12 @@ more:
 - `utils.RandomWithPrefix()` or the package equivalent for test names.
 - `envchecks.ComposePreChecks` with `envchecks.RedisCloudCheck` and every
   additional provider or environment check the scenario needs.
+
+End each migrated resource's acceptance test with an explicit deletion step.
+Use a configuration that removes the managed resource while retaining any parent
+resources, then assert absence through the resource's API in the step's `Check`
+function. Keep the parents until that check passes so their cleanup cannot hide
+a failed child deletion.
 
 Drive HCL through `config.StaticFile` or `config.StaticDirectory`. Put the HCL in
 `testdata/*.tf` and declare variables there. Pass values with
