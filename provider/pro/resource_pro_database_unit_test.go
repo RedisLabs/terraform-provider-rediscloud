@@ -401,7 +401,7 @@ func TestApplyProDatabaseReadPreservesContracts(t *testing.T) {
 	assert.Equal(t, "7.4", updated.RedisVersion.ValueString())
 	assert.Equal(t, "generated", updated.Password.ValueString())
 	assert.False(t, updated.EnablePasswordless.ValueBool())
-	assert.False(t, updated.Modules.IsNull())
+	assert.True(t, updated.Modules.IsNull())
 }
 
 func TestProDatabaseCRUDWithFakeAPI(t *testing.T) {

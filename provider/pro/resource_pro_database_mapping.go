@@ -104,6 +104,9 @@ func AlertsFromAPI(ctx context.Context, alerts []*databases.Alert) (AlertSetValu
 
 // ModulesFromAPI maps database modules onto the modules set.
 func ModulesFromAPI(ctx context.Context, modules []*databases.Module) (ModuleSetValue, diag.Diagnostics) {
+	if len(modules) == 0 {
+		return nullModuleSet(), nil
+	}
 	models := make([]ModuleModel, 0, len(modules))
 	for _, module := range modules {
 		models = append(models, ModuleModel{Name: types.StringValue(redis.StringValue(module.Name))})
