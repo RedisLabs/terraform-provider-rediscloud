@@ -150,6 +150,11 @@ merge.
 request checks run. `RELEASE_PROCESS.md` describes the separate process of
 merging a completed release branch into `main`.
 
+Address each distinct review request in a separate commit. Reply in the original
+thread with a link to that commit and a brief explanation of how it resolves the
+concern. If you disagree, explain the trade-off in the thread so the reviewer
+can evaluate it before resolution.
+
 ## System ownership
 
 The provider calls the public Redis Cloud API through
