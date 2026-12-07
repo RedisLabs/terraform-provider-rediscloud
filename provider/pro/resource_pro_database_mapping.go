@@ -353,12 +353,9 @@ func adjustProDatabasePlan(ctx context.Context, config, plan, state ProDatabaseM
 			logRedis8ModulesWarning(version)
 		}
 	}
-	if hasState && !result.Plan.Modules.IsUnknown() && !state.Modules.IsUnknown() {
-		if ShouldSuppressModuleDiffsForRedis8(version) {
-			result.Plan.Modules = state.Modules
-		} else if !result.Plan.Modules.Equal(state.Modules) {
-			result.RequiresReplace = append(result.RequiresReplace, path.Root("modules"))
-		}
+	if hasState && !ShouldSuppressModuleDiffsForRedis8(version) &&
+		!plan.Modules.IsUnknown() && !state.Modules.IsUnknown() && !plan.Modules.Equal(state.Modules) {
+		result.RequiresReplace = append(result.RequiresReplace, path.Root("modules"))
 	}
 
 	return result
@@ -523,7 +520,7 @@ func buildUpdateDatabase(ctx context.Context, plan ProDatabaseModel, prior *ProD
 }
 
 func ensureKnownString(value types.String, fallback string) types.String {
-	if value.IsUnknown() {
+	if value.IsNull() || value.IsUnknown() {
 		return types.StringValue(fallback)
 	}
 	return value
@@ -537,7 +534,7 @@ func ensureKnownBool(value types.Bool, fallback bool) types.Bool {
 }
 
 func ensureKnownInt(value types.Int64, fallback int64) types.Int64 {
-	if value.IsUnknown() {
+	if value.IsNull() || value.IsUnknown() {
 		return types.Int64Value(fallback)
 	}
 	return value
@@ -598,16 +595,15 @@ func applyProDatabaseRead(ctx context.Context, model ProDatabaseModel, db *datab
 	}
 
 	version := redis.StringValue(db.RedisVersion)
-	modules, moduleDiags := ModulesFromAPI(ctx, db.Modules)
-	diags.Append(moduleDiags...)
-	if !moduleDiags.HasError() {
-		if ShouldSuppressModuleDiffsForRedis8(version) {
-			if !model.Modules.IsNull() && !model.Modules.IsUnknown() && len(model.Modules.Elements()) > 0 {
-				model.Modules = modules
-			} else if model.Modules.IsUnknown() {
-				model.Modules = nullModuleSet()
-			}
-		} else {
+	if ShouldSuppressModuleDiffsForRedis8(version) {
+		// Bundled modules are independent of the optional Terraform configuration.
+		if model.Modules.IsUnknown() {
+			model.Modules = nullModuleSet()
+		}
+	} else {
+		modules, moduleDiags := ModulesFromAPI(ctx, db.Modules)
+		diags.Append(moduleDiags...)
+		if !moduleDiags.HasError() {
 			model.Modules = modules
 		}
 	}
@@ -630,13 +626,12 @@ func applyProDatabaseRead(ctx context.Context, model ProDatabaseModel, db *datab
 	}
 	model.ExternalEndpointForOSSClusterAPI = ensureKnownBool(model.ExternalEndpointForOSSClusterAPI, false)
 
-	memoryInState := floatKnownNonZero(model.MemoryLimitInGB)
-	datasetInState := floatKnownNonZero(model.DatasetSizeInGB)
-	if !memoryInState {
-		model.DatasetSizeInGB = types.Float64Value(redis.Float64Value(db.DatasetSizeInGB))
+	if !floatKnownNonZero(model.MemoryLimitInGB) {
+		model.DatasetSizeInGB = types.Float64PointerValue(db.DatasetSizeInGB)
 	}
-	if !datasetInState {
-		model.MemoryLimitInGB = types.Float64Value(redis.Float64Value(db.MemoryLimitInGB))
+	// On import, prefer dataset size when the API returns both capacity fields.
+	if !floatKnownNonZero(model.DatasetSizeInGB) {
+		model.MemoryLimitInGB = types.Float64PointerValue(db.MemoryLimitInGB)
 	}
 	model.DatasetSizeInGB = ensureKnownFloat(model.DatasetSizeInGB)
 	model.MemoryLimitInGB = ensureKnownFloat(model.MemoryLimitInGB)
@@ -731,7 +726,6 @@ func applyProDatabaseRead(ctx context.Context, model ProDatabaseModel, db *datab
 	if model.Port.IsUnknown() {
 		model.Port = types.Int64Null()
 	}
-	model.ClientSSLCertificate = ensureKnownString(model.ClientSSLCertificate, "")
 	model.PeriodicBackupPath = ensureKnownString(model.PeriodicBackupPath, "")
 	return model, diags
 }

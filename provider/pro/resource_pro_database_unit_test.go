@@ -269,7 +269,7 @@ func TestAdjustProDatabasePlan(t *testing.T) {
 	adjusted := adjustProDatabasePlan(ctx, config, plan, state, true)
 	require.False(t, adjusted.Diagnostics.HasError())
 	assert.Equal(t, "8.4", adjusted.Plan.RedisVersion.ValueString())
-	assert.True(t, adjusted.Plan.Modules.Equal(stateModules))
+	assert.True(t, adjusted.Plan.Modules.Equal(configModules))
 	assert.Empty(t, adjusted.RequiresReplace)
 	assert.Equal(t, "Standard", adjusted.Plan.QueryPerformanceFactor.ValueString())
 
@@ -376,7 +376,7 @@ func TestApplyProDatabaseReadPreservesContracts(t *testing.T) {
 	readModules, moduleDiags := updated.Modules.AsModels(ctx)
 	require.False(t, moduleDiags.HasError())
 	require.Len(t, readModules, 1)
-	assert.Equal(t, "RediSearch", readModules[0].Name.ValueString())
+	assert.Equal(t, "RedisBloom", readModules[0].Name.ValueString())
 	assert.Equal(t, "", updated.Password.ValueString())
 	assert.True(t, updated.EnablePasswordless.ValueBool())
 	assert.True(t, updated.MemoryLimitInGB.IsNull())

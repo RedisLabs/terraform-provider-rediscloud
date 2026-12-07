@@ -23,7 +23,7 @@ func TestProDatabaseRedis8UpgradeWithoutModules(t *testing.T) {
 	api := testhelpers.NewFakeAPI()
 	db := databases.Database{
 		ID: redis.Int(42), Status: redis.String("active"), Protocol: redis.String("redis"),
-		DatasetSizeInGB: redis.Float64(1), Replication: redis.Bool(true),
+		DatasetSizeInGB: redis.Float64(1), MemoryLimitInGB: redis.Float64(2), Replication: redis.Bool(true),
 		ThroughputMeasurement: &databases.Throughput{By: redis.String("operations-per-second"), Value: redis.Int(1000)},
 		DataPersistence:       redis.String("none"), DataEvictionPolicy: redis.String("volatile-lru"),
 		Security: &databases.Security{Password: redis.String("generated"), EnableDefaultUser: redis.Bool(true)},
@@ -63,7 +63,7 @@ func TestProDatabaseRedis8UpgradeWithoutModules(t *testing.T) {
 	api.Handle("PUT "+endpoint+"/tags", tags)
 	api.Handle("DELETE "+endpoint, func(*http.Request) (any, error) { return api.RegisterTask("deleteDatabase", 42), nil })
 
-	config := func(version string) string {
+	config := func(version, modules string) string {
 		return fmt.Sprintf(`resource "test_subscription_database" "db" {
 			subscription_id = 10
 			name = "example"
@@ -71,17 +71,18 @@ func TestProDatabaseRedis8UpgradeWithoutModules(t *testing.T) {
 			throughput_measurement_by = "operations-per-second"
 			throughput_measurement_value = 1000
 			redis_version = %q
-		}`, version)
+			%s
+		}`, version, modules)
 	}
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV5ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, api), pro.NewProDatabaseResource),
 		Steps: []resource.TestStep{
 			{
-				Config: config("7.4"),
+				Config: config("7.4", ""),
 				Check:  resource.TestCheckResourceAttr(address, "redis_version_actual", "7.4"),
 			},
 			{
-				Config: config("8.2"),
+				Config: config("8.2", ""),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply:             []plancheck.PlanCheck{plancheck.ExpectUnknownValue(address, tfjsonpath.New("redis_version_actual"))},
 					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
@@ -91,6 +92,23 @@ func TestProDatabaseRedis8UpgradeWithoutModules(t *testing.T) {
 					resource.TestCheckResourceAttr(address, "redis_version_actual", "8.2"),
 				),
 			},
+			{
+				Config: config("8.2", `modules = [{ name = "RedisBloom" }]`),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply:             []plancheck.PlanCheck{plancheck.ExpectResourceAction(address, plancheck.ResourceActionUpdate)},
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+				Check: resource.TestCheckTypeSetElemNestedAttrs(address, "modules.*", map[string]string{"name": "RedisBloom"}),
+			},
+			{
+				Config: config("8.2", ""),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply:             []plancheck.PlanCheck{plancheck.ExpectResourceAction(address, plancheck.ResourceActionUpdate)},
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+				Check: resource.TestCheckResourceAttr(address, "modules.#", "0"),
+			},
+			{ResourceName: address, ImportState: true, ImportStateVerify: true},
 		},
 	})
 	require.Equal(t, []string{"8.2"}, upgrades)
