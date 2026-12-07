@@ -1,6 +1,6 @@
 ---
 name: terraform-provider-migration-reviewer
-description: Review Redis Cloud Terraform provider SDKv2 to Plugin Framework migrations and stacked follow-up PRs. Check protocol-v5 schema and state compatibility, API lifecycle, repository Go and test patterns, and release-branch acceptance coverage. Use for provider migration reviews, re-reviews, and merge-readiness checks.
+description: Review Redis Cloud Terraform provider SDKv2 to Plugin Framework migrations and stacked follow-up PRs. Check protocol-v5 schema and state compatibility, API lifecycle, repository Go and test patterns, and release-branch acceptance coverage. Use for provider migration reviews, guided walkthroughs, re-reviews, and merge-readiness checks.
 ---
 
 # Review Redis Cloud Terraform provider migrations
@@ -30,6 +30,22 @@ Use the PR's actual parent and the released SDKv2 contract as baselines. Follow 
    and [unit-test guidance](../write-terraform-unit-tests/SKILL.md#prove-the-intended-behaviour).
    Verify [migration parity](../migrate-to-plugin-framework/SKILL.md#verify-the-migration)
    and report any missing evidence.
+
+## Guided walkthrough
+
+For a walkthrough, take one review step at a time and show the evidence for
+that step before moving on. Use the same checklist and requirements as above.
+
+- Track reviewed files or hunks against the head SHA. When it changes, revisit
+  modified hunks and the callers whose behaviour depends on them.
+- Keep the SDKv2 implementation beside the new files. Match each responsibility
+  across the split, following the schema, model, API call and resulting state.
+- Map each original test to its replacement. Open the actual fixtures and
+  compare bound inputs, step order and assertions. Identify which cases were
+  renamed, which assertions disappeared and what the new tests add.
+- For a disputed finding, show the configuration, code path and observable
+  result. If the expected API contract is uncertain, pose the remaining question
+  to its owner and identify the evidence that would settle it.
 
 ## Report findings
 
