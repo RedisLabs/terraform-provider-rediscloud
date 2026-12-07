@@ -440,10 +440,23 @@ Run checks in increasing order of cost:
    are available. Report missing credentials as a skipped verification rather
    than treating them as a passing test.
 
-For manual checks, build the provider and use the development override described
-in `AGENTS.md`. Keep resource and data-source configurations in separate
-`playground/` directories. Apply the resource first, then plan the data source so
-its values are known during planning rather than deferred until apply.
+Verify migration parity locally against the live service with direct Terraform
+configurations in gitignored `playground/`. Apply with the released SDKv2
+implementation, then switch to the Framework build. Keep the provider source,
+configuration, inputs, managed objects and Terraform state unchanged.
+Both implementations must accept the configuration. Compare the actual
+Terraform-visible state, including identity, values, relevant outputs, null
+versus empty and meaningful ordering. The first unchanged-config plan must
+also be empty. Treat any state difference as a compatibility failure unless
+the rare exception has explicit approval and is documented under
+[migration exceptions](#migration-exceptions).
+
+Keep resource and data-source configurations in separate playground directories
+when testing both. Apply the resource first so the data source can read it at
+plan time. Authors and reviewers follow the shared
+[testing responsibilities](../terraform-provider-testing/SKILL.md#author-and-reviewer-responsibilities)
+and [comparison mechanics](../terraform-provider-testing/references/differential-testing.md)
+for their respective live checks.
 
 Before handing off, inspect the complete branch diff against its actual parent.
 Confirm that registration moved exactly once, no SDKv2 callers were stranded,
