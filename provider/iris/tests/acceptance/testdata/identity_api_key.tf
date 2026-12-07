@@ -3,6 +3,7 @@ variable "name" { type = string }
 variable "key_name" { type = string }
 variable "tenant" { default = "" }
 variable "extra_grant" { default = false }
+variable "create_key" { default = true }
 
 resource "rediscloud_iris_agent_memory" "test" {
   name                     = var.name
@@ -15,6 +16,7 @@ resource "rediscloud_iris_agent_memory" "other" {
   short_memory_ttl_seconds = 86400
 }
 resource "rediscloud_iris_identity_api_key" "test" {
+  count      = var.create_key ? 1 : 0
   name       = var.key_name
   expires_at = var.expires_at
   tenant     = var.tenant == "" ? null : var.tenant
