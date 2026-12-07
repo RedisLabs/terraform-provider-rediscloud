@@ -2,6 +2,9 @@ package pro_test
 
 import (
 	"context"
+	"fmt"
+	"reflect"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -55,7 +58,7 @@ func TestAccResourceRedisCloudProDatabase_UpgradeFromSDK(t *testing.T) {
 					"resource_tags":     resourceTags,
 				},
 				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+					PreApply: []plancheck.PlanCheck{expectEmptyDatabaseMigrationPlan(address)},
 				},
 				ConfigStateChecks: []statecheck.StateCheck{
 					sameID.AddStateValue(address, tfjsonpath.New("id")),
@@ -82,4 +85,30 @@ func TestAccResourceRedisCloudProDatabase_UpgradeFromSDK(t *testing.T) {
 			},
 		},
 	})
+}
+
+type expectEmptyDatabaseMigrationPlan string
+
+func (address expectEmptyDatabaseMigrationPlan) CheckPlan(ctx context.Context, req plancheck.CheckPlanRequest, resp *plancheck.CheckPlanResponse) {
+	plancheck.ExpectEmptyPlan().CheckPlan(ctx, req, resp)
+	if resp.Error == nil {
+		return
+	}
+
+	for _, rc := range req.Plan.ResourceChanges {
+		if rc.Address != string(address) || rc.Change.Actions.NoOp() {
+			continue
+		}
+		before, _ := rc.Change.Before.(map[string]any)
+		after, _ := rc.Change.After.(map[string]any)
+		var changed []string
+		for name, previous := range before {
+			if next, found := after[name]; !found || !reflect.DeepEqual(previous, next) {
+				changed = append(changed, name)
+			}
+		}
+		slices.Sort(changed)
+		resp.Error = fmt.Errorf("%w; changed attributes: %v", resp.Error, changed)
+		return
+	}
 }

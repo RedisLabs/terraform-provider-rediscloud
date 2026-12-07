@@ -611,8 +611,8 @@ func applyProDatabaseRead(ctx context.Context, model ProDatabaseModel, db *datab
 
 	version := redis.StringValue(db.RedisVersion)
 	if ShouldSuppressModuleDiffsForRedis8(version) {
-		// Bundled modules are independent of the optional Terraform configuration.
-		if model.Modules.IsUnknown() {
+		// SDKv2 could store omitted modules as an empty set; Redis 8 bundles are independent of this input.
+		if len(model.Modules.Elements()) == 0 {
 			model.Modules = nullModuleSet()
 		}
 	} else {
