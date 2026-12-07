@@ -92,7 +92,8 @@ TF_ACC=1 nix develop --command go test ./provider/iris/tests/acceptance \
 
 The API-key test also requires the Agent Memory settings above. It creates two
 temporary stores and a key, then checks rename, adding/removing a grant, empty
-plans, expiry reset and deletion. API-key import is not supported. The key tenant
+plans, expiry reset and deletion. The key is removed while both stores remain,
+so deleting the stores cannot hide a failed revocation. API-key import is not supported. The key tenant
 is omitted by default to test service stamping; set `REDISCLOUD_IRIS_IDENTITY_TENANT` if the installation requires an
 explicit tenant. Key tokens are never printed by the test checks. Terraform
 retains them in its temporary state as documented by the resource.
