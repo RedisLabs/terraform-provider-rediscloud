@@ -72,7 +72,7 @@ func TestReadinessSurvivesInitialNotFound(t *testing.T) {
 	r := testResource(t, "iris_agent_memory", func(w http.ResponseWriter, req *http.Request) {
 		calls++
 		if calls == 1 {
-			w.WriteHeader(404)
+			irisNotFound(w)
 			return
 		}
 		assert.Equal(t, http.MethodGet, req.Method)
@@ -103,7 +103,7 @@ func TestReadinessStopsWhenTheStoreStaysAbsent(t *testing.T) {
 	var calls atomic.Int32
 	r := testResource(t, "iris_agent_memory", func(w http.ResponseWriter, _ *http.Request) {
 		calls.Add(1)
-		w.WriteHeader(http.StatusNotFound)
+		irisNotFound(w)
 	}).(*agentMemoryResource)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
@@ -113,6 +113,27 @@ func TestReadinessStopsWhenTheStoreStaysAbsent(t *testing.T) {
 	require.False(t, client.IrisNotFound(err))
 	require.Less(t, time.Since(start), 10*time.Second)
 	require.Greater(t, calls.Load(), int32(1))
+}
+
+// A 404 that does not come from Iris, such as a gateway that cannot route the
+// request, says nothing about the store, so it is not counted against the absence
+// grace period either: only the operation deadline ends the wait.
+func TestReadinessDoesNotCountAGatewayNotFoundAsAbsence(t *testing.T) {
+	fastReadiness(t, 30*time.Millisecond)
+	var calls atomic.Int32
+	r := testResource(t, "iris_agent_memory", func(w http.ResponseWriter, _ *http.Request) {
+		if calls.Add(1) <= 30 {
+			http.Error(w, "404 page not found", http.StatusNotFound)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"storeId": "store-1", "state": "READY"})
+	}).(*agentMemoryResource)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	current, err := r.read(ctx, &AgentMemoryModel{Timeouts: nullTimeouts(), ID: types.StringValue("store-1")}, true)
+	require.NoError(t, err)
+	require.Equal(t, "READY", *current.State)
+	require.Greater(t, calls.Load(), int32(30))
 }
 
 // Failures other than absence say nothing about the store, so they are not counted

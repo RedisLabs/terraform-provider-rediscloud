@@ -45,6 +45,16 @@ func newFixture(t *testing.T) (*fixture, *httptest.Server) {
 	t.Cleanup(server.Close)
 	return f, server
 }
+
+// notFound answers as Iris does for an object it does not have: a 404 that carries
+// the shared resource-not-found problem. The provider forgets an object only on
+// this answer, not on any 404.
+func notFound(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(http.StatusNotFound)
+	_, _ = w.Write([]byte(`{"type":"/errors/resource-not-found","title":"Not Found","status":404}`))
+}
+
 func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -75,7 +85,7 @@ func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		current, ok := f.objects[p]
 		if !ok {
-			w.WriteHeader(404)
+			notFound(w)
 			return
 		}
 		out := clone(current)
@@ -110,7 +120,7 @@ func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodDelete {
 		current, ok := f.objects[p]
 		if !ok {
-			w.WriteHeader(404)
+			notFound(w)
 			return
 		}
 		if strings.Contains(p, "/memory-types/") {
@@ -157,7 +167,7 @@ func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
 			p += "/" + storeID
 		case strings.HasSuffix(p, "/memory-types"):
 			if f.objects[strings.TrimSuffix(p, "/memory-types")] == nil {
-				http.NotFound(w, r)
+				notFound(w)
 				return
 			}
 			if strategy, ok := out["extractionStrategy"].(map[string]any); ok {
@@ -227,7 +237,7 @@ func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	current, ok := f.objects[p]
 	if !ok {
-		w.WriteHeader(404)
+		notFound(w)
 		return
 	}
 	if strings.Contains(p, "/memory-types/") {

@@ -12,9 +12,18 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// An object that Iris no longer has is dropped from state, and the warning says
-// why the next plan wants a new one. Any other failure to read it must stay an
-// error, otherwise a denied or broken read would silently forget a live object.
+// irisNotFound answers as Iris does for an object it does not have: a 404 that
+// carries the shared resource-not-found problem.
+func irisNotFound(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(http.StatusNotFound)
+	_, _ = w.Write([]byte(`{"type":"/errors/resource-not-found","title":"Not Found","status":404}`))
+}
+
+// An object that Iris says it no longer has is dropped from state, and the warning
+// says why the next plan wants a new one. Any other failure to read it must stay an
+// error, otherwise a denied, misrouted or broken read would silently forget a live
+// object and the next apply would create a second one.
 func TestReadWarnsWhenIrisNoLongerHasTheObject(t *testing.T) {
 	for _, tc := range []struct {
 		name, resource, summary, mentions string
@@ -27,18 +36,26 @@ func TestReadWarnsWhenIrisNoLongerHasTheObject(t *testing.T) {
 		{"key", "iris_identity_api_key", "Iris API key not found", "key-1",
 			map[string]attr.Value{"id": types.StringValue("key-1")}},
 	} {
-		for _, status := range []int{http.StatusNotFound, http.StatusForbidden} {
-			t.Run(tc.name+"/"+http.StatusText(status), func(t *testing.T) {
-				r := testResource(t, tc.resource, func(w http.ResponseWriter, _ *http.Request) {
-					w.Header().Set("Content-Type", "application/problem+json")
-					w.WriteHeader(status)
-					_, _ = w.Write([]byte(`{"title":"unavailable"}`))
-				})
+		for _, response := range []struct {
+			name    string
+			answer  func(http.ResponseWriter)
+			removed bool // whether the object is dropped from state, with the warning
+		}{
+			{"Iris 404", irisNotFound, true},
+			{"gateway 404", func(w http.ResponseWriter) { http.Error(w, "404 page not found", http.StatusNotFound) }, false},
+			{"403", func(w http.ResponseWriter) {
+				w.Header().Set("Content-Type", "application/problem+json")
+				w.WriteHeader(http.StatusForbidden)
+				_, _ = w.Write([]byte(`{"title":"unavailable"}`))
+			}, false},
+		} {
+			t.Run(tc.name+"/"+response.name, func(t *testing.T) {
+				r := testResource(t, tc.resource, func(w http.ResponseWriter, _ *http.Request) { response.answer(w) })
 				config, _ := objects(t, r, tc.values)
 				resp := resource.ReadResponse{State: tfsdk.State(config)}
 				r.Read(context.Background(), resource.ReadRequest{State: tfsdk.State(config)}, &resp)
 
-				if status == http.StatusNotFound {
+				if response.removed {
 					require.False(t, resp.Diagnostics.HasError(), resp.Diagnostics)
 					require.Equal(t, 1, resp.Diagnostics.WarningsCount(), resp.Diagnostics)
 					warning := resp.Diagnostics.Warnings()[0]

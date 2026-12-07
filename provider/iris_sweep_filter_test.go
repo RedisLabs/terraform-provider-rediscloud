@@ -184,7 +184,10 @@ func TestIrisKeySweepDeletesOnlyKeysOfOwnedStores(t *testing.T) {
 		if req.Method == http.MethodDelete {
 			deleted = append(deleted, req.URL.Path)
 			if len(deleted) == 2 {
+				// Iris's own answer for a key that is already gone.
+				w.Header().Set("Content-Type", "application/problem+json")
 				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(`{"type":"/errors/resource-not-found","status":404}`))
 			} else {
 				w.WriteHeader(http.StatusNoContent)
 			}

@@ -38,9 +38,17 @@ type IrisServiceClient struct {
 	userAgent string
 }
 
+// irisNotFoundCode is the problem type, without its path, that every Iris service
+// gives for a store, memory type or API key that does not exist.
+const irisNotFoundCode = "resource-not-found"
+
+// IrisNotFound reports whether err is Iris's own answer that an object does not
+// exist: a 404 that carries the resource-not-found problem. A 404 without it, such
+// as the plain-text "404 page not found" of a gateway that cannot route the
+// request, says nothing about the object, so it must not be taken as a deletion.
 func IrisNotFound(err error) bool {
 	var e *IrisHTTPError
-	return errors.As(err, &e) && e.StatusCode == http.StatusNotFound
+	return errors.As(err, &e) && e.StatusCode == http.StatusNotFound && e.Code == irisNotFoundCode
 }
 func irisServiceURL(config IrisServiceConfig) (*url.URL, error) {
 	u, err := url.Parse(config.URL)

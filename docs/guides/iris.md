@@ -260,6 +260,11 @@ state during refresh, with a warning, and the next plan creates it again. Iris
 also deletes an API key when it expires, so a missing key may not have been
 deleted by anyone.
 
+Only Iris's own answer that the object does not exist counts. A 404 from anything
+else, for example a gateway that cannot route the request, is reported as an error
+and leaves the object in state, so a routing problem cannot make Terraform forget a
+store or create a second one.
+
 - A recreated store has a new ID, and Terraform does not restore the deleted
   store's data. Anything outside Terraform that uses the old ID must switch to
   the new one.
