@@ -327,17 +327,10 @@ func (v lowercaseTagsValidator) MarkdownDescription(ctx context.Context) string 
 	return v.Description(ctx)
 }
 
-func (v lowercaseTagsValidator) ValidateMap(ctx context.Context, req validator.MapRequest, resp *validator.MapResponse) {
-	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
-		return
-	}
-	tags := map[string]string{}
-	resp.Diagnostics.Append(req.ConfigValue.ElementsAs(ctx, &tags, false)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	invalid := make([]string, 0)
-	for key, value := range tags {
+func (v lowercaseTagsValidator) ValidateMap(_ context.Context, req validator.MapRequest, resp *validator.MapResponse) {
+	var invalid []string
+	for key, tag := range req.ConfigValue.Elements() {
+		value := tag.(types.String).ValueString()
 		if key != strings.ToLower(key) {
 			invalid = append(invalid, key)
 		}
@@ -366,19 +359,18 @@ func (v moduleSetValidator) MarkdownDescription(ctx context.Context) string {
 	return v.Description(ctx)
 }
 
-func (v moduleSetValidator) ValidateSet(ctx context.Context, req validator.SetRequest, resp *validator.SetResponse) {
-	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
-		return
-	}
-	var modules []ModuleModel
-	resp.Diagnostics.Append(req.ConfigValue.ElementsAs(ctx, &modules, false)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	for _, module := range modules {
-		if module.Name.IsNull() || module.Name.IsUnknown() || module.Name.ValueString() == "" {
-			resp.Diagnostics.AddAttributeError(req.Path, "Invalid module", "each module must set name")
-			return
+func (v moduleSetValidator) ValidateSet(_ context.Context, req validator.SetRequest, resp *validator.SetResponse) {
+	for _, module := range req.ConfigValue.Elements() {
+		if module.IsUnknown() {
+			continue
 		}
+		if !module.IsNull() {
+			name := module.(types.Object).Attributes()["name"].(types.String)
+			if name.IsUnknown() || name.ValueString() != "" {
+				continue
+			}
+		}
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid module", "each module must set name")
+		return
 	}
 }

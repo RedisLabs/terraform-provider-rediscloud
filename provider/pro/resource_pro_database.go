@@ -26,6 +26,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/client"
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/utils"
@@ -267,6 +268,7 @@ func (r *proDatabaseResource) Schema(ctx context.Context, _ resource.SchemaReque
 			"client_tls_certificates": schema.ListAttribute{
 				Description: "TLS certificates to authenticate user connections",
 				Optional:    true,
+				Computed:    true,
 				ElementType: types.StringType,
 				Validators: []validator.List{
 					listvalidator.ConflictsWith(path.MatchRoot("client_ssl_certificate")),
@@ -349,6 +351,7 @@ func (r *proDatabaseResource) Schema(ctx context.Context, _ resource.SchemaReque
 			"tags": schema.MapAttribute{
 				Description: "Tags for database management",
 				Optional:    true,
+				Computed:    true,
 				ElementType: types.StringType,
 				Validators: []validator.Map{
 					lowercaseTagsValidator{},
@@ -463,6 +466,16 @@ func (r *proDatabaseResource) ModifyPlan(ctx context.Context, req resource.Modif
 	}
 	resp.RequiresReplace = append(resp.RequiresReplace, adjusted.RequiresReplace...)
 	resp.Diagnostics.Append(resp.Plan.Set(ctx, &adjusted.Plan)...)
+	if resp.Diagnostics.HasError() || !hasState || !adjusted.Plan.RedisVersionActual.IsUnknown() {
+		return
+	}
+	// Suppressed configuration differences can leave only the computed version unknown.
+	// Keep the refreshed version for a no-op; a real update may observe a different version.
+	unchanged := resp.Plan
+	resp.Diagnostics.Append(unchanged.SetAttribute(ctx, path.Root("redis_version_actual"), state.RedisVersionActual)...)
+	if !resp.Diagnostics.HasError() && unchanged.Raw.Equal(req.State.Raw) {
+		resp.Plan = unchanged
+	}
 }
 
 func (r *proDatabaseResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
@@ -491,15 +504,25 @@ func (r *proDatabaseResource) Create(ctx context.Context, req resource.CreateReq
 	defer cancel()
 
 	r.createDatabase(ctx, &plan, &resp.Diagnostics, createTimeout)
-	// A known id means the database exists. Persist the whole plan, including
-	// when a later wait fails, so Terraform keeps the remote object.
-	if resp.Diagnostics.HasError() {
-		if !plan.ID.IsNull() && !plan.ID.IsUnknown() {
-			resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
-		}
+	if plan.ID.IsNull() || plan.ID.IsUnknown() {
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		// Terraform cannot persist unknown values. Keep the acknowledged ID and
+		// known configuration if a wait or a subsequent write failed.
+		recovered, err := tftypes.Transform(resp.State.Raw, func(_ *tftypes.AttributePath, value tftypes.Value) (tftypes.Value, error) {
+			if !value.IsKnown() {
+				return tftypes.NewValue(value.Type(), nil), nil
+			}
+			return value, nil
+		})
+		if err != nil {
+			resp.Diagnostics.AddError("Failed to preserve database recovery state", err.Error())
+			return
+		}
+		resp.State.Raw = recovered
+	}
 }
 
 func (r *proDatabaseResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -516,12 +539,8 @@ func (r *proDatabaseResource) Read(ctx context.Context, req resource.ReadRequest
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 
-	removed := r.readDatabase(ctx, &state, &resp.Diagnostics, readTimeout)
+	r.readDatabase(ctx, &state, &resp.Diagnostics, readTimeout)
 	if resp.Diagnostics.HasError() {
-		return
-	}
-	if removed {
-		resp.State.RemoveResource(ctx)
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
@@ -550,14 +569,11 @@ func (r *proDatabaseResource) Update(ctx context.Context, req resource.UpdateReq
 	defer cancel()
 
 	r.updateDatabase(ctx, &plan, &state, &resp.Diagnostics, updateTimeout)
-	if resp.Diagnostics.HasError() {
-		if !plan.ID.IsNull() && !plan.ID.IsUnknown() {
-			resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
-		}
-		return
+	if !resp.Diagnostics.HasError() {
+		r.readDatabase(ctx, &plan, &resp.Diagnostics, updateTimeout)
 	}
-	r.readDatabase(ctx, &plan, &resp.Diagnostics, updateTimeout)
 	if resp.Diagnostics.HasError() {
+		resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)

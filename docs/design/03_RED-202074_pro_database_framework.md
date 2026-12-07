@@ -48,9 +48,9 @@ Create still cannot send every field, so create is followed by update and then r
 - A 12-hour backup whose API time is 12 hours from the configured time keeps the configured time.
 - Source IP defaults stay: empty, `0.0.0.0/0`, or the private ranges. Read keeps a custom list when the API still reports a default. Update sends the subscription default when the configured list is a default.
 - `password` stays sensitive, optional, and computed, without `UseStateForUnknown`. The passwordless conflict uses the planned `enable_passwordless` value, so a configured password is rejected when the plan is passwordless. Turning passwordless off without a password still returns `when disabling passwordless mode, you must provide a 'password'`.
-- Read removes the resource when the database is missing. Delete reports that error instead of treating it as success.
-- Create and update write state once the id is known, including when a later wait fails, so Terraform keeps the remote database.
-- An omitted TLS certificate list stays null. Redis 8 read leaves `modules` unset when the prior set was empty, and refreshes it from the API when the user configured modules.
+- Read retries database 404s within the read timeout and preserves the ID on error. Delete confirms absence through the database endpoint, including when a previous deletion already completed.
+- Create preserves an acknowledged ID and known configuration after a later failure. Failed updates retain the prior state and record any successfully requested engine upgrade so a retry can finish the remaining changes.
+- Previously omitted certificates and tags can be empty in SDKv2 state. The Framework preserves that representation during migration. On Redis 8, modules are bundled and refresh preserves the module selection recorded by Terraform.
 
 `ToDatabaseId`, the flatten helpers, and the tag helpers stay exported. Essentials and the pro data source still call them.
 
@@ -64,13 +64,13 @@ Create still cannot send every field, so create is followed by update and then r
 ## Testing
 
 - Unit tests cover the schema, custom types, plan rules, read mapping, validators, and create/read/update/delete against a fake API.
-- New pro database statements are 82.2% covered (801/975). `RedisVersionRequestSatisfied` is covered by the existing utils test.
+- Terraform regression tests exercise an in-place Redis version upgrade, module edits, import, and recovery from failed writes.
 - `TestProvider`, `TestFrameworkProvider`, and `TestMuxServer` load the mux schema, including this resource.
 - `gofmt` and `golangci-lint fmt --diff` report no diff. `go build -buildvcs=false ./...` and `go vet` on the changed packages pass.
-- Acceptance tests were not run. They call the live Redis Cloud API.
+- Release PR CI exercises Pro database CRUD and import, a Redis engine upgrade, and migration from the released SDKv2 provider using unchanged configuration and state.
 
 ## Operations / follow-ups
 
-- Run the existing pro database acceptance suite before release. It checks `modules = [{ name = "..." }]`, `redis_version`, empty certificate and backup strings, tags, and the `time_utc` error.
+- If refresh repeatedly reports that a managed database is missing, check the database ID and reconcile any deletion performed outside Terraform. The provider retains its ID after a failed refresh or deletion check.
 - The `TODO(TF3.0)` notes stay: stop writing `redis_version` from read, and make the empty-string certificate, backup, and endpoint fields nullable.
 - The live API adapter is a thin wrapper and is not covered by the unit tests.

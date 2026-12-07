@@ -281,6 +281,20 @@ func adjustProDatabasePlan(ctx context.Context, config, plan, state ProDatabaseM
 	var result proDatabasePlanAdjustment
 	result.Plan = plan
 
+	// SDKv2 can persist omitted collections as empty after refresh.
+	if config.Tags.IsNull() {
+		result.Plan.Tags = config.Tags
+		if hasState && !state.Tags.IsUnknown() && len(state.Tags.Elements()) == 0 {
+			result.Plan.Tags = state.Tags
+		}
+	}
+	if config.ClientTLSCertificates.IsNull() {
+		result.Plan.ClientTLSCertificates = config.ClientTLSCertificates
+		if hasState && !state.ClientTLSCertificates.IsUnknown() && len(state.ClientTLSCertificates.Elements()) == 0 {
+			result.Plan.ClientTLSCertificates = state.ClientTLSCertificates
+		}
+	}
+
 	// Use the planned value. Config omits the schema default, so a null
 	// enable_passwordless is false there and true on the plan when state or
 	// the default says passwordless. The conflict check and the password
@@ -346,15 +360,12 @@ func adjustProDatabasePlan(ctx context.Context, config, plan, state ProDatabaseM
 	}
 
 	version := configuredRedisVersion(config, state, hasState)
-	if version != "" && hasState {
-		count, diags := moduleCount(ctx, config.Modules)
-		result.Diagnostics.Append(diags...)
-		if ShouldWarnRedis8Modules(version, count > 0) {
-			logRedis8ModulesWarning(version)
-		}
+	if hasState && ShouldWarnRedis8Modules(version, len(config.Modules.Elements()) > 0) {
+		logRedis8ModulesWarning(version)
 	}
 	if hasState && !ShouldSuppressModuleDiffsForRedis8(version) &&
-		!plan.Modules.IsUnknown() && !state.Modules.IsUnknown() && !plan.Modules.Equal(state.Modules) {
+		!plan.Modules.IsUnknown() && !state.Modules.IsUnknown() && !plan.Modules.Equal(state.Modules) &&
+		(!plan.Modules.IsNull() || len(state.Modules.Elements()) > 0) {
 		result.RequiresReplace = append(result.RequiresReplace, path.Root("modules"))
 	}
 
@@ -578,7 +589,11 @@ func applyProDatabaseRead(ctx context.Context, model ProDatabaseModel, db *datab
 	model.PrivateEndpoint = types.StringValue(redis.StringValue(db.PrivateEndpoint))
 
 	if db.QueryPerformanceFactor != nil {
-		model.QueryPerformanceFactor = types.StringValue(redis.StringValue(db.QueryPerformanceFactor))
+		observed := redis.StringValue(db.QueryPerformanceFactor)
+		configured, known := knownString(model.QueryPerformanceFactor)
+		if !known || !strings.EqualFold(configured, observed) {
+			model.QueryPerformanceFactor = types.StringValue(observed)
+		}
 	} else if model.QueryPerformanceFactor.IsUnknown() {
 		model.QueryPerformanceFactor = types.StringNull()
 	}

@@ -77,28 +77,24 @@ func (r *proDatabaseResource) createDatabase(ctx context.Context, plan *ProDatab
 	r.readDatabase(ctx, plan, diagnostics, timeout)
 }
 
-func (r *proDatabaseResource) readDatabase(ctx context.Context, state *ProDatabaseModel, diagnostics *diag.Diagnostics, timeout time.Duration) bool {
+func (r *proDatabaseResource) readDatabase(ctx context.Context, state *ProDatabaseModel, diagnostics *diag.Diagnostics, timeout time.Duration) {
 	if r.api == nil {
 		diagnostics.AddError("Unconfigured resource", "The pro database resource has no API client.")
-		return false
+		return
 	}
 	subID, dbID, err := ToDatabaseId(state.ID.ValueString())
 	if err != nil {
 		diagnostics.AddError("Invalid resource ID", err.Error())
-		return false
+		return
 	}
 	if subID == 0 && !state.SubscriptionID.IsNull() && !state.SubscriptionID.IsUnknown() {
 		subID = int(state.SubscriptionID.ValueInt64())
 	}
 
-	db, err := r.api.Get(ctx, subID, dbID)
+	db, err := r.waitDatabaseVisibility(ctx, subID, dbID, timeout, true)
 	if err != nil {
-		var notFound *databases.NotFound
-		if errors.As(err, &notFound) {
-			return true
-		}
 		diagnostics.AddError("Failed to read database", err.Error())
-		return false
+		return
 	}
 
 	var access *bool
@@ -113,12 +109,12 @@ func (r *proDatabaseResource) readDatabase(ctx context.Context, state *ProDataba
 	if needsDefault {
 		if err := r.waitForSubscription(ctx, subID, timeout); err != nil {
 			diagnostics.AddError("Subscription not active", err.Error())
-			return false
+			return
 		}
 		access, err = r.api.SubscriptionPublicEndpointAccess(ctx, subID)
 		if err != nil {
 			diagnostics.AddError("Failed to read subscription", err.Error())
-			return false
+			return
 		}
 		resolveDefaults = true
 	}
@@ -126,16 +122,15 @@ func (r *proDatabaseResource) readDatabase(ctx context.Context, state *ProDataba
 	tags, err := r.api.GetTags(ctx, subID, dbID)
 	if err != nil {
 		diagnostics.AddError("Failed to read database tags", err.Error())
-		return false
+		return
 	}
 
 	updated, diags := applyProDatabaseRead(ctx, *state, db, access, tags, resolveDefaults)
 	diagnostics.Append(diags...)
 	if diagnostics.HasError() {
-		return false
+		return
 	}
 	*state = updated
-	return false
 }
 
 func (r *proDatabaseResource) updateDatabase(ctx context.Context, plan *ProDatabaseModel, prior *ProDatabaseModel, diagnostics *diag.Diagnostics, timeout time.Duration) {
@@ -179,6 +174,9 @@ func (r *proDatabaseResource) updateDatabase(ctx context.Context, plan *ProDatab
 			diagnostics.AddError("Failed to change Redis version", fmt.Sprintf("failed to change Redis version to %s: %v", target, upgradeErr))
 			return
 		}
+		// The SDK has waited for the upgrade task. Preserve the accepted target
+		// even if a later operation in this Update fails.
+		prior.RedisVersion = plan.RedisVersion
 		log.Printf("[INFO] Redis version change request to %s accepted by API", target)
 		if err := r.waitForDatabase(ctx, subID, dbID, timeout); err != nil {
 			diagnostics.AddError("Database failed to become active after Redis version change", r.statusDetail(ctx, subID, dbID, err))
@@ -255,16 +253,63 @@ func (r *proDatabaseResource) deleteDatabase(ctx context.Context, state *ProData
 		diagnostics.AddError("Subscription not active", err.Error())
 		return
 	}
-	if err := r.waitForDatabase(ctx, subID, dbID, timeout); err != nil {
-		diagnostics.AddError("Database not active", r.statusDetail(ctx, subID, dbID, err))
-		return
+	for {
+		err := r.waitForDatabase(ctx, subID, dbID, timeout)
+		if err == nil {
+			break
+		}
+		var notFound *databases.NotFound
+		if !errors.As(err, &notFound) {
+			diagnostics.AddError("Database not active", r.statusDetail(ctx, subID, dbID, err))
+			return
+		}
+		// A previous Delete may have completed after Terraform timed out.
+		// Confirm absence; if this was a stale 404, resume normal deletion.
+		_, err = r.api.Get(ctx, subID, dbID)
+		if errors.As(err, &notFound) {
+			return
+		}
+		if err != nil {
+			diagnostics.AddError("Failed to verify database deletion", err.Error())
+			return
+		}
 	}
 	if err := r.api.Delete(ctx, subID, dbID); err != nil {
 		diagnostics.AddError("Failed to delete database", err.Error())
 		return
 	}
+	if _, err := r.waitDatabaseVisibility(ctx, subID, dbID, timeout, false); err != nil {
+		diagnostics.AddError("Failed to verify database deletion", err.Error())
+		return
+	}
 	if err := r.waitForSubscription(ctx, subID, timeout); err != nil {
 		diagnostics.AddError("Subscription failed to become active", err.Error())
+	}
+}
+
+// GET reads can lag the completed task. A managed database must be visible
+// during refresh, and only its own 404 confirms absence after deletion.
+func (r *proDatabaseResource) waitDatabaseVisibility(ctx context.Context, subID, dbID int, timeout time.Duration, wantPresent bool) (*databases.Database, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	for {
+		db, err := r.api.Get(ctx, subID, dbID)
+		var notFound *databases.NotFound
+		if err != nil && !errors.As(err, &notFound) {
+			return nil, err
+		}
+		if (err == nil) == wantPresent {
+			return db, nil
+		}
+		select {
+		case <-ctx.Done():
+			if wantPresent {
+				return nil, fmt.Errorf("database %d/%d was not found during refresh: %w", subID, dbID, ctx.Err())
+			}
+			return nil, fmt.Errorf("database %d/%d is still visible after deletion: %w", subID, dbID, ctx.Err())
+		case <-time.After(r.client.WaitPollInterval(10 * time.Second)):
+		}
 	}
 }
 

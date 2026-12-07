@@ -471,9 +471,10 @@ func TestProDatabaseCRUDWithFakeAPI(t *testing.T) {
 	state := testDatabasePlan()
 	state.ID = types.StringValue("10/42")
 	diags = nil
-	removed := reader.readDatabase(ctx, &state, &diags, time.Second)
-	require.False(t, diags.HasError())
-	assert.True(t, removed)
+	reader.client = &client.ApiClient{WaitPollIntervalOverride: time.Millisecond}
+	reader.readDatabase(ctx, &state, &diags, 5*time.Millisecond)
+	require.True(t, diags.HasError())
+	assert.Contains(t, diags.Errors()[0].Detail(), "10/42 was not found")
 
 	deleter := &proDatabaseResource{api: missing, waitForSubscriptionActive: resourceUnderTest.waitForSubscriptionActive, waitForDatabaseActive: resourceUnderTest.waitForDatabaseActive}
 	diags = nil
@@ -571,6 +572,9 @@ func (f *fakeProDatabaseAPI) Create(_ context.Context, _ int, create databases.C
 func (f *fakeProDatabaseAPI) Get(context.Context, int, int) (*databases.Database, error) {
 	if f.getErr != nil {
 		return nil, f.getErr
+	}
+	if f.deleted {
+		return nil, &databases.NotFound{}
 	}
 	return f.db, nil
 }
@@ -685,10 +689,12 @@ func TestProDatabaseResourceMethods(t *testing.T) {
 	assert.True(t, fake.deleted)
 
 	missing := readyResource(&fakeProDatabaseAPI{getErr: &databases.NotFound{}})
-	removed := resource.ReadResponse{State: createResponse.State}
-	missing.Read(ctx, resource.ReadRequest{State: createResponse.State}, &removed)
-	require.False(t, removed.Diagnostics.HasError(), removed.Diagnostics)
-	assert.True(t, removed.State.Raw.IsNull())
+	readCtx, cancel := context.WithTimeout(ctx, 5*time.Millisecond)
+	defer cancel()
+	missingResponse := resource.ReadResponse{State: createResponse.State}
+	missing.Read(readCtx, resource.ReadRequest{State: createResponse.State}, &missingResponse)
+	require.True(t, missingResponse.Diagnostics.HasError(), missingResponse.Diagnostics)
+	assert.True(t, missingResponse.State.Raw.Equal(createResponse.State.Raw))
 }
 
 func TestProDatabaseCRUDErrors(t *testing.T) {
@@ -938,6 +944,7 @@ func emptyState(resourceSchema schema.Schema) tfsdk.State {
 
 func readyResource(api proDatabaseAPI) *proDatabaseResource {
 	return &proDatabaseResource{
+		client:                    &client.ApiClient{WaitPollIntervalOverride: time.Millisecond},
 		api:                       api,
 		waitForSubscriptionActive: func(context.Context, int, time.Duration) error { return nil },
 		waitForDatabaseActive:     func(context.Context, int, int, time.Duration) error { return nil },
