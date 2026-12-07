@@ -25,6 +25,9 @@ jobs:
   testacc-databases:
     name: Acceptance Tests (Databases)
     needs: [ci]
+    permissions: &account-permissions
+      actions: read
+      contents: read
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAcc(DataSource|Resource)RedisCloud(Essentials|Pro|ActiveActive)Database_.*
@@ -34,6 +37,7 @@ jobs:
   testacc-subscriptions:
     name: Acceptance Tests (Subscriptions)
     needs: [ci]
+    permissions: *account-permissions
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAcc(DataSource|Resource)RedisCloud(Essentials|Pro|ActiveActive)Subscription_.*
@@ -43,6 +47,7 @@ jobs:
   testacc-subscriptions-tls:
     name: Acceptance Tests (Subscriptions TLS)
     needs: [ci]
+    permissions: *account-permissions
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAcc(DataSource|Resource)RedisCloudSubscriptionTls_.*
@@ -52,6 +57,7 @@ jobs:
   testacc-essentials-plan:
     name: Acceptance Tests (Essentials Plan)
     needs: [ci]
+    permissions: *account-permissions
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAcc(DataSource|Resource)RedisCloudEssentialsPlan_.*
@@ -61,6 +67,7 @@ jobs:
   testacc-persistence-modules-regions-acl:
     name: Acceptance Tests (Persistence Modules Regions ACL)
     needs: [ci]
+    permissions: *account-permissions
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAcc(DataSource|Resource)RedisCloud(DataPersistence|DatabaseModules|Regions|Acl).*
@@ -70,6 +77,7 @@ jobs:
   testacc-cloud-account:
     name: Acceptance Tests (Cloud Account)
     needs: [ci]
+    permissions: *account-permissions
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAcc(DataSource|Resource)RedisCloud(CloudAccount).*
@@ -79,6 +87,7 @@ jobs:
   testacc-transit-payment:
     name: Acceptance Tests (Transit Payment)
     needs: [ci]
+    permissions: *account-permissions
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAcc(DataSource|Resource)RedisCloud(TransitGatewayAttachment|PaymentMethod).*
@@ -88,6 +97,7 @@ jobs:
   testacc-agent-memory:
     name: Acceptance Tests (Agent Memory)
     needs: [ci]
+    permissions: *account-permissions
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: '^TestAccResourceRedisCloudAgentMemory_'

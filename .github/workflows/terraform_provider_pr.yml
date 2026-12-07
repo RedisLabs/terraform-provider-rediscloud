@@ -44,8 +44,10 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Test account workflow polling
-        run: python3 -B -m unittest discover -s .github/actions/dispatch-account
+      - name: Test account workflows
+        run: |
+          python3 -B -m unittest discover -s .github/actions/dispatch-account
+          python3 -B -m unittest discover -s scripts
       - uses: ./.github/actions/setup-nix
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -66,6 +68,9 @@ jobs:
   testacc-smoke-aa-sub:
     name: Acceptance Tests (Smoke AA Sub)
     needs: [pre-test]
+    permissions: &account-permissions
+      actions: read
+      contents: read
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAccResourceRedisCloudActiveActiveSubscription_CRUDI
@@ -75,6 +80,7 @@ jobs:
   testacc-smoke-aa-db:
     name: Acceptance Tests (Smoke AA DB)
     needs: [pre-test]
+    permissions: *account-permissions
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAccResourceRedisCloudActiveActiveDatabase_(CRUDI|LocalThroughput)
@@ -84,6 +90,7 @@ jobs:
   testacc-smoke-aa-regions:
     name: Acceptance Tests (Smoke AA Regions)
     needs: [pre-test]
+    permissions: *account-permissions
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAccResourceRedisCloudActiveActiveSubscriptionRegions_CRUDI
@@ -93,6 +100,7 @@ jobs:
   testacc-smoke-aa-enable-default-user:
     name: Acceptance Tests (Smoke AA Enable Default User)
     needs: [pre-test]
+    permissions: *account-permissions
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAccResourceRedisCloudActiveActiveDatabase_enableDefaultUser
@@ -102,6 +110,7 @@ jobs:
   testacc-smoke-pro-sub:
     name: Acceptance Tests (Smoke Pro Sub)
     needs: [pre-test]
+    permissions: *account-permissions
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAccResourceRedisCloudProSubscription_CRUDI
@@ -111,6 +120,7 @@ jobs:
   testacc-smoke-pro-db:
     name: Acceptance Tests (Smoke Pro DB)
     needs: [pre-test]
+    permissions: *account-permissions
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAccResourceRedisCloudProDatabase_CRUDI
@@ -120,6 +130,7 @@ jobs:
   testacc-smoke-essentials-sub:
     name: Acceptance Tests (Smoke Essentials Sub)
     needs: [pre-test]
+    permissions: *account-permissions
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAccResourceRedisCloudEssentialsSubscription
@@ -130,6 +141,7 @@ jobs:
   testacc-smoke-essentials-db:
     name: Acceptance Tests (Smoke Essentials DB)
     needs: [pre-test]
+    permissions: *account-permissions
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAccResourceRedisCloudEssentialsDatabase_CRUDI
@@ -139,6 +151,7 @@ jobs:
   testacc-smoke-misc:
     name: Acceptance Tests (Smoke Misc)
     needs: [pre-test]
+    permissions: *account-permissions
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAccResourceRedisCloud(PrivateServiceConnect_CRUDI|AclRule_CRUDI)
@@ -148,6 +161,7 @@ jobs:
   testacc-pro-db-upgrade:
     name: Acceptance Tests (Pro DB Upgrade)
     needs: [pre-test]
+    permissions: *account-permissions
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAccResourceRedisCloudProDatabase_Redis8_Upgrade
@@ -157,6 +171,7 @@ jobs:
   testacc-block-public-endpoints:
     name: Acceptance Tests (Block Public Endpoints)
     needs: [pre-test]
+    permissions: *account-permissions
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAcc(RedisCloudProDatabase_BlockPublicEndpoints|ActiveActiveSubscriptionDatabase_BlockPublicEndpoints)
@@ -166,6 +181,7 @@ jobs:
   testacc-agent-memory:
     name: Acceptance Tests (Agent Memory)
     needs: [pre-test]
+    permissions: *account-permissions
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: '^TestAccResourceRedisCloudAgentMemory_'
@@ -175,6 +191,7 @@ jobs:
   testacc-acl:
     name: Acceptance Tests (ACL)
     needs: [pre-test]
+    permissions: *account-permissions
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: '^TestAccDataSourceRedisCloudAclRole_'
