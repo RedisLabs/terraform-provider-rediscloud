@@ -92,7 +92,7 @@ func TestAccResourceRedisCloudPrivateLink_CRUDI(t *testing.T) {
 				Config: terraformConfigWithoutPrivateLink,
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttrSet(subscriptionResourceName, "id"),
-					testAccCheckPrivateLinkDeleted(subscriptionResourceName),
+					testAccCheckPrivateLinkDeleted(t.Context(), subscriptionResourceName),
 				),
 			},
 		},
@@ -117,7 +117,7 @@ func getRedisPrivateLinkConfigWithoutPrivateLink(t *testing.T, subName, cloudAcc
 	return fmt.Sprintf(content, subName, cloudAccountName, password)
 }
 
-func testAccCheckPrivateLinkDeleted(subscriptionResourceName string) resource.TestCheckFunc {
+func testAccCheckPrivateLinkDeleted(ctx context.Context, subscriptionResourceName string) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
 		subResource, ok := s.RootModule().Resources[subscriptionResourceName]
 		if !ok {
@@ -134,7 +134,9 @@ func testAccCheckPrivateLinkDeleted(subscriptionResourceName string) resource.Te
 			return err
 		}
 
-		_, err = apiClient.Client.PrivateLink.GetPrivateLink(context.TODO(), subId)
+		_, err = client.ReadWith500Retries(ctx, apiClient, func() (*pl.PrivateLink, error) {
+			return apiClient.Client.PrivateLink.GetPrivateLink(ctx, subId)
+		})
 		if err == nil {
 			return fmt.Errorf("privatelink for subscription %d still exists after deletion", subId)
 		}
