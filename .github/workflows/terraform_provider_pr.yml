@@ -155,14 +155,24 @@ jobs:
       create_account_sleep_seconds: 300
     secrets: inherit
 
-  testacc-agent-memory:
-    name: Acceptance Tests (Agent Memory)
+  testacc-agent-memory-crudi:
+    name: Acceptance Tests (Agent Memory CRUDI)
     needs: detect-changes
     if: contains(fromJSON(needs.detect-changes.outputs.groups || '[]'), 'agent-memory')
     uses: ./.github/workflows/testacc.yml
     with:
-      test_pattern: '^TestAccResourceRedisCloudAgentMemory_'
+      test_pattern: '^TestAccResourceRedisCloudAgentMemory_(CRUDI|CustomerModels)$'
       create_account_sleep_seconds: 330
+    secrets: inherit
+
+  testacc-agent-memory-replacement:
+    name: Acceptance Tests (Agent Memory Replacement)
+    needs: detect-changes
+    if: contains(fromJSON(needs.detect-changes.outputs.groups || '[]'), 'agent-memory')
+    uses: ./.github/workflows/testacc.yml
+    with:
+      test_pattern: '^TestAccResourceRedisCloudAgentMemory_Replacement$'
+      create_account_sleep_seconds: 420
     secrets: inherit
 
   testacc-acl:
@@ -202,7 +212,8 @@ jobs:
       - testacc-smoke-misc
       - testacc-pro-db-upgrade
       - testacc-block-public-endpoints
-      - testacc-agent-memory
+      - testacc-agent-memory-crudi
+      - testacc-agent-memory-replacement
       - testacc-acl
       - testacc-private-link
     if: always()
