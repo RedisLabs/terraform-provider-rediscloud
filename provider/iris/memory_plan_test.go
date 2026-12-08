@@ -62,3 +62,36 @@ func TestStoreGroupsRequireExplicitCreationFlags(t *testing.T) {
 		require.False(t, resp.Diagnostics.HasError(), resp.Diagnostics)
 	}
 }
+
+// Changing a store's classification provider replaces the store, so a value that is not
+// known until apply must be rejected for a store that has one: planning an update could
+// turn into a replacement, and planning a replacement could destroy a store needlessly.
+func TestUnknownClassificationProviderIsRejectedForAnExistingProvider(t *testing.T) {
+	ctx := context.Background()
+	r := NewAgentMemoryResource().(*agentMemoryResource)
+	existing := map[string]attr.Value{"classification_provider": types.StringValue("openai"), "classification_model": types.StringValue("small")}
+	unknown := map[string]attr.Value{"classification_provider": types.StringUnknown(), "classification_model": types.StringValue("small")}
+	for _, tc := range []struct {
+		name            string
+		previous, given map[string]attr.Value
+		rejected        bool
+	}{
+		{"unknown replacing an existing provider", existing, unknown, true},
+		{"unknown on a store without classification", nil, unknown, false},
+		{"unchanged known provider", existing, existing, false},
+		{"omitted provider inherits the existing one", existing, map[string]attr.Value{"classification_model": types.StringValue("small")}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			config, plan := objects(t, r, tc.given)
+			previous, _ := objects(t, r, tc.previous)
+			resp := resource.ModifyPlanResponse{Plan: plan}
+			r.ModifyPlan(ctx, resource.ModifyPlanRequest{Config: config, Plan: plan, State: tfsdk.State(previous)}, &resp)
+			if !tc.rejected {
+				require.False(t, resp.Diagnostics.HasError(), resp.Diagnostics)
+				return
+			}
+			require.True(t, resp.Diagnostics.HasError(), "an unknown provider for an existing one must fail during planning")
+			require.Equal(t, "Unknown classification provider", resp.Diagnostics.Errors()[0].Summary())
+		})
+	}
+}

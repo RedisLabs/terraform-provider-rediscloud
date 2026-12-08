@@ -227,7 +227,7 @@ func AgentMemoryResourceSchema(ctx context.Context) schema.Schema {
 			"classification_provider": schema.StringAttribute{
 				Optional:      true,
 				Computed:      true,
-				Description:   "Classification provider. Changing it replaces the store.",
+				Description:   "Classification provider. Changing it replaces the store, so an existing store's provider must be known during planning.",
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIf(classificationProviderChanged, "Changing the classification provider replaces the store.", "Changing the classification provider replaces the store.")},
 			},
@@ -268,7 +268,9 @@ func (*agentMemoryResource) ConfigValidators(context.Context) []resource.ConfigV
 	}
 }
 
-// Adding classification is supported; changing an existing provider is not.
+// Adding classification is supported; changing an existing provider is not. An unknown
+// configured value never gets here for a store that has a provider, because ModifyPlan
+// rejects it: neither keeping nor replacing the store can be planned safely for it.
 func classificationProviderChanged(_ context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
 	resp.RequiresReplace = !req.ConfigValue.IsNull() && !req.ConfigValue.IsUnknown() && !req.StateValue.IsNull() && !req.StateValue.Equal(req.PlanValue)
 }

@@ -38,7 +38,7 @@ resource "rediscloud_iris_agent_memory" "example" {
 - `classification_api_key` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Classification API key. Write-only; omitted from plan and state. Increment classification_api_key_version to rotate. Omit the key and its version for providers that require no credentials.
 - `classification_api_key_version` (Number) Positive credential rotation version. Increment whenever classification_api_key changes.
 - `classification_model` (String) Classification model.
-- `classification_provider` (String) Classification provider. Changing it replaces the store.
+- `classification_provider` (String) Classification provider. Changing it replaces the store, so an existing store's provider must be known during planning.
 - `custom_detector` (Block Set) A custom regular-expression sensitive-data detector. (see [below for nested schema](#nestedblock--custom_detector))
 - `custom_detectors_enabled` (Boolean) Enable the custom detector group.
 - `custom_memory_type` (Block Set) Initial custom memory types. Retained from configuration because the store API does not return them; changes replace the store. Use the memory-type resource for ongoing CRUD. (see [below for nested schema](#nestedblock--custom_memory_type))
