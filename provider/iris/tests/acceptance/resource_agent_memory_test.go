@@ -26,6 +26,26 @@ type fixture struct {
 	api       *client.IrisServiceClient
 	name, id  string
 	directory string
+	// infrastructureDirectory holds the shared subscription and database without the scenario
+	// file, so a step can destroy the scenario's resources while their parents remain.
+	infrastructureDirectory string
+}
+
+// assemble copies only the named checked-in files into a fresh directory, so local Terraform
+// override files next to them are never loaded.
+func assemble(t *testing.T, files ...string) string {
+	t.Helper()
+	directory := t.TempDir()
+	for _, file := range files {
+		content, err := os.ReadFile(filepath.Join("testdata", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(directory, filepath.Base(file)), content, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return directory
 }
 
 func newFixture(t *testing.T, storeConfig string) *fixture {
@@ -46,16 +66,8 @@ func newFixture(t *testing.T, storeConfig string) *fixture {
 		prefix = "tf-test"
 	}
 	f := &fixture{api: api, name: fmt.Sprintf("%s-iris-acc-%d", prefix, time.Now().UnixNano())}
-	f.directory = t.TempDir()
-	for _, file := range []string{"infrastructure/database.tf", storeConfig} {
-		content, err := os.ReadFile(filepath.Join("testdata", file))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(f.directory, filepath.Base(file)), content, 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	f.directory = assemble(t, "infrastructure/database.tf", storeConfig)
+	f.infrastructureDirectory = assemble(t, "infrastructure/database.tf", "infrastructure/name.tf")
 	t.Cleanup(func() {
 		if f.id != "" {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -119,6 +131,22 @@ func (f *fixture) destroy(state *terraform.State) error {
 	}
 	return nil
 }
+
+// removeStore is the explicit final deletion step: it drops the scenario, keeps the shared
+// subscription and database, then asks Iris whether the store is gone. CheckDestroy alone is not
+// enough, because it runs after the database and subscription are destroyed, so parent cleanup
+// could hide a store that was never deleted. f.id must already hold the store's ID.
+func (f *fixture) removeStore() resource.TestStep {
+	return resource.TestStep{
+		ConfigDirectory:  config.StaticDirectory(f.infrastructureDirectory),
+		ConfigVariables:  config.Variables{"name": config.StringVariable(f.name)},
+		ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(address, plancheck.ResourceActionDestroy)}},
+		Check: resource.ComposeTestCheckFunc(
+			resource.TestCheckResourceAttrSet("rediscloud_essentials_database.test", "db_id"),
+			f.destroy,
+		),
+	}
+}
 func (f *fixture) testCase(t *testing.T, steps []resource.TestStep) resource.TestCase {
 	t.Helper()
 	return resource.TestCase{
@@ -146,6 +174,7 @@ func TestAccResourceIrisAgentMemory_CRUDI(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, Check: f.remote(172800)},
+		f.removeStore(),
 	}))
 }
 func TestAccResourceIrisAgentMemory_Replacement(t *testing.T) {
@@ -175,6 +204,7 @@ func TestAccResourceIrisAgentMemory_Replacement(t *testing.T) {
 			}
 			return nil
 		}},
+		f.removeStore(),
 	}))
 }
 func TestAccResourceIrisAgentMemory_CustomerModels(t *testing.T) {
@@ -192,5 +222,6 @@ func TestAccResourceIrisAgentMemory_CustomerModels(t *testing.T) {
 	resource.Test(t, f.testCase(t, []resource.TestStep{
 		{ConfigDirectory: config.StaticDirectory(f.directory), ConfigVariables: config.Variables{"name": config.StringVariable(f.name)}, Check: f.remote(86400)},
 		{ConfigDirectory: config.StaticDirectory(f.directory), ConfigVariables: config.Variables{"name": config.StringVariable(f.name)}, ResourceName: address, ImportState: true, ImportStateVerify: true, ImportStateVerifyIgnore: []string{"custom_memory_type", "llm_api_key_version", "embedding_api_key_version"}},
+		f.removeStore(),
 	}))
 }
