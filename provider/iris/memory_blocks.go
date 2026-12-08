@@ -16,6 +16,7 @@ import (
 
 func memoryFieldBlock() schema.SetNestedBlock {
 	return schema.SetNestedBlock{
+		CustomType:  NewMemoryFieldSetType(),
 		Description: "Structured fields of this memory type. Immutable after creation.",
 		NestedObject: schema.NestedBlockObject{Attributes: map[string]schema.Attribute{
 			"name": schema.StringAttribute{
@@ -117,11 +118,11 @@ type MemoryFieldModel struct {
 }
 
 type CustomMemoryTypeModel struct {
-	Name              types.String `tfsdk:"name"`
-	Description       types.String `tfsdk:"description"`
-	Fields            types.Set    `tfsdk:"field"`
-	ExtractionPrompt  types.String `tfsdk:"extraction_prompt"`
-	ExtractionEnabled types.Bool   `tfsdk:"extraction_enabled"`
+	Name              types.String        `tfsdk:"name"`
+	Description       types.String        `tfsdk:"description"`
+	Fields            MemoryFieldSetValue `tfsdk:"field"`
+	ExtractionPrompt  types.String        `tfsdk:"extraction_prompt"`
+	ExtractionEnabled types.Bool          `tfsdk:"extraction_enabled"`
 }
 
 type BuiltInDetectorModel struct {
@@ -138,6 +139,6 @@ type CustomDetectorModel struct {
 }
 
 var memoryFieldElementType = types.ObjectType{AttrTypes: customtypes.AttrTypesOf(MemoryFieldModel{})}
-var customMemoryTypeElementType = types.ObjectType{AttrTypes: customtypes.AttrTypesOf(CustomMemoryTypeModel{Fields: types.SetNull(memoryFieldElementType)})}
+var customMemoryTypeElementType = types.ObjectType{AttrTypes: customtypes.AttrTypesOf(CustomMemoryTypeModel{})}
 var builtInDetectorElementType = types.ObjectType{AttrTypes: customtypes.AttrTypesOf(BuiltInDetectorModel{})}
 var customDetectorElementType = types.ObjectType{AttrTypes: customtypes.AttrTypesOf(CustomDetectorModel{})}

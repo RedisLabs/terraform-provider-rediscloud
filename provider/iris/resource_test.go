@@ -24,7 +24,7 @@ import (
 )
 
 func TestSchemasMatchModels(t *testing.T) {
-	models := []any{AgentMemoryModel{Timeouts: nullTimeouts(), Endpoints: types.SetNull(endpointElementType), CustomMemoryTypes: types.SetNull(customMemoryTypeElementType), BuiltInDetectors: types.SetNull(builtInDetectorElementType), CustomDetectors: types.SetNull(customDetectorElementType)}, AgentMemoryTypeModel{Timeouts: nullTimeouts(), Fields: types.SetNull(memoryFieldElementType)}, IdentityAPIKeyModel{Timeouts: nullTimeouts(), Grants: types.SetNull(grantElementType)}}
+	models := []any{AgentMemoryModel{Timeouts: nullTimeouts(), Endpoints: types.SetNull(endpointElementType), CustomMemoryTypes: types.SetNull(customMemoryTypeElementType), BuiltInDetectors: types.SetNull(builtInDetectorElementType), CustomDetectors: types.SetNull(customDetectorElementType)}, AgentMemoryTypeModel{Timeouts: nullTimeouts(), Fields: NullMemoryFieldSet()}, IdentityAPIKeyModel{Timeouts: nullTimeouts(), Grants: types.SetNull(grantElementType)}}
 	for i, constructor := range Resources() {
 		r := constructor()
 		resp := resource.SchemaResponse{}

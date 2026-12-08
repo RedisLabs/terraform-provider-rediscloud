@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stretchr/testify/require"
@@ -14,17 +16,24 @@ func TestMemoryCollectionSchemaTypes(t *testing.T) {
 	for _, tc := range []struct {
 		element types.ObjectType
 		block   schema.SetNestedBlock
+		setType attr.Type
 	}{
-		{memoryFieldElementType, memoryFieldBlock()},
-		{customMemoryTypeElementType, customMemoryTypeBlock()},
-		{builtInDetectorElementType, builtInDetectorBlock()},
-		{customDetectorElementType, customDetectorBlock()},
+		{memoryFieldElementType, memoryFieldBlock(), NewMemoryFieldSetType()},
+		{customMemoryTypeElementType, customMemoryTypeBlock(), types.SetType{ElemType: customMemoryTypeElementType}},
+		{builtInDetectorElementType, builtInDetectorBlock(), types.SetType{ElemType: builtInDetectorElementType}},
+		{customDetectorElementType, customDetectorBlock(), types.SetType{ElemType: customDetectorElementType}},
 	} {
-		require.True(t, tc.block.Type().Equal(types.SetType{ElemType: tc.element}))
+		require.True(t, tc.block.Type().Equal(tc.setType))
 		require.True(t, tc.element.Equal(tc.block.NestedObject.Type()))
 	}
+	// The inline and the standalone memory type declare their fields with one shared type.
 	nested := customMemoryTypeBlock().NestedObject.Blocks["field"].(schema.SetNestedBlock)
 	require.True(t, memoryFieldElementType.Equal(nested.NestedObject.Type()))
+	require.True(t, NewMemoryFieldSetType().Equal(nested.Type()))
+	standalone := NewAgentMemoryTypeResource()
+	var response resource.SchemaResponse
+	standalone.Schema(context.Background(), resource.SchemaRequest{}, &response)
+	require.True(t, NewMemoryFieldSetType().Equal(response.Schema.Blocks["field"].Type()))
 }
 
 func TestMemoryTypesRoundTripAndOrder(t *testing.T) {
