@@ -4,12 +4,20 @@
 
 ### Fixed
 
+- `rediscloud_private_link` and `rediscloud_active_active_private_link` now verify principal values, types, and association status after creation and principal updates, before refreshing Terraform state. Verification waits for the complete configured set to be `associated` or `associating`, retries missing or extra principals, and reports failed associations or timeouts as errors. This prevents successful applies from silently accepting incomplete API changes. Applies that previously succeeded can now fail; correct the reported principal mismatch or association failure before retrying.
+- After a delete task completes, both PrivateLink resources now verify absence through the PrivateLink API before clearing Terraform state. If verification fails or times out, the resource remains in state so `terraform destroy` can be retried instead of losing track of an incomplete deletion.
+- The `rediscloud_active_active_private_link` data source now populates `principals` and retains the configured subscription and region IDs when reading API responses, including responses that omit those IDs.
+- `rediscloud_subscription`: changing `multiple_availability_zones` or the deployment `region` after provisioning now requires subscription replacement because the API cannot apply these changes in place. Review the replacement plan before applying it, since dependent database resources may also be replaced and lose their data. Make sure `creation_plan` is present to create the replacement subscription.
 - `rediscloud_essentials_database` now waits through the `active-upgrade-pending` and `bdb-update-pending` statuses, as `rediscloud_subscription_database` already does. Changing `redis_version` no longer fails with `unexpected state 'active-upgrade-pending', wanted target 'active'`.
 - `rediscloud_active_active_transit_gateway_attachment` and `rediscloud_active_active_transit_gateway_route` reads now wait for their configured Transit Gateway attachment to appear. All resources are expected to be managed exclusively through Terraform, so a missing attachment is treated as a read failure rather than an out-of-band deletion that removes the resource from Terraform state. Temporarily empty or incomplete API responses continue polling; if the attachment remains absent, the read returns an error after the configured read timeout.
 
 ### Changed
 
 - Migrated the `rediscloud_database` data source to the Terraform Plugin Framework.
+- PrivateLink Create, Update, and Delete now use a single operation deadline covering API requests, readiness waits, and result verification. Both resources have an explicit 30-minute default Update timeout. The shared deadline keeps polling within the configured operation limit; increase the corresponding `timeouts.create`, `timeouts.update`, or `timeouts.delete` value if an operation needs more time.
+- PR and main CI workflows now run the Pro and Active-Active PrivateLink acceptance tests, covering creation, data-source reads, import, and deletion. The AA fixtures use `eu-west-3` and `eu-central-1`, and verification data sources explicitly depend on the resources they query.
+- Added PrivateLink regression tests for principal membership and status, delayed API visibility, deletion verification, and AA data-source outputs. The shared fake API now supports asynchronous resource-read tasks and uses individual task handlers instead of a task-result map and separate task mutex.
+- Added agent guidance for readable fake API tests, deletion verification, explicit dependencies for verification data sources in Terraform tests, and AA PrivateLink region/AZ selection.
 - Raised the Go toolchain to 1.26.11 to pick up the fix for GO-2026-6859 in `net/http`.
 - Upgraded `rediscloud-go-api` from 0.53.0 to 0.54.0. GET requests to the API are now retried on connection resets and Cloudflare 520-524 responses, which made acceptance tests flaky.
 - Migrated `rediscloud_acl_role` data source from Terraform SDK v2 to the Terraform Plugin Framework with no schema changes.
