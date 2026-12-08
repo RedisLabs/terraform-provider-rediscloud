@@ -32,6 +32,20 @@ actionable. Put multi-step procedures in a task skill instead.
   as not found and increments `NotFoundChecks` before evaluating the returned
   state. Return a non-nil result when the refresh should remain pending. Return
   nil only when absence is intentional.
+- **Data-source verification in Terraform tests.** When a unit or acceptance
+  test creates a resource and verifies it through a data source, add an explicit
+  `depends_on` in the `data` block listing the resource being verified. Keep this
+  explicit even when an attribute reference already implies the dependency, so
+  the fixture makes it clear that verification must follow resource creation or
+  updates. This rule applies to tests that run Terraform. Exclude setup lookups
+  that supply inputs for resource creation, such as payment-method data sources.
+- **Active-Active PrivateLink placement.** Subscription provisioning chooses
+  the Availability Zone, and some AZs do not support Redis Cloud PrivateLink.
+  Coordinate acceptance-test region choices with RCP so PrivateLink is supported
+  in every AZ that provisioning may select. The AA PrivateLink fixtures currently
+  use `eu-west-3` and `eu-central-1`. Keep the region lists in the creation and
+  deletion fixtures identical so the deletion step does not also request
+  subscription region changes.
 - **Out-of-band deletion.** Treat a Redis Cloud resource that is missing during
   Read as an error. Resources recorded in Terraform state are expected to be
   managed exclusively through Terraform, so do not clear the resource ID to
@@ -95,6 +109,18 @@ break an existing workflow must state both what changes and why the new behavior
 is intentional. Describe the user-visible impact and any action users must take.
 A fact-only entry is not sufficient.
 
+## Verify resource deletion
+
+Confirm asynchronous deletion through the resource's own API before removing it
+from Terraform state. Task completion and parent readiness do not prove that the
+resource is gone. Keep the resource in state if verification fails or times out
+so Terraform can retry deletion. Use the configured Delete timeout for the request
+and every subsequent wait.
+
+Include an explicit final deletion step in resource acceptance tests. Verify
+absence through the resource's API while any parent resources still exist.
+Parent cleanup can hide an incomplete child deletion.
+
 ## Branches and pull requests
 
 Base ordinary work on the newest active `release/<x.y.z>` branch and target the
@@ -123,6 +149,23 @@ merge.
 `.github/workflows/terraform_provider_pr.yml` defines the branches for which pull
 request checks run. `RELEASE_PROCESS.md` describes the separate process of
 merging a completed release branch into `main`.
+
+## Pull request comments
+
+Post every PR comment as a review comment attached to a specific line in a
+changed file. Do not put feedback in top-level PR conversation comments or review
+bodies. Give each independent topic its own thread and keep follow-up replies in
+that thread.
+
+For general feedback about the entire PR, attach the comment to a commentable
+line in the first file shown under Files changed. Explicitly label it as a
+general PR comment and state that it is attached to the file only to provide a
+thread and resolution controls.
+
+GitHub's top-level PR comments and review bodies do not support the per-topic
+threads and resolution controls provided by line comments. Separate threads let
+several conversations proceed in parallel and make it clear which requests are
+pending and which have been resolved.
 
 ## System ownership
 
@@ -171,6 +214,7 @@ Recurring workflows live as Agent Skills:
 | Skill | Use it for |
 | --- | --- |
 | `migrate-to-plugin-framework` | Migrating an SDKv2 resource or data source, or adding a new Framework implementation. |
+| [write-terraform-unit-tests](.agents/skills/write-terraform-unit-tests/SKILL.md) | Read before writing or refactoring fake-API-backed Terraform resource or data-source unit tests, including during migrations. |
 
 Skills are stored at `.agents/skills/<skill-name>/SKILL.md`. When adding or
 changing a skill, validate it with the available Agent Skills validator.

@@ -10,6 +10,9 @@ import (
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/privatelink"
 )
 
+// The SDK exposes principal types as strings without constants for their values.
+const principalTypeAWSAccount = "aws_account"
+
 func TestUnitFlattenConnections(t *testing.T) {
 	// Test that FlattenConnections produces keys that match the schema
 	connections := []*pl.PrivateLinkConnection{
@@ -72,12 +75,12 @@ func TestUnitFlattenPrincipals(t *testing.T) {
 	principals := []*pl.PrivateLinkPrincipal{
 		{
 			Principal: redis.String("arn:aws:iam::123456789012:root"),
-			Type:      redis.String("aws_account"),
+			Type:      redis.String(principalTypeAWSAccount),
 			Alias:     redis.String("my-account"),
 		},
 		{
 			Principal: redis.String("arn:aws:iam::987654321098:root"),
-			Type:      redis.String("aws_account"),
+			Type:      redis.String(principalTypeAWSAccount),
 			Alias:     redis.String("another-account"),
 		},
 	}
@@ -96,4 +99,21 @@ func TestUnitFlattenPrincipals(t *testing.T) {
 	// Results should be sorted by principal
 	assert.Equal(t, "arn:aws:iam::123456789012:root", result[0]["principal"])
 	assert.Equal(t, "arn:aws:iam::987654321098:root", result[1]["principal"])
+}
+
+func privateLinkPrincipal(principal string) pl.PrivateLinkPrincipal {
+	return pl.PrivateLinkPrincipal{
+		Principal: redis.String(principal),
+		Type:      redis.String(principalTypeAWSAccount),
+	}
+}
+
+func apiPrincipalList(status string, principals ...string) []*pl.PrivateLinkPrincipal {
+	result := make([]*pl.PrivateLinkPrincipal, 0, len(principals))
+	for _, principal := range principals {
+		value := privateLinkPrincipal(principal)
+		value.Status = redis.String(status)
+		result = append(result, &value)
+	}
+	return result
 }
