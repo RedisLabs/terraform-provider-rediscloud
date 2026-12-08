@@ -39,6 +39,15 @@ func (m AgentMemoryModel) validateModelSelections(previous AgentMemoryModel, dia
 	requireStoreSetting("embedding_model", m.EmbeddingModel, previous.EmbeddingModel, selected, diagnostics)
 	classification := optionalString(m.ClassificationProvider) != nil || optionalString(m.ClassificationModel) != nil || optionalString(m.ClassificationAPIKey) != nil
 	requireStoreSetting("classification_provider", m.ClassificationProvider, previous.ClassificationProvider, classification, diagnostics)
+	// Changing an existing classification provider replaces the store, and an unknown value
+	// cannot be told apart from a change until apply. Planning an update and then resolving
+	// to another provider makes Terraform reject the final plan, while planning a replacement
+	// could destroy a store whose provider turns out to be unchanged. Reject the plan before
+	// either can happen. Adding classification to a store that has none is an update either way.
+	if m.ClassificationProvider.IsUnknown() && !previous.ClassificationProvider.IsNull() {
+		diagnostics.AddAttributeError(path.Root("classification_provider"), "Unknown classification provider",
+			"This store already has a classification provider, and changing it replaces the store. Its configured value is not known until apply, so Terraform cannot plan whether the store is kept or replaced. Use a value that is known during planning, such as a literal or an input variable.")
+	}
 	requireStoreSetting("classification_model", m.ClassificationModel, previous.ClassificationModel, classification, diagnostics)
 }
 
