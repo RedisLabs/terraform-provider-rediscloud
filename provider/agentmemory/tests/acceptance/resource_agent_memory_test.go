@@ -241,6 +241,10 @@ func TestAccResourceRedisCloudAgentMemory_CRUDI(t *testing.T) {
 func TestAccResourceRedisCloudAgentMemory_Replacement(t *testing.T) {
 	f := newFixture(t, "testdata/store.tf")
 	tracked := &trackedResources{}
+	replacementChecks := resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+		plancheck.ExpectResourceAction(storeResource, plancheck.ResourceActionDestroyBeforeCreate),
+		plancheck.ExpectResourceAction(keyResource, plancheck.ResourceActionDestroyBeforeCreate),
+	}}
 	resource.Test(t, f.testCase(tracked, []resource.TestStep{
 		{
 			ConfigDirectory: config.StaticDirectory(f.directory),
@@ -257,21 +261,6 @@ func TestAccResourceRedisCloudAgentMemory_Replacement(t *testing.T) {
 			},
 			Check: resource.ComposeAggregateTestCheckFunc(tracked.remember(false, false), checkRemoteResources),
 		},
-		replacementPlan(resource.TestStep{
-			ConfigDirectory: config.StaticDirectory(f.directory),
-			ConfigVariables: config.Variables{
-				"name":               config.StringVariable(f.name),
-				"region":             config.StringVariable(f.region),
-				"cloud_account_name": config.StringVariable(f.cloudAccount),
-				"team":               config.StringVariable(f.team),
-				"owner":              config.StringVariable(f.owner),
-				"card_type":          config.StringVariable(f.cardType),
-				"card_last_four":     config.StringVariable(f.cardLastFour),
-				"redis_version":      f.redisVersion,
-				"database_count":     config.IntegerVariable(2),
-				"database_index":     config.IntegerVariable(1),
-			},
-		}),
 		{
 			ConfigDirectory: config.StaticDirectory(f.directory),
 			ConfigVariables: config.Variables{
@@ -286,24 +275,9 @@ func TestAccResourceRedisCloudAgentMemory_Replacement(t *testing.T) {
 				"database_count":     config.IntegerVariable(2),
 				"database_index":     config.IntegerVariable(1),
 			},
-			Check: resource.ComposeAggregateTestCheckFunc(tracked.remember(true, true), checkRemoteResources, tracked.checkSuperseded),
+			ConfigPlanChecks: replacementChecks,
+			Check:            resource.ComposeAggregateTestCheckFunc(tracked.remember(true, true), checkRemoteResources, tracked.checkSuperseded),
 		},
-		replacementPlan(resource.TestStep{
-			ConfigDirectory: config.StaticDirectory(f.directory),
-			ConfigVariables: config.Variables{
-				"name":               config.StringVariable(f.name),
-				"region":             config.StringVariable(f.region),
-				"cloud_account_name": config.StringVariable(f.cloudAccount),
-				"team":               config.StringVariable(f.team),
-				"owner":              config.StringVariable(f.owner),
-				"card_type":          config.StringVariable(f.cardType),
-				"card_last_four":     config.StringVariable(f.cardLastFour),
-				"redis_version":      f.redisVersion,
-				"database_count":     config.IntegerVariable(2),
-				"database_index":     config.IntegerVariable(1),
-				"field_type":         config.StringVariable("bool"),
-			},
-		}),
 		{
 			ConfigDirectory: config.StaticDirectory(f.directory),
 			ConfigVariables: config.Variables{
@@ -319,18 +293,10 @@ func TestAccResourceRedisCloudAgentMemory_Replacement(t *testing.T) {
 				"database_index":     config.IntegerVariable(1),
 				"field_type":         config.StringVariable("bool"),
 			},
-			Check: resource.ComposeAggregateTestCheckFunc(tracked.remember(true, true), checkRemoteResources, tracked.checkSuperseded),
+			ConfigPlanChecks: replacementChecks,
+			Check:            resource.ComposeAggregateTestCheckFunc(tracked.remember(true, true), checkRemoteResources, tracked.checkSuperseded),
 		},
 	}))
-}
-
-func replacementPlan(step resource.TestStep) resource.TestStep {
-	step.PlanOnly, step.ExpectNonEmptyPlan = true, true
-	step.ConfigPlanChecks = resource.ConfigPlanChecks{PostApplyPostRefresh: []plancheck.PlanCheck{
-		plancheck.ExpectResourceAction(storeResource, plancheck.ResourceActionDestroyBeforeCreate),
-		plancheck.ExpectResourceAction(keyResource, plancheck.ResourceActionDestroyBeforeCreate),
-	}}
-	return step
 }
 
 func keyImportID(state *terraform.State) (string, error) {
