@@ -50,7 +50,7 @@ func TestMemoryTypeDeleteDisablesExtractionWithFreshRevision(t *testing.T) {
 				}
 				assert.NoError(t, json.NewEncoder(w).Encode(current))
 			})
-			previous := AgentMemoryTypeModel{Timeouts: nullTimeouts(), ID: types.StringValue("profile"), Name: types.StringValue("profile"), StoreID: types.StringValue("store-1"), Fields: types.SetNull(memoryFieldElementType), Revision: types.StringValue("stale"), Description: types.StringValue("Profile")}
+			previous := AgentMemoryTypeModel{Timeouts: nullTimeouts(), ID: types.StringValue("profile"), Name: types.StringValue("profile"), StoreID: types.StringValue("store-1"), Fields: NullMemoryFieldSet(), Revision: types.StringValue("stale"), Description: types.StringValue("Profile")}
 			response := resource.DeleteResponse{}
 			r.Delete(context.Background(), resource.DeleteRequest{State: modelState(t, r, &previous)}, &response)
 			require.False(t, response.Diagnostics.HasError(), response.Diagnostics)
@@ -75,7 +75,7 @@ func TestMemoryTypeDeleteStopsAfterDisableFailure(t *testing.T) {
 			w.WriteHeader(204)
 		}
 	})
-	previous := AgentMemoryTypeModel{Timeouts: nullTimeouts(), ID: types.StringValue("profile"), Name: types.StringValue("profile"), StoreID: types.StringValue("store-1"), Fields: types.SetNull(memoryFieldElementType), Revision: types.StringValue("stale")}
+	previous := AgentMemoryTypeModel{Timeouts: nullTimeouts(), ID: types.StringValue("profile"), Name: types.StringValue("profile"), StoreID: types.StringValue("store-1"), Fields: NullMemoryFieldSet(), Revision: types.StringValue("stale")}
 	response := resource.DeleteResponse{}
 	r.Delete(context.Background(), resource.DeleteRequest{State: modelState(t, r, &previous)}, &response)
 	require.True(t, response.Diagnostics.HasError())

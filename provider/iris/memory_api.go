@@ -126,13 +126,12 @@ func extractionToAPI(prompt types.String, enabled types.Bool) *memoryExtraction 
 	}
 	return &memoryExtraction{Prompt: optionalString(prompt), Enabled: optionalBool(enabled)}
 }
-func memoryFieldsToAPI(ctx context.Context, v types.Set) ([]memoryField, diag.Diagnostics) {
+func memoryFieldsToAPI(ctx context.Context, v MemoryFieldSetValue) ([]memoryField, diag.Diagnostics) {
 	fields := make([]memoryField, 0)
 	if v.IsNull() || v.IsUnknown() {
 		return fields, nil
 	}
-	var models []MemoryFieldModel
-	d := v.ElementsAs(ctx, &models, false)
+	models, d := v.AsModels(ctx)
 	if d.HasError() {
 		return nil, d
 	}
@@ -141,13 +140,12 @@ func memoryFieldsToAPI(ctx context.Context, v types.Set) ([]memoryField, diag.Di
 	}
 	return fields, d
 }
-func memoryFieldsFromAPI(ctx context.Context, fields []memoryField) (types.Set, diag.Diagnostics) {
+func memoryFieldsFromAPI(ctx context.Context, fields []memoryField) (MemoryFieldSetValue, diag.Diagnostics) {
 	models := make([]MemoryFieldModel, 0, len(fields))
 	for _, f := range fields {
 		models = append(models, MemoryFieldModel{Name: types.StringValue(f.Name), Description: types.StringValue(f.Description), Type: types.StringValue(f.Type)})
 	}
-	v, d := types.SetValueFrom(ctx, memoryFieldElementType, models)
-	return v, d
+	return NewMemoryFieldSet(ctx, models)
 }
 func memoryTypesToAPI(ctx context.Context, v types.Set) ([]memoryCustomType, diag.Diagnostics) {
 	result := make([]memoryCustomType, 0)

@@ -9,15 +9,15 @@ import (
 )
 
 type AgentMemoryTypeModel struct {
-	Timeouts          timeouts.Value `tfsdk:"timeouts"`
-	Description       types.String   `tfsdk:"description"`
-	ExtractionPrompt  types.String   `tfsdk:"extraction_prompt"`
-	ExtractionEnabled types.Bool     `tfsdk:"extraction_enabled"`
-	Fields            types.Set      `tfsdk:"field"`
-	ID                types.String   `tfsdk:"id"`
-	Name              types.String   `tfsdk:"name"`
-	Revision          types.String   `tfsdk:"revision"`
-	StoreID           types.String   `tfsdk:"store_id"`
+	Timeouts          timeouts.Value      `tfsdk:"timeouts"`
+	Description       types.String        `tfsdk:"description"`
+	ExtractionPrompt  types.String        `tfsdk:"extraction_prompt"`
+	ExtractionEnabled types.Bool          `tfsdk:"extraction_enabled"`
+	Fields            MemoryFieldSetValue `tfsdk:"field"`
+	ID                types.String        `tfsdk:"id"`
+	Name              types.String        `tfsdk:"name"`
+	Revision          types.String        `tfsdk:"revision"`
+	StoreID           types.String        `tfsdk:"store_id"`
 }
 
 func (m *AgentMemoryTypeModel) setFromAPI(ctx context.Context, current *agentMemoryTypeResponse) diag.Diagnostics {
