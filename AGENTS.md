@@ -204,6 +204,7 @@ Recurring workflows live as Agent Skills:
 
 | Skill | Use it for |
 | --- | --- |
+| [terraform-provider-code-review](.agents/skills/terraform-provider-code-review/SKILL.md) | Reviewing provider changes and checking migration compatibility against the parent branch. |
 | `migrate-to-plugin-framework` | Migrating an SDKv2 resource or data source, or adding a new Framework implementation. |
 | [write-terraform-unit-tests](.agents/skills/write-terraform-unit-tests/SKILL.md) | Read before writing or refactoring fake-API-backed Terraform resource or data-source unit tests, including during migrations. |
 
