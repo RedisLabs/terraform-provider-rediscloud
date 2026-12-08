@@ -80,11 +80,15 @@ resource "rediscloud_subscription_database" "example" {
 }
 
 data "rediscloud_database" "example-by-id" {
+  depends_on = [rediscloud_subscription_database.example]
+
   subscription_id = rediscloud_subscription.example.id
   db_id           = rediscloud_subscription_database.example.db_id
 }
 
 data "rediscloud_database" "example-by-name" {
+  depends_on = [rediscloud_subscription_database.example]
+
   subscription_id = rediscloud_subscription.example.id
   name            = rediscloud_subscription_database.example.name
 }
