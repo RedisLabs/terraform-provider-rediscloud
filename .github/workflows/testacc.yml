@@ -28,7 +28,7 @@ on:
         required: true
         type: number
       s3_backup:
-        description: 'Enable -s3Backup and use the dedicated S3 test credentials'
+        description: 'Run the S3 remote backup acceptance tests'
         type: boolean
         default: false
 
@@ -88,12 +88,9 @@ jobs:
       - name: Verify S3 backup prerequisites
         if: inputs.s3_backup
         shell: nix develop --command bash -e {0}
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.REMOTE_BACKUP_AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.REMOTE_BACKUP_AWS_SECRET_ACCESS_KEY }}
         run: |
           if [[ -z "$AWS_ACCESS_KEY_ID" || -z "$AWS_SECRET_ACCESS_KEY" ]]; then
-            echo '::error::Configure REMOTE_BACKUP_AWS_ACCESS_KEY_ID and REMOTE_BACKUP_AWS_SECRET_ACCESS_KEY in integration-tests.'
+            echo '::error::Remote backup tests require the CLOUD_ACCOUNT_KEY and CLOUD_ACCOUNT_SECRET repository secrets.'
             exit 1
           fi
           if [[ "$(aws --version 2>&1)" != aws-cli/2.* ]]; then
@@ -173,8 +170,6 @@ jobs:
         env:
           TEST_PATTERN: ${{ inputs.test_pattern }}
           S3_BACKUP: ${{ inputs.s3_backup }}
-          REMOTE_BACKUP_AWS_ACCESS_KEY_ID: ${{ inputs.s3_backup && secrets.REMOTE_BACKUP_AWS_ACCESS_KEY_ID || '' }}
-          REMOTE_BACKUP_AWS_SECRET_ACCESS_KEY: ${{ inputs.s3_backup && secrets.REMOTE_BACKUP_AWS_SECRET_ACCESS_KEY || '' }}
         run: |
           set -euo pipefail
 
@@ -194,9 +189,6 @@ jobs:
           export REDISCLOUD_SECRET_KEY="$access_secret"
 
           if [[ "$S3_BACKUP" == true ]]; then
-            export AWS_ACCESS_KEY_ID="$REMOTE_BACKUP_AWS_ACCESS_KEY_ID"
-            export AWS_SECRET_ACCESS_KEY="$REMOTE_BACKUP_AWS_SECRET_ACCESS_KEY"
-            unset REMOTE_BACKUP_AWS_ACCESS_KEY_ID REMOTE_BACKUP_AWS_SECRET_ACCESS_KEY
             make testacc-s3-backup TF_LOG=
           else
             make testacc
