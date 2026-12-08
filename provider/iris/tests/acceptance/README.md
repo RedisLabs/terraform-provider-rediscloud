@@ -32,6 +32,10 @@ out-of-band deletion of a store, immutable custom-field replacement, and
 confirmed destroy. A second-database replacement is not run because each fixture
 provisions one database.
 
+Each store scenario ends with an explicit deletion step: it removes the store while its
+database and subscription remain, then asks Iris whether the store is gone. Deleting the
+parents cannot hide an incomplete store deletion.
+
 These tests do not cover the following, which only the unit tests exercise
 against a mock server, so they have not been run against a real service by this
 suite: credential rotation (the fixtures set a credential version once and never
