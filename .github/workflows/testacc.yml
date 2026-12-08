@@ -27,6 +27,14 @@ on:
         description: 'Seconds to sleep (stagger) ephemeral account creation'
         required: true
         type: number
+      iris:
+        description: >-
+          Run against the Iris gateway of the environment the account is created in.
+          The provisioning workflow returns its origin as `irisUrl`; the job fails
+          when it does not, because the Iris tests skip, and so pass, without it.
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -161,6 +169,7 @@ jobs:
         shell: nix develop --command bash -e {0}
         env:
           TEST_PATTERN: ${{ inputs.test_pattern }}
+          IRIS: ${{ inputs.iris }}
         run: |
           set -euo pipefail
 
@@ -168,16 +177,29 @@ jobs:
           cloud_url="$(jq -er '.cloudUrl' <<< "$plaintext")"
           access_key="$(jq -er '.accessKey' <<< "$plaintext")"
           access_secret="$(jq -er '.secretKey' <<< "$plaintext")"
+          # Only environments that host Iris return an origin; absent means empty.
+          iris_url="$(jq -r '.irisUrl // empty' <<< "$plaintext")"
           unset plaintext
           # Mask before any use, then re-export under the provider's env-var
           # names; the export stays confined to this step's process.
           echo "::add-mask::$cloud_url"
           echo "::add-mask::$access_key"
           echo "::add-mask::$access_secret"
+          [ -z "$iris_url" ] || echo "::add-mask::$iris_url"
 
           export REDISCLOUD_URL="$cloud_url"
           export REDISCLOUD_ACCESS_KEY="$access_key"
           export REDISCLOUD_SECRET_KEY="$access_secret"
+
+          # The Iris tests skip when REDISCLOUD_IRIS_URL is unset, and a skipped test
+          # passes. Fail instead; the sweep and deletion steps still run.
+          if [ "$IRIS" = "true" ]; then
+            if [ -z "$iris_url" ]; then
+              echo "::error::The provisioning workflow returned no irisUrl for this environment, so the Iris tests cannot run"
+              exit 1
+            fi
+            export REDISCLOUD_IRIS_URL="$iris_url"
+          fi
 
           make testacc
 
@@ -192,6 +214,8 @@ jobs:
       - name: Sweep ephemeral account
         if: always() && steps.cleanup-handle.outputs.token != ''
         shell: nix develop --command bash -e {0}
+        env:
+          IRIS: ${{ inputs.iris }}
         run: |
           set -euo pipefail
 
@@ -199,14 +223,24 @@ jobs:
           cloud_url="$(jq -er '.cloudUrl' <<< "$plaintext")"
           access_key="$(jq -er '.accessKey' <<< "$plaintext")"
           access_secret="$(jq -er '.secretKey' <<< "$plaintext")"
+          iris_url="$(jq -r '.irisUrl // empty' <<< "$plaintext")"
           unset plaintext
           echo "::add-mask::$cloud_url"
           echo "::add-mask::$access_key"
           echo "::add-mask::$access_secret"
+          [ -z "$iris_url" ] || echo "::add-mask::$iris_url"
 
           export REDISCLOUD_URL="$cloud_url"
           export REDISCLOUD_ACCESS_KEY="$access_key"
           export REDISCLOUD_SECRET_KEY="$access_secret"
+
+          # The Iris sweepers do nothing without the URL. A zero-age sweep also needs the
+          # explicit opt-in, because it would otherwise delete stores that are still in use;
+          # the account is disposable and no test is running by now.
+          if [ "$IRIS" = "true" ] && [ -n "$iris_url" ]; then
+            export REDISCLOUD_IRIS_URL="$iris_url"
+            export IRIS_SWEEP_ALLOW_ACTIVE=1
+          fi
 
           if ! SWEEP_AGE_THRESHOLD='0s' make sweep 2>&1; then
             echo "::warning::Sweep of prefix '$TEST_RESOURCE_PREFIX' completed with errors - some resources may not have been cleaned up"
