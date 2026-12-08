@@ -121,6 +121,8 @@ The following arguments are supported:
   Hashing rules are sent when applying a configured policy change, including drift detected during planning.
   Unrelated database updates do not resend the policy. Empty policy state does not identify the hashing mode.
   An existing database cannot switch between Redis OSS hashing and regex hashing through an update.
+  See [Migrating between Redis OSS and regex hashing](#migrating-between-redis-oss-and-regex-hashing)
+  to move an existing database to the other hashing mode.
 
   **Warning:** Changing the hashing policy can permanently delete all existing database data, including
   when resetting to Standard rules or changing, reordering, inserting, or deleting rules. Terraform can
@@ -177,6 +179,32 @@ The `timeouts` block allows you to specify [timeouts](https://www.terraform.io/l
 * `public_endpoint` - Public endpoint to access the database
 * `private_endpoint` - Private endpoint to access the database
 * `redis_version_actual` - The Redis version of the database. Can differ from `redis_version` if `auto_minor_version_upgrade` is set to `true`
+
+## Migrating between Redis OSS and regex hashing
+
+Moving between Redis OSS hashing and either Standard or Custom regex hashing requires a new database.
+Keep the original database managed by Terraform until the migration and application cutover are complete.
+
+1. Add a separate `rediscloud_subscription_database` resource with a distinct Terraform resource name and
+   database name. Configure its capacity, connectivity, and security settings for your application.
+   For Standard regex hashing, set `hashing_policy` to the built-in pair shown above. For Custom regex
+   hashing, supply the desired rules on an account that supports Custom hashing. To use Redis OSS hashing,
+   omit `hashing_policy` on an account whose default is Redis OSS hashing. This resource does not expose a
+   setting that forces Redis OSS hashing, so omission alone does not guarantee that mode on every account.
+2. Review and apply a plan that creates the new database while retaining the original database.
+   Confirm the new database's hashing policy in Redis Cloud before transferring data.
+3. Transfer the data to the new database. For example, [back up the original database](https://redis.io/docs/latest/operate/rc/databases/back-up-data/)
+   and [import the backup into the new database](https://redis.io/docs/latest/operate/rc/databases/import-data/).
+   Pause application writes before the final backup and keep them paused through cutover, or use a
+   migration method that captures writes made during the transfer. Validate the migrated data and your
+   application's hash-tag and multi-key behavior against the new policy.
+4. Update application connections to use the new database's endpoint and credentials, then verify the
+   application works with the new database. Remove the original resource from the Terraform configuration
+   only after cutover and validation are complete. Review the deletion plan before applying it.
+
+Standard-to-Custom and Custom-to-Standard regex changes can be applied to an existing database when the
+account supports them, but they can delete its data. Use the same migration procedure when you need to
+preserve data across those changes.
 
 ## Import
 `rediscloud_subscription_database` can be imported using the ID of the subscription and the ID of the database in the format {subscription ID}/{database ID}, e.g.
