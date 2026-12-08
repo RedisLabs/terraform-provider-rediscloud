@@ -150,6 +150,23 @@ merge.
 request checks run. `RELEASE_PROCESS.md` describes the separate process of
 merging a completed release branch into `main`.
 
+## Pull request comments
+
+Post every PR comment as a review comment attached to a specific line in a
+changed file. Do not put feedback in top-level PR conversation comments or review
+bodies. Give each independent topic its own thread and keep follow-up replies in
+that thread.
+
+For general feedback about the entire PR, attach the comment to a commentable
+line in the first file shown under Files changed. Explicitly label it as a
+general PR comment and state that it is attached to the file only to provide a
+thread and resolution controls.
+
+GitHub's top-level PR comments and review bodies do not support the per-topic
+threads and resolution controls provided by line comments. Separate threads let
+several conversations proceed in parallel and make it clear which requests are
+pending and which have been resolved.
+
 Address each distinct review request in a separate commit. Reply in the original
 thread with a link to that commit and a brief explanation of how it resolves the
 concern. If you disagree, explain the trade-off in the thread so the reviewer
