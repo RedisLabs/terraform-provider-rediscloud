@@ -6,6 +6,7 @@ on:
       - 'release/*'
       - 'chore/target-provider-pr-checks'
       - 'chore/RED-202056-ds-pro-database'
+      - 'RED-202074-pro-database-framework'
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 

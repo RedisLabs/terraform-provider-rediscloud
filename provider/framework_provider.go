@@ -3,9 +3,12 @@ package provider
 import (
 	"context"
 	"fmt"
+	"io"
+	"log"
 	"os"
 
 	rediscloudApi "github.com/RedisLabs/rediscloud-go-api"
+	"github.com/hashicorp/terraform-plugin-framework/action"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
@@ -140,6 +143,15 @@ func (p *redisCloudFrameworkProvider) Configure(ctx context.Context, req provide
 
 	clientConfig = append(clientConfig, rediscloudApi.Auth(apiKey, secretKey))
 
+	// Import task errors may echo credentials from source URIs even with HTTP dumps disabled.
+	clientConfig = append(clientConfig, rediscloudApi.Logger(log.New(io.Discard, "", 0)))
+	actionClient, err := rediscloudApi.NewClient(clientConfig...)
+	if err != nil {
+		resp.Diagnostics.AddError("Unable to configure database actions", err.Error())
+		return
+	}
+	resp.ActionData = &client.ApiClient{Client: actionClient}
+
 	// Enable request logging in debug mode
 	clientConfig = append(clientConfig, rediscloudApi.LogRequests(true))
 	clientConfig = append(clientConfig, rediscloudApi.Logger(&frameworkDebugLogger{ctx: ctx}))
@@ -166,6 +178,10 @@ func (p *redisCloudFrameworkProvider) Configure(ctx context.Context, req provide
 	resp.ResourceData = wrappedClient
 
 	tflog.Info(ctx, "Configured Redis Cloud client", map[string]any{"success": true})
+}
+
+func (p *redisCloudFrameworkProvider) Actions(_ context.Context) []func() action.Action {
+	return []func() action.Action{pro.NewDatabaseRestoreAction}
 }
 
 // Resources defines the resources implemented in the provider.
