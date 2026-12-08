@@ -353,7 +353,10 @@ func adjustProDatabasePlan(ctx context.Context, config, plan, state ProDatabaseM
 
 	result.Plan.RedisVersion = adjustRedisVersionPlan(config, result.Plan, state, hasState)
 
-	if stateQPF, stateOK := knownString(state.QueryPerformanceFactor); hasState && stateOK {
+	if hasState && config.QueryPerformanceFactor.IsNull() && shouldUpgradeRedisVersion(state.RedisVersion, result.Plan.RedisVersion, state.RedisVersionActual) {
+		// Redis can set a new default for the query performance factor during an upgrade.
+		result.Plan.QueryPerformanceFactor = types.StringUnknown()
+	} else if stateQPF, stateOK := knownString(state.QueryPerformanceFactor); hasState && stateOK {
 		if configQPF, configOK := knownString(config.QueryPerformanceFactor); configOK && strings.EqualFold(configQPF, stateQPF) {
 			result.Plan.QueryPerformanceFactor = state.QueryPerformanceFactor
 		}

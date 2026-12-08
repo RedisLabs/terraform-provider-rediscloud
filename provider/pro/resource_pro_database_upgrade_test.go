@@ -55,6 +55,7 @@ func TestProDatabaseRedis8UpgradeWithoutModules(t *testing.T) {
 		}
 		upgrades = append(upgrades, redis.StringValue(upgrade.TargetRedisVersion))
 		db.RedisVersion = upgrade.TargetRedisVersion
+		db.QueryPerformanceFactor = redis.String("Standard")
 		return api.RegisterTask("upgradeDatabase", 42), nil
 	})
 	api.Handle("PUT "+endpoint, func(req *http.Request) (any, error) {
@@ -63,8 +64,8 @@ func TestProDatabaseRedis8UpgradeWithoutModules(t *testing.T) {
 			return nil, err
 		}
 		db.Name = update.Name
-		if update.QueryPerformanceFactor != nil {
-			db.QueryPerformanceFactor = redis.String("Standard")
+		if redis.StringValue(update.QueryPerformanceFactor) == "2X" {
+			db.QueryPerformanceFactor = redis.String("2x")
 		}
 		return api.RegisterTask("updateDatabase", 42), nil
 	})
@@ -93,11 +94,15 @@ func TestProDatabaseRedis8UpgradeWithoutModules(t *testing.T) {
 			{
 				Config: hcl, ConfigVariables: redis82,
 				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply:             []plancheck.PlanCheck{plancheck.ExpectUnknownValue(address, tfjsonpath.New("redis_version_actual"))},
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectUnknownValue(address, tfjsonpath.New("redis_version_actual")),
+						plancheck.ExpectUnknownValue(address, tfjsonpath.New("query_performance_factor")),
+					},
 					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(address, "id", "10/42"),
+					resource.TestCheckResourceAttr(address, "query_performance_factor", "Standard"),
 					resource.TestCheckResourceAttr(address, "redis_version_actual", "8.2"),
 				),
 			},
@@ -122,12 +127,12 @@ func TestProDatabaseRedis8UpgradeWithoutModules(t *testing.T) {
 				Config: hcl,
 				ConfigVariables: config.Variables{
 					"redis_version":            config.StringVariable("8.0"),
-					"query_performance_factor": config.StringVariable("standard"),
+					"query_performance_factor": config.StringVariable("2X"),
 				},
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(address, "redis_version", "8.2"),
 					resource.TestCheckResourceAttr(address, "redis_version_actual", "8.2"),
-					resource.TestCheckResourceAttr(address, "query_performance_factor", "standard"),
+					resource.TestCheckResourceAttr(address, "query_performance_factor", "2X"),
 				),
 				ConfigPlanChecks: resource.ConfigPlanChecks{PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
 			},
