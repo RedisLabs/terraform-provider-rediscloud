@@ -368,6 +368,8 @@ func WaitForPrivateLinkToBeDeleted(
 	subscriptionType string,
 	regionId int,
 ) error {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
 	wait := &retry.StateChangeConf{
 		Pending:      []string{"pending"},
 		Target:       []string{"deleted"},
@@ -392,7 +394,9 @@ func WaitForPrivateLinkToBeDeleted(
 			return link, "pending", nil
 		},
 	}
-	if _, err := wait.WaitForStateContext(ctx); err != nil {
+	if _, err := client.ReadWith500Retries(ctx, api, func() (any, error) {
+		return wait.WaitForStateContext(ctx)
+	}); err != nil {
 		return fmt.Errorf("verifying PrivateLink deletion: %w", err)
 	}
 	return nil
