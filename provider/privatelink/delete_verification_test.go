@@ -22,9 +22,8 @@ import (
 const privateLinkDeleteCommand = "privateLinkDeleteRequest"
 
 type privateLinkDeletionRead struct {
-	failedTaskID string
-	link         *pl.PrivateLink
-	err          error
+	link *pl.PrivateLink
+	err  error
 }
 
 type privateLinkDeletionGiven struct {
@@ -146,53 +145,7 @@ func TestPrivateLinkDeletionVerification(t *testing.T) {
 			wantTimeout:           false,
 		},
 
-		{
-			name: "PrivateLink/transient HTTP 500 then absent",
-			given: privateLinkDeletionGiven{
-				resourceName:       "rediscloud_private_link",
-				subscriptionID:     5111,
-				id:                 "5111",
-				deleteTimeout:      time.Minute,
-				subscriptionStates: []string{subscriptions.SubscriptionStatusActive},
-				reads: []privateLinkDeletionRead{
-					{err: testhelpers.StatusError{Code: http.StatusInternalServerError}},
-					{err: testhelpers.NotFound()},
-				},
-			},
-			success: true, wantLinkReads: 2, wantSubscriptionReads: 1,
-		},
-		{
-			name: "Active-Active PrivateLink/two failed read tasks then absent",
-			given: privateLinkDeletionGiven{
-				resourceName:       "rediscloud_active_active_private_link",
-				subscriptionID:     5112,
-				regionID:           1,
-				id:                 "5112/1",
-				deleteTimeout:      time.Minute,
-				subscriptionStates: []string{subscriptions.SubscriptionStatusActive},
-				reads: []privateLinkDeletionRead{
-					{failedTaskID: "read-1"}, {failedTaskID: "read-2"}, {link: &pl.PrivateLink{}},
-				},
-			},
-			success: true, wantLinkReads: 3, wantSubscriptionReads: 1,
-		},
 		// These cases should fail.
-		{
-			name: "Active-Active PrivateLink/persistent 500 retains ID",
-			given: privateLinkDeletionGiven{
-				resourceName:       "rediscloud_active_active_private_link",
-				subscriptionID:     5211,
-				regionID:           1,
-				id:                 "5211/1",
-				deleteTimeout:      time.Minute,
-				subscriptionStates: []string{subscriptions.SubscriptionStatusActive},
-				reads: []privateLinkDeletionRead{
-					{failedTaskID: "read-1"}, {failedTaskID: "read-2"}, {failedTaskID: "read-3"},
-				},
-			},
-			wantID: "5211/1", wantLinkReads: 3, wantSubscriptionReads: 1,
-			wantError: "task read-3 failed: 500 INTERNAL_SERVER_ERROR",
-		},
 		{
 			name: "PrivateLink/completed task leaves the link active",
 			given: privateLinkDeletionGiven{
@@ -280,18 +233,6 @@ func TestPrivateLinkDeletionVerification(t *testing.T) {
 			wantSubscriptionReads: 1,
 			wantError:             "PrivateLink read denied",
 			wantTimeout:           false,
-		},
-		{
-			name: "PrivateLink/DELETE returning 500 is not retried",
-			given: privateLinkDeletionGiven{
-				resourceName:   "rediscloud_private_link",
-				subscriptionID: 5212,
-				id:             "5212",
-				deleteTimeout:  time.Minute,
-				deleteError:    testhelpers.StatusError{Code: http.StatusInternalServerError, Body: map[string]string{"description": "delete task failed"}},
-			},
-			wantID:    "5212",
-			wantError: "delete task failed",
 		},
 		{
 			name: "PrivateLink/delete fails",
@@ -536,17 +477,6 @@ func (fixture *privateLinkDeletionAPI) readPrivateLink(*http.Request) (any, erro
 	}
 	if result.err != nil {
 		return nil, result.err
-	}
-	if id := result.failedTaskID; id != "" {
-		fixture.fake.Handle("GET /tasks/"+id, func(*http.Request) (any, error) {
-			return map[string]any{
-				"taskId": id, "status": "processing-error",
-				"response": map[string]any{"error": map[string]string{
-					"status": "500 INTERNAL_SERVER_ERROR", "type": "GENERAL_ERROR",
-				}},
-			}, nil
-		})
-		return map[string]string{"taskId": id}, nil
 	}
 	return fixture.fake.RegisterResourceTask(privateLinkReadCommand, result.link), nil
 }

@@ -16,9 +16,7 @@ import (
 )
 
 func flattenSubscriptionAllowlist(ctx context.Context, subId int, api *client.ApiClient) ([]map[string]interface{}, error) {
-	allowlist, err := client.ReadWith500Retries(ctx, api, func() (*subscriptions.CIDRAllowlist, error) {
-		return api.Client.Subscription.GetCIDRAllowlist(ctx, subId)
-	})
+	allowlist, err := api.Client.Subscription.GetCIDRAllowlist(ctx, subId)
 	if err != nil {
 		return nil, err
 	}
