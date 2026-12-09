@@ -185,6 +185,10 @@ func (d *proDatabaseDataSource) Schema(_ context.Context, _ datasource.SchemaReq
 				Computed:    true,
 				ElementType: types.StringType,
 			},
+			"enable_tls": schema.BoolAttribute{
+				Description: "Whether TLS is enabled for the database.",
+				Computed:    true,
+			},
 			"enable_default_user": schema.BoolAttribute{
 				Description: "When 'true', enables connecting to the database with the 'default' user. Default: 'true'",
 				Computed:    true,

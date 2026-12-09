@@ -67,6 +67,7 @@ data "rediscloud_database" "example" {
   hashing policy.
 * `public_endpoint` - Public endpoint to access the database
 * `private_endpoint` - Private endpoint to access the database
+* `enable_tls` - Whether TLS is enabled for the database. Defaults to `false`.
 * `enable_default_user` - When `true` enables connecting to the database with the default user. Default `true`.
 * `auto_minor_version_upgrade` - Automatically upgrades the database to newer minor versions within the same major release. Applies to version 8.4 and above.
 * `source_ips` - Set of CIDR addresses to allow access to the database.

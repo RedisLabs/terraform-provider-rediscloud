@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/RedisLabs/rediscloud-go-api/redis"
-	"github.com/RedisLabs/rediscloud-go-api/service/databases"
 	"github.com/RedisLabs/rediscloud-go-api/service/latest_backups"
 	"github.com/RedisLabs/rediscloud-go-api/service/latest_imports"
 	"github.com/RedisLabs/rediscloud-go-api/service/tags"
@@ -15,51 +14,14 @@ import (
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/customtypes"
 )
 
-// SDKv2 TypeSet coalesced duplicates. Framework sets reject duplicate elements
-// when Terraform validates the read result.
-func distinctDatabaseValues[T comparable](values []T) []T {
-	seen := make(map[T]bool, len(values))
-	distinct := make([]T, 0, len(values))
-	for _, value := range values {
-		if !seen[value] {
-			distinct = append(distinct, value)
-			seen[value] = true
-		}
-	}
-	return distinct
-}
-
 // SDKv2 returned a known empty set even when the parent API object was absent.
 func databaseStringSetFromAPI(values []*string) types.Set {
-	strings := distinctDatabaseValues(redis.StringSliceValue(values...))
+	strings := customtypes.DistinctSetElements(redis.StringSliceValue(values...))
 	elements := make([]attr.Value, 0, len(strings))
 	for _, value := range strings {
 		elements = append(elements, types.StringValue(value))
 	}
 	return types.SetValueMust(types.StringType, elements)
-}
-
-// DatabaseAlertsFromAPI maps database alerts to a known set, empty when the API returns none.
-func DatabaseAlertsFromAPI(ctx context.Context, alerts []*databases.Alert) (customtypes.DatabaseAlertSetValue, diag.Diagnostics) {
-	models := make([]customtypes.DatabaseAlertModel, 0, len(alerts))
-	for _, a := range alerts {
-		models = append(models, customtypes.DatabaseAlertModel{
-			Name:  types.StringValue(redis.StringValue(a.Name)),
-			Value: types.Int64Value(int64(redis.IntValue(a.Value))),
-		})
-	}
-	return customtypes.NewDatabaseAlertSet(ctx, distinctDatabaseValues(models))
-}
-
-// DatabaseModulesFromAPI maps database modules to a known set, empty when the API returns none.
-func DatabaseModulesFromAPI(ctx context.Context, modules []*databases.Module) (customtypes.DatabaseModuleSetValue, diag.Diagnostics) {
-	models := make([]customtypes.DatabaseModuleModel, 0, len(modules))
-	for _, m := range modules {
-		models = append(models, customtypes.DatabaseModuleModel{
-			Name: types.StringValue(redis.StringValue(m.Name)),
-		})
-	}
-	return customtypes.NewDatabaseModuleSet(ctx, distinctDatabaseValues(models))
 }
 
 // DatabaseTagsFromAPI maps database tags to a known map, empty when the database has no tags.
