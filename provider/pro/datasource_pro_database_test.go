@@ -49,6 +49,7 @@ func TestAccDataSourceRedisCloudProDatabase_basic(t *testing.T) {
 			resource.TestCheckResourceAttr(name, "enable_passwordless", "false"),
 			resource.TestCheckResourceAttrSet(name, "public_endpoint"),
 			resource.TestCheckResourceAttrSet(name, "private_endpoint"),
+			resource.TestCheckResourceAttrPair(name, "enable_tls", "rediscloud_subscription_database.example", "enable_tls"),
 			resource.TestCheckResourceAttr(name, "enable_default_user", "true"),
 			resource.TestCheckResourceAttr(name, "query_performance_factor", "2x"),
 			resource.TestCheckResourceAttr(name, "auto_minor_version_upgrade", "true"),

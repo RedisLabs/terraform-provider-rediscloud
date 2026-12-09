@@ -32,6 +32,12 @@ func TestDataSourceRedisCloudProDatabase_lookup(t *testing.T) {
 		}
 		_, _ = fmt.Fprintf(w, `{"subscription":[{"subscriptionId":1,"databases":[%s]}]}`, page)
 	})
+	mux.HandleFunc("GET /subscriptions/1/databases/8", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, `{"databaseId":8,"name":"other","protocol":"redis","region":"us-east-1","security":{"enableTls":true}}`)
+	})
+	mux.HandleFunc("GET /subscriptions/1/databases/8/tags", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, `{"tags":[]}`)
+	})
 	mux.HandleFunc("GET /subscriptions/1/databases/42", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = fmt.Fprint(w, `{"databaseId":42,"name":"target","protocol":"redis","region":"us-east-1","modules":[{"name":"RedisJSON"}]}`)
 	})
@@ -69,6 +75,7 @@ func TestDataSourceRedisCloudProDatabase_lookup(t *testing.T) {
 			},
 			Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttr(lookup, "subscription_id", "001"),
+				resource.TestCheckResourceAttr(lookup, "enable_tls", "false"),
 				resource.TestCheckResourceAttr(lookup, "id", "1/42"),
 				resource.TestCheckOutput("module_names", "RedisJSON"),
 				resource.TestCheckResourceAttr(lookup, "tags.team", "platform"),
@@ -83,6 +90,11 @@ func TestDataSourceRedisCloudProDatabase_lookup(t *testing.T) {
 				"region":   config.StringVariable(""),
 			},
 			Check: resource.TestCheckResourceAttr(lookup, "id", "1/42"),
+		},
+		{
+			ConfigFile:      file,
+			ConfigVariables: config.Variables{"db_id": config.IntegerVariable(8)},
+			Check:           resource.TestCheckResourceAttr(lookup, "enable_tls", "true"),
 		},
 		{
 			ConfigFile:  file,
