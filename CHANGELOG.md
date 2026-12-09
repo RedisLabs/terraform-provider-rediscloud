@@ -13,6 +13,7 @@
 
 ### Changed
 
+- Migrated the `rediscloud_database` data source to the Terraform Plugin Framework.
 - PrivateLink Create, Update, and Delete now use a single operation deadline covering API requests, readiness waits, and result verification. Both resources have an explicit 30-minute default Update timeout. The shared deadline keeps polling within the configured operation limit; increase the corresponding `timeouts.create`, `timeouts.update`, or `timeouts.delete` value if an operation needs more time.
 - PR and main CI workflows now run the Pro and Active-Active PrivateLink acceptance tests, covering creation, data-source reads, import, and deletion. The AA fixtures use `eu-west-3` and `eu-central-1`, and verification data sources explicitly depend on the resources they query.
 - Added PrivateLink regression tests for principal membership and status, delayed API visibility, deletion verification, and AA data-source outputs. The shared fake API now supports asynchronous resource-read tasks and uses individual task handlers instead of a task-result map and separate task mutex.
