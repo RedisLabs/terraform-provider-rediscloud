@@ -125,7 +125,7 @@ jobs:
     if: *run-acceptance
     uses: ./.github/workflows/testacc.yml
     with:
-      test_pattern: TestAccResourceRedisCloudProDatabase_Redis8_Upgrade
+      test_pattern: '^TestAccResourceRedisCloudProDatabase_(Redis8_Upgrade|UpgradeFromSDK)$'
       create_account_sleep_seconds: 270
     secrets: inherit
 

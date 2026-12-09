@@ -1,0 +1,72 @@
+terraform {
+  required_providers {
+    rediscloud = {
+      source  = "redislabs/rediscloud"
+      version = "= 2.20.0"
+    }
+  }
+}
+
+provider "rediscloud" {}
+
+variable "subscription_name" {
+  type = string
+}
+
+variable "cloud_account" {
+  type = string
+}
+
+variable "resource_tags" {
+  type = map(string)
+}
+
+variable "create_database" {
+  type    = bool
+  default = true
+}
+
+data "rediscloud_payment_method" "card" {
+  card_type         = "Visa"
+  last_four_numbers = "5556"
+}
+
+data "rediscloud_cloud_account" "account" {
+  exclude_internal_account = true
+  provider_type            = "AWS"
+  name                     = var.cloud_account
+}
+
+resource "rediscloud_subscription" "example" {
+  name              = var.subscription_name
+  payment_method_id = data.rediscloud_payment_method.card.id
+  cloud_provider {
+    provider         = data.rediscloud_cloud_account.account.provider_type
+    cloud_account_id = data.rediscloud_cloud_account.account.id
+    resource_tags    = var.resource_tags
+    region {
+      region                       = "eu-west-1"
+      networking_deployment_cidr   = "10.0.0.0/24"
+      preferred_availability_zones = ["eu-west-1a"]
+    }
+  }
+
+  creation_plan {
+    dataset_size_in_gb           = 1
+    quantity                     = 1
+    replication                  = false
+    throughput_measurement_by    = "operations-per-second"
+    throughput_measurement_value = 1000
+  }
+}
+
+resource "rediscloud_subscription_database" "example" {
+  count                        = var.create_database ? 1 : 0
+  subscription_id              = rediscloud_subscription.example.id
+  name                         = "sdk-upgrade"
+  dataset_size_in_gb           = 1
+  data_persistence             = "none"
+  throughput_measurement_by    = "operations-per-second"
+  throughput_measurement_value = 1000
+  redis_version                = "8.2"
+}
