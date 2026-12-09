@@ -32,6 +32,10 @@ out-of-band deletion of a store, immutable custom-field replacement, and
 confirmed destroy. A second-database replacement is not run because each fixture
 provisions one database.
 
+The store fixture also creates built-in and custom detectors, one with an explicit `action` and
+two without. Iris applies its default action at screening time, so the omitted `action` must
+stay null through apply, refresh, empty plans and import.
+
 Each store scenario ends with an explicit deletion step: it removes the store while its
 database and subscription remain, then asks Iris whether the store is gone. Deleting the
 parents cannot hide an incomplete store deletion.
@@ -39,7 +43,7 @@ parents cannot hide an incomplete store deletion.
 These tests do not cover the following, which only the unit tests exercise
 against a mock server, so they have not been run against a real service by this
 suite: credential rotation (the fixtures set a credential version once and never
-change it), detector settings and semantic exclusions, out-of-band deletion of a
+change it), detector edits after creation and semantic exclusions, out-of-band deletion of a
 memory type or an API key, API-key expiry, tenant changes and
 `create_before_destroy` replacements of a key, and the readiness retry and
 absence-grace behaviour. Store-scoped CAPI API-key and sweeper tests are not reused:
