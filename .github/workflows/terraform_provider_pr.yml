@@ -4,46 +4,31 @@ on:
   pull_request:
     branches:
       - 'release/*'
+      - 'chore/target-provider-pr-checks'
+      - 'chore/RED-202056-ds-pro-database'
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
+# GitHub Actions has one active run per group. Use two shared groups until cleanup finishes.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: >-
+    rediscloud-staging-acceptance-${{
+      (endsWith(github.event.pull_request.number || github.run_number, '1') ||
+       endsWith(github.event.pull_request.number || github.run_number, '3') ||
+       endsWith(github.event.pull_request.number || github.run_number, '5') ||
+       endsWith(github.event.pull_request.number || github.run_number, '7') ||
+       endsWith(github.event.pull_request.number || github.run_number, '9')) && 'odd' || 'even' }}
+  queue: max
 
 jobs:
-  detect-changes:
-    name: Detect Changes
-    runs-on: ubuntu-latest
-    outputs:
-      code: ${{ steps.filter.outputs.code }}
-    steps:
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        if: github.event_name == 'pull_request'
-        id: filter
-        with:
-          filters: |
-            code:
-              - 'flake.nix'
-              - 'flake.lock'
-              - '**/*.go'
-              - 'go.mod'
-              - 'go.sum'
-              - 'GNUmakefile'
-              - 'provider/**/testdata/**'
-              - '.github/**'
-              - 'scripts/**'
-
-  # Gate job: all non-test checks (golangci-lint, go mod tidy, terraform fmt,
-  # govulncheck, tfproviderlint, docs, build, schema, unit tests) run via
-  # `make ci` inside the Nix dev shell, which provides the full toolchain.
-  # Must pass before the smoke tests run.
   ci:
     name: CI
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test Agent Memory job coverage
+        run: python3 -B -m unittest discover -s .github/tests
       - name: Test account workflow polling
         run: python3 -B -m unittest discover -s .github/actions/dispatch-account
       - uses: ./.github/actions/setup-nix
@@ -51,21 +36,12 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: nix develop --command make ci
 
-  pre-test:
-    name: Pre-test Gate
-    needs: [ci, detect-changes]
-    if: >
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.pull_request.draft == false &&
-       needs.detect-changes.outputs.code == 'true' &&
-       !contains(github.event.pull_request.labels.*.name, 'skip-tests'))
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "Gate passed - running acceptance tests"
-
   testacc-smoke-aa-sub:
     name: Acceptance Tests (Smoke AA Sub)
-    needs: [pre-test]
+    if: &run-acceptance >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.draft == false &&
+       !contains(github.event.pull_request.labels.*.name, 'skip-tests'))
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAccResourceRedisCloudActiveActiveSubscription_CRUDI
@@ -74,7 +50,7 @@ jobs:
 
   testacc-smoke-aa-db:
     name: Acceptance Tests (Smoke AA DB)
-    needs: [pre-test]
+    if: *run-acceptance
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAccResourceRedisCloudActiveActiveDatabase_(CRUDI|LocalThroughput)
@@ -83,7 +59,7 @@ jobs:
 
   testacc-smoke-aa-regions:
     name: Acceptance Tests (Smoke AA Regions)
-    needs: [pre-test]
+    if: *run-acceptance
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAccResourceRedisCloudActiveActiveSubscriptionRegions_CRUDI
@@ -92,7 +68,7 @@ jobs:
 
   testacc-smoke-aa-enable-default-user:
     name: Acceptance Tests (Smoke AA Enable Default User)
-    needs: [pre-test]
+    if: *run-acceptance
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAccResourceRedisCloudActiveActiveDatabase_enableDefaultUser
@@ -101,7 +77,7 @@ jobs:
 
   testacc-smoke-pro-sub:
     name: Acceptance Tests (Smoke Pro Sub)
-    needs: [pre-test]
+    if: *run-acceptance
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAccResourceRedisCloudProSubscription_(CRUDI|DeploymentReplacement)
@@ -110,7 +86,7 @@ jobs:
 
   testacc-smoke-pro-db:
     name: Acceptance Tests (Smoke Pro DB)
-    needs: [pre-test]
+    if: *run-acceptance
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAccResourceRedisCloudProDatabase_CRUDI
@@ -119,17 +95,16 @@ jobs:
 
   testacc-smoke-essentials-sub:
     name: Acceptance Tests (Smoke Essentials Sub)
-    needs: [pre-test]
+    if: *run-acceptance
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAccResourceRedisCloudEssentialsSubscription
       create_account_sleep_seconds: 180
     secrets: inherit
 
-
   testacc-smoke-essentials-db:
     name: Acceptance Tests (Smoke Essentials DB)
-    needs: [pre-test]
+    if: *run-acceptance
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAccResourceRedisCloudEssentialsDatabase_CRUDI
@@ -138,7 +113,7 @@ jobs:
 
   testacc-smoke-misc:
     name: Acceptance Tests (Smoke Misc)
-    needs: [pre-test]
+    if: *run-acceptance
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAccResourceRedisCloud(PrivateServiceConnect_CRUDI|AclRule_CRUDI)
@@ -147,7 +122,7 @@ jobs:
 
   testacc-pro-db-upgrade:
     name: Acceptance Tests (Pro DB Upgrade)
-    needs: [pre-test]
+    if: *run-acceptance
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAccResourceRedisCloudProDatabase_Redis8_Upgrade
@@ -156,25 +131,34 @@ jobs:
 
   testacc-block-public-endpoints:
     name: Acceptance Tests (Block Public Endpoints)
-    needs: [pre-test]
+    if: *run-acceptance
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAcc(RedisCloudProDatabase_BlockPublicEndpoints|ActiveActiveSubscriptionDatabase_BlockPublicEndpoints)
       create_account_sleep_seconds: 300
     secrets: inherit
 
-  testacc-agent-memory:
-    name: Acceptance Tests (Agent Memory)
-    needs: [pre-test]
+  testacc-agent-memory-crudi:
+    name: Acceptance Tests (Agent Memory CRUDI)
+    if: *run-acceptance
     uses: ./.github/workflows/testacc.yml
     with:
-      test_pattern: '^TestAccResourceRedisCloudAgentMemory_'
+      test_pattern: '^TestAccResourceRedisCloudAgentMemory_(CRUDI|CustomerModels)$'
       create_account_sleep_seconds: 330
+    secrets: inherit
+
+  testacc-agent-memory-replacement:
+    name: Acceptance Tests (Agent Memory Replacement)
+    if: *run-acceptance
+    uses: ./.github/workflows/testacc.yml
+    with:
+      test_pattern: '^TestAccResourceRedisCloudAgentMemory_Replacement$'
+      create_account_sleep_seconds: 420
     secrets: inherit
 
   testacc-acl:
     name: Acceptance Tests (ACL)
-    needs: [pre-test]
+    if: *run-acceptance
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: '^TestAccDataSourceRedisCloudAclRole_'
@@ -183,7 +167,7 @@ jobs:
 
   testacc-private-link:
     name: Acceptance Tests (PrivateLink)
-    needs: [pre-test]
+    if: *run-acceptance
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: '^TestAccResourceRedisCloud(ActiveActive)?PrivateLink_CRUDI$'
@@ -206,7 +190,8 @@ jobs:
       - testacc-smoke-misc
       - testacc-pro-db-upgrade
       - testacc-block-public-endpoints
-      - testacc-agent-memory
+      - testacc-agent-memory-crudi
+      - testacc-agent-memory-replacement
       - testacc-acl
       - testacc-private-link
     if: always()

@@ -52,10 +52,8 @@ env:
   GCP_VPC_ID: ${{ secrets.GCP_VPC_ID }}
   GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
   GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CREDENTIALS }}
-  # Derived from the caller's trigger context (shared with this reusable
-  # workflow): PRs targeting release/* get "tf-ci-<run>". PRs targeting
-  # main/develop, manual dispatch, and other callers get "tf-ci-main-<run>".
-  TEST_RESOURCE_PREFIX: ${{ github.event_name == 'pull_request' && startsWith(github.base_ref, 'release/') && format('tf-ci-{0}', github.run_number) || format('tf-ci-main-{0}', github.run_number) }}
+  # Keep resource names unique within the caller workflow's run-number sequence.
+  TEST_RESOURCE_PREFIX: ${{ github.event_name == 'pull_request' && github.workflow == 'Terraform Provider Checks - PR workflow' && format('tf-ci-{0}', github.run_number) || format('tf-ci-main-{0}', github.run_number) }}
 
 jobs:
   testacc:
@@ -125,10 +123,22 @@ jobs:
               "age_recipient": "${{ steps.keygen.outputs.public_key }}"
             }
 
+      # A failed status read can leave credentials to recover for cleanup.
+      - name: Check for credentials after a failed creation step
+        id: recovery-artifact
+        if: always() && steps.create.outcome != 'success' && steps.create.outputs.runId != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app-token-create-account.outputs.token }}
+          RUN_ID: ${{ steps.create.outputs.runId }}
+        run: |
+          available=$(gh api --method GET "repos/$PRIVATE_OWNER/$PRIVATE_REPO/actions/runs/$RUN_ID/artifacts" \
+            -f name="encrypted-credentials-$RUN_ID" --jq 'any(.artifacts[]; .expired == false)')
+          echo "available=$available" >> "$GITHUB_OUTPUT"
+
       - name: Download encrypted credentials
         id: download
-        # A failed status read can leave a completed account with an artifact to clean up.
-        if: always() && steps.create.outputs.runId != ''
+        if: always() && steps.create.outputs.runId != '' && steps.recovery-artifact.outputs.available != 'false'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           github-token: ${{ steps.app-token-create-account.outputs.token }}
