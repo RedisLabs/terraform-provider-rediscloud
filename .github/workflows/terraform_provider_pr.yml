@@ -113,7 +113,7 @@ jobs:
     needs: [pre-test]
     uses: ./.github/workflows/testacc.yml
     with:
-      test_pattern: TestAccResourceRedisCloudProDatabase_CRUDI
+      test_pattern: TestAccResourceRedisCloudProDatabase_(CRUDI|HashingPolicy)
       create_account_sleep_seconds: 150
     secrets: inherit
 
