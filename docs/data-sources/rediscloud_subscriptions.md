@@ -12,12 +12,17 @@ This data source allows access to a list of existing Pro Subscriptions within yo
 
 ## Example Usage
 
-The following example returns the Pro Subscriptions whose name exactly matches `My Example Subscription`.
+The following example returns the Pro Subscription named `Production-primary` or any
+Pro Subscription whose name starts with `Production-` and ends with `-DR`.
 
 ```hcl
 data "rediscloud_subscriptions" "example" {
   filters {
-    name = "My Example Subscription"
+    name = "Production-primary"
+  }
+
+  filters {
+    name_pattern = "^Production-.*-DR$"
   }
 }
 
@@ -26,17 +31,41 @@ output "rediscloud_subscriptions" {
 }
 ```
 
-Omit the `filters` block to return every Pro Subscription in the account.
+Repeat the `filters` block to configure alternatives. A subscription is returned when
+any block matches. Omit all `filters` blocks to return every Pro Subscription in the
+account.
 
 ## Argument Reference
 
-The optional `filters` block supports:
+Each optional `filters` block must configure exactly one of:
 
-* `name` - The exact name of the subscriptions to return. The name must not be empty.
+* `name` - An exact, case-sensitive subscription name. The name must not be empty.
+* `name_pattern` - A non-empty, case-sensitive regular expression using Go regular expression syntax. Matching is unanchored by default. Use `^` and `$` to control whether the expression must match the beginning, end, or complete name.
+
+Example `name_pattern` values:
+
+| HCL value | Matches |
+| --- | --- |
+| `"Production"` | Names containing `Production` anywhere. |
+| `"^Production$"` | The exact name `Production`. |
+| `"^Production.*"` | Names that start with `Production`. |
+| `"-DR$"` | Names that end with `-DR`. |
+| `"^Production-[0-9]+$"` | Names such as `Production-1` and `Production-42`. |
+| `".*"` | Every subscription name. |
+| `"^prod\\.v2\\+\\[blue\\]$"` | The exact name `prod.v2+[blue]`. |
+
+`*` alone is not a valid regular expression. Use `.*` to match any sequence of
+characters.
+
+Terraform quoted strings process backslash escapes before passing the value to the
+provider. Write `\\` in a quoted HCL string when the regular expression needs one
+backslash. For example, `"^prod\\.v2$"` passes the regular expression `^prod\.v2$`,
+which matches the exact name `prod.v2`. Terraform heredoc strings can be used when
+you want to write regular expression backslashes without doubling them.
 
 ## Attributes Reference
 
-* `subscriptions` - A list of matching Pro Subscriptions. The list is empty when no subscription matches the filter.
+* `subscriptions` - A list of matching Pro Subscriptions. The list is empty when no subscription matches any configured filter.
 
 Each subscription entry provides the following attributes:
 

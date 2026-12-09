@@ -22,7 +22,12 @@ func (d *proSubscriptionDataSource) Read(ctx context.Context, req datasource.Rea
 		return
 	}
 
-	subs, diags := listProSubscriptions(ctx, d.client, config.Name)
+	var filters []utils.SubscriptionFilter
+	if !config.Name.IsNull() && config.Name.ValueString() != "" {
+		filters = append(filters, utils.SubscriptionNameFilter(config.Name.ValueString()))
+	}
+
+	subs, diags := listProSubscriptions(ctx, d.client, filters...)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return

@@ -14,8 +14,8 @@ import (
 )
 
 // listProSubscriptions returns the account's Pro subscriptions in stable ID order,
-// optionally narrowed to an exact name.
-func listProSubscriptions(ctx context.Context, api *client.ApiClient, name types.String) ([]*subscriptions.Subscription, diag.Diagnostics) {
+// optionally narrowed by additional filters.
+func listProSubscriptions(ctx context.Context, api *client.ApiClient, filters ...utils.SubscriptionFilter) ([]*subscriptions.Subscription, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	if api == nil {
@@ -35,7 +35,7 @@ func listProSubscriptions(ctx context.Context, api *client.ApiClient, name types
 		return nil, diags
 	}
 
-	return utils.FilterAndSortProSubscriptions(subs, name), diags
+	return utils.FilterAndSortProSubscriptions(subs, filters...), diags
 }
 
 // mapProSubscription maps the fields available directly from Subscription.List.

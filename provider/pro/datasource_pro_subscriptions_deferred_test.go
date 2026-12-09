@@ -19,7 +19,7 @@ resource "terraform_data" "name" {
 
 data "rediscloud_subscriptions" "example" {
   filters {
-    name = terraform_data.name.output
+    name_pattern = terraform_data.name.output
   }
 }
 

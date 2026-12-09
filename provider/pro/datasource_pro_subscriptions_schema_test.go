@@ -33,8 +33,11 @@ func TestProSubscriptionsDataSourceSchemaMatchesModel(t *testing.T) {
 	require.Empty(t, diagnosticErrors(diags))
 
 	model := ProSubscriptionsDataSourceModel{
-		Filters: &proSubscriptionsFiltersModel{
-			Name: types.StringNull(),
+		Filters: []proSubscriptionsFiltersModel{
+			{
+				Name:        types.StringNull(),
+				NamePattern: types.StringValue("^example$"),
+			},
 		},
 		Subscriptions: []ProSubscriptionModel{
 			{CloudProvider: cloudProviders},
@@ -59,16 +62,23 @@ func TestProSubscriptionsDataSourceSchemaMatchesModel(t *testing.T) {
 	assert.False(t, subscriptionsAttribute.Required)
 	assert.Equal(t, subscriptionType, subscriptionsAttribute.ElementType, "subscriptions schema must match its model element type")
 
-	filtersBlock, ok := response.Schema.Blocks["filters"].(schema.SingleNestedBlock)
+	filtersBlock, ok := response.Schema.Blocks["filters"].(schema.SetNestedBlock)
 	require.True(t, ok)
 	filtersType := types.ObjectType{AttrTypes: customtypes.AttrTypesOf(proSubscriptionsFiltersModel{})}
-	assert.Equal(t, filtersType, filtersBlock.Type(), "filters schema must match its model type")
-	assert.Len(t, filtersBlock.Attributes, 1)
-	assert.Empty(t, filtersBlock.Blocks)
-	nameAttribute, ok := filtersBlock.Attributes["name"].(schema.StringAttribute)
+	assert.Equal(t, types.SetType{ElemType: filtersType}, filtersBlock.Type(), "filters schema must match its model collection type")
+	assert.Equal(t, filtersType, filtersBlock.NestedObject.Type(), "each filters element must match its model type")
+	assert.Len(t, filtersBlock.NestedObject.Attributes, 2)
+	assert.Empty(t, filtersBlock.NestedObject.Blocks)
+
+	nameAttribute, ok := filtersBlock.NestedObject.Attributes["name"].(schema.StringAttribute)
 	require.True(t, ok)
 	assert.True(t, nameAttribute.Optional)
 	assert.False(t, nameAttribute.Required)
 	assert.False(t, nameAttribute.Computed)
 
+	namePatternAttribute, ok := filtersBlock.NestedObject.Attributes["name_pattern"].(schema.StringAttribute)
+	require.True(t, ok)
+	assert.True(t, namePatternAttribute.Optional)
+	assert.False(t, namePatternAttribute.Required)
+	assert.False(t, namePatternAttribute.Computed)
 }
