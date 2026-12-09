@@ -23,8 +23,11 @@ TF_ACC=1 nix develop --command go test ./provider/iris/tests/acceptance \
   -run '^TestAccResourceIris' -parallel=1 -count=1 -v -timeout=45m
 ```
 
-These tests are not part of the repository's CI workflows. Run them manually
-against a configured Iris deployment and a disposable Redis Cloud account.
+The pull-request workflow runs these tests as the `testacc-iris` job. Like the other
+acceptance jobs, it provisions a throwaway QA account, and that account's credentials
+carry the Iris gateway URL. The customer-model case is skipped in CI because the job has
+no model keys. Run the tests manually against a configured Iris deployment and a
+disposable Redis Cloud account everywhere else.
 
 Coverage follows the CAPI store scenarios: create and readiness, rename and TTL
 update, an empty follow-up plan, rejected configuration, import, refresh after
