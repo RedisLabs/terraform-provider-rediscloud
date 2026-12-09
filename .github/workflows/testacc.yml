@@ -77,7 +77,9 @@ jobs:
         shell: nix develop --command bash -e {0}
         env:
           TEST_PATTERN: ${{ inputs.test_pattern }}
-        run: make testacc-check
+        run: |
+          go mod download || { sleep 3; go mod download; }
+          make testacc-check
 
       # Short-lived installation token scoped to the private provisioning repo,
       # used to dispatch its workflows and download the encrypted artifact.
