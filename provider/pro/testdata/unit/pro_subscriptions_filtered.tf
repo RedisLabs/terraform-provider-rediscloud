@@ -1,9 +1,9 @@
-variable "subscription_name" {
+variable "subscription_name_pattern" {
   type = string
 }
 
 data "test_subscriptions" "example" {
   filters {
-    name = var.subscription_name
+    name_pattern = var.subscription_name_pattern
   }
 }

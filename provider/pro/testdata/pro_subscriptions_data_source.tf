@@ -10,6 +10,10 @@ variable "subscription_name" {
   type = string
 }
 
+variable "name_prefix" {
+  type = string
+}
+
 data "rediscloud_payment_method" "card" {
   card_type         = "Visa"
   last_four_numbers = "5556"
@@ -46,10 +50,55 @@ resource "rediscloud_subscription" "example" {
   }
 }
 
-# Filtering by the resource's own name makes the data source depend on the subscription,
-# so it reads back the just-created one in a single step (no depends_on needed).
-data "rediscloud_subscriptions" "example" {
+data "rediscloud_subscriptions" "exact" {
   filters {
     name = rediscloud_subscription.example.name
   }
+}
+
+data "rediscloud_subscriptions" "prefix_regex" {
+  depends_on = [rediscloud_subscription.example]
+
+  filters {
+    name_pattern = "^${var.name_prefix}.*$"
+  }
+}
+
+data "rediscloud_subscriptions" "match_all" {
+  depends_on = [rediscloud_subscription.example]
+
+  filters {
+    name_pattern = ".*"
+  }
+}
+
+data "rediscloud_subscriptions" "unfiltered" {
+  depends_on = [rediscloud_subscription.example]
+}
+
+data "rediscloud_subscriptions" "any_filter" {
+  filters {
+    name = "${rediscloud_subscription.example.name}-does-not-exist"
+  }
+
+  filters {
+    name_pattern = "^${var.name_prefix}.*$"
+  }
+}
+
+data "rediscloud_subscriptions" "non_matching" {
+  filters {
+    name_pattern = "^${rediscloud_subscription.example.name}-does-not-exist$"
+  }
+}
+
+output "match_all_and_unfiltered_match" {
+  value = data.rediscloud_subscriptions.match_all.subscriptions == data.rediscloud_subscriptions.unfiltered.subscriptions
+}
+
+output "match_all_contains_created_subscription" {
+  value = contains(
+    [for subscription in data.rediscloud_subscriptions.match_all.subscriptions : subscription.name],
+    rediscloud_subscription.example.name,
+  )
 }

@@ -4,7 +4,7 @@
 
 ### Added
 
-- Added the `rediscloud_subscriptions` data source for fetching a list of Pro subscriptions, with an optional exact-name filter.
+- Added the `rediscloud_subscriptions` data source for fetching a list of Pro subscriptions. Repeated filters are OR-ed and support either an exact name or a case-sensitive Go regular expression.
 
 ### Fixed
 

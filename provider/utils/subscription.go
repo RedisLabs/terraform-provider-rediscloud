@@ -3,6 +3,7 @@ package utils
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"sort"
 	"strconv"
 
@@ -68,17 +69,39 @@ func SubscriptionNameFilter(name string) SubscriptionFilter {
 	}
 }
 
-// FilterAndSortProSubscriptions returns single-region subscriptions matching the
-// optional exact name. The result is ordered by numeric ID so callers can store it
-// in an ordered Terraform collection without state churn.
-func FilterAndSortProSubscriptions(subs []*subscriptions.Subscription, name types.String) []*subscriptions.Subscription {
+// SubscriptionNamePatternFilter matches names against a case-sensitive Go regular
+// expression.
+func SubscriptionNamePatternFilter(pattern string) (SubscriptionFilter, error) {
+	matcher, err := regexp.Compile(pattern)
+	if err != nil {
+		return nil, err
+	}
+
+	return func(sub *subscriptions.Subscription) bool {
+		return matcher.MatchString(redis.StringValue(sub.Name))
+	}, nil
+}
+
+// AnySubscriptionFilter matches a subscription when at least one filter matches.
+func AnySubscriptionFilter(filters ...SubscriptionFilter) SubscriptionFilter {
+	return func(sub *subscriptions.Subscription) bool {
+		for _, filter := range filters {
+			if filter(sub) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// FilterAndSortProSubscriptions returns single-region subscriptions matching every
+// additional filter. The result is ordered by numeric ID so callers can store it in
+// an ordered Terraform collection without state churn.
+func FilterAndSortProSubscriptions(subs []*subscriptions.Subscription, additionalFilters ...SubscriptionFilter) []*subscriptions.Subscription {
 	filters := []SubscriptionFilter{
 		ProSubscriptionFilter(),
 	}
-
-	if !name.IsNull() && name.ValueString() != "" {
-		filters = append(filters, SubscriptionNameFilter(name.ValueString()))
-	}
+	filters = append(filters, additionalFilters...)
 
 	filtered := FilterSubscriptions(subs, filters)
 	sort.SliceStable(filtered, func(i, j int) bool {
