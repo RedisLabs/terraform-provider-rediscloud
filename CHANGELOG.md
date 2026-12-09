@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- The provider now retries a read up to twice, at 10-second intervals, if the API or its asynchronous task reports a 500 while reading a Pro subscription's CIDR allowlist or verifying deletion of a PrivateLink. A transient error can now recover within the same Terraform operation. If the error persists, Terraform reports it after the retries. PrivateLink retries only the verification read and keeps the resource in state until the API confirms deletion.
 - `rediscloud_private_link` and `rediscloud_active_active_private_link` now verify principal values, types, and association status after creation and principal updates, before refreshing Terraform state. Verification waits for the complete configured set to be `associated` or `associating`, retries missing or extra principals, and reports failed associations or timeouts as errors. This prevents successful applies from silently accepting incomplete API changes. Applies that previously succeeded can now fail; correct the reported principal mismatch or association failure before retrying.
 - After a delete task completes, both PrivateLink resources now verify absence through the PrivateLink API before clearing Terraform state. If verification fails or times out, the resource remains in state so `terraform destroy` can be retried instead of losing track of an incomplete deletion.
 - The `rediscloud_active_active_private_link` data source now populates `principals` and retains the configured subscription and region IDs when reading API responses, including responses that omit those IDs.
