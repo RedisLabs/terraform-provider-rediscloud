@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/config"
+	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
@@ -17,6 +18,7 @@ import (
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/client"
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/envchecks"
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/testhelpers"
+	"github.com/RedisLabs/terraform-provider-rediscloud/provider/utils"
 )
 
 const address = "rediscloud_iris_agent_memory.test"
@@ -61,11 +63,10 @@ func newFixture(t *testing.T, storeConfig string) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	prefix := os.Getenv("TEST_RESOURCE_PREFIX")
-	if prefix == "" {
-		prefix = "tf-test"
-	}
-	f := &fixture{api: api, name: fmt.Sprintf("%s-iris-acc-%d", prefix, time.Now().UnixNano())}
+	// The sweepers recognise test stores by the "<prefix>-iris-acc-" name prefix. The suffix is the
+	// short random string the other acceptance tests use, so the database name derived from this one
+	// stays well inside the 40-character limit and never needs truncating.
+	f := &fixture{api: api, name: utils.TestResourcePrefix() + "-iris-acc-" + acctest.RandString(6)}
 	f.directory = assemble(t, "infrastructure/database.tf", storeConfig)
 	f.infrastructureDirectory = assemble(t, "infrastructure/database.tf", "infrastructure/name.tf")
 	t.Cleanup(func() {

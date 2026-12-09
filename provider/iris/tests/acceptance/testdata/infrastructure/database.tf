@@ -23,7 +23,7 @@ resource "rediscloud_essentials_subscription" "test" {
 
 resource "rediscloud_essentials_database" "test" {
   subscription_id     = rediscloud_essentials_subscription.test.id
-  name                = substr("${var.name}-db", 0, 40)
+  name                = "${var.name}-db"
   protocol            = "stack"
   redis_version       = var.redis_version
   enable_default_user = true
