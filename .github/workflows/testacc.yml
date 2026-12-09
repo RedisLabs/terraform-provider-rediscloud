@@ -148,6 +148,7 @@ jobs:
           echo "token=$token" >> "$GITHUB_OUTPUT"
 
       - name: Run tests with ephemeral credentials
+        id: acceptance
         shell: nix develop --command bash -e {0}
         env:
           TEST_PATTERN: ${{ inputs.test_pattern }}
@@ -177,9 +178,10 @@ jobs:
       # refuses to remove a non-empty account, so a live subscription/database
       # would otherwise orphan the whole account. Credentials are re-decrypted
       # here rather than carried over, so the key/secret still never leave a
-      # single step's process. Best-effort: a sweep error only warns.
+      # single step's process. Account deletion still runs if the sweep fails.
       # SWEEP_AGE_THRESHOLD=0s sweeps everything in this account regardless of age.
       - name: Sweep ephemeral account
+        id: sweep
         if: always() && steps.cleanup-handle.outputs.token != ''
         shell: nix develop --command bash -e {0}
         run: |
@@ -198,9 +200,7 @@ jobs:
           export REDISCLOUD_ACCESS_KEY="$access_key"
           export REDISCLOUD_SECRET_KEY="$access_secret"
 
-          if ! SWEEP_AGE_THRESHOLD='0s' make sweep 2>&1; then
-            echo "::warning::Sweep of prefix '$TEST_RESOURCE_PREFIX' completed with errors - some resources may not have been cleaned up"
-          fi
+          SWEEP_AGE_THRESHOLD='0s' make sweep
 
       # GitHub tokens expire after 1 hour, so the token minted at the start of the job
       # may expire for longer running tests.
@@ -218,6 +218,7 @@ jobs:
       # Delete the throwaway account. The token is the account id encrypted to
       # the private repo's own key, so only that repo can act on it.
       - name: Delete ephemeral credentials
+        id: delete-account
         if: always() && steps.cleanup-handle.outputs.token != ''
         uses: ./.github/actions/dispatch-account
         with:
@@ -237,3 +238,14 @@ jobs:
         if: always()
         shell: bash
         run: rm -f "$RUNNER_TEMP/age-key.txt" "$RUNNER_TEMP/artifact/credentials.json.age"
+
+      - name: Summarize acceptance and cleanup
+        if: always()
+        shell: bash
+        env:
+          TESTS: ${{ steps.acceptance.outcome }}
+          SWEEP: ${{ steps.sweep.outcome }}
+          DELETE: ${{ steps.delete-account.outcome }}
+        run: |
+          printf '| Phase | Result |\n|---|---|\n| Tests | %s |\n| Sweep | %s |\n| Delete account | %s |\n' \
+            "$TESTS" "$SWEEP" "$DELETE" >> "$GITHUB_STEP_SUMMARY"

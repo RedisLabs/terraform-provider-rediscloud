@@ -194,7 +194,9 @@ jobs:
     name: Status
     runs-on: ubuntu-latest
     needs:
+      - detect-changes
       - ci
+      - pre-test
       - testacc-smoke-aa-sub
       - testacc-smoke-aa-db
       - testacc-smoke-aa-regions
