@@ -22,22 +22,58 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: nix develop --command make ci
 
-  testacc-databases:
-    name: Acceptance Tests (Databases)
+  testacc-essentials-databases:
+    name: Acceptance Tests (Essentials Databases)
     needs: [ci]
     uses: ./.github/workflows/testacc.yml
     with:
-      test_pattern: TestAcc(DataSource|Resource)RedisCloud(Essentials|Pro|ActiveActive)Database_.*
+      test_pattern: TestAcc(DataSource|Resource)RedisCloudEssentialsDatabase_.*
       create_account_sleep_seconds: 0
     secrets: inherit
 
-  testacc-subscriptions:
-    name: Acceptance Tests (Subscriptions)
+  testacc-pro-databases:
+    name: Acceptance Tests (Pro Databases)
     needs: [ci]
     uses: ./.github/workflows/testacc.yml
     with:
-      test_pattern: TestAcc(DataSource|Resource)RedisCloud(Essentials|Pro|ActiveActive)Subscriptions?_.*
+      test_pattern: TestAcc(DataSource|Resource)RedisCloudProDatabase_.*
       create_account_sleep_seconds: 30
+    secrets: inherit
+
+  testacc-active-active-databases:
+    name: Acceptance Tests (Active-Active Databases)
+    needs: [ci]
+    uses: ./.github/workflows/testacc.yml
+    with:
+      test_pattern: TestAcc(DataSource|Resource)RedisCloudActiveActiveDatabase_.*
+      create_account_sleep_seconds: 60
+    secrets: inherit
+
+  testacc-essentials-subscriptions:
+    name: Acceptance Tests (Essentials Subscriptions)
+    needs: [ci]
+    uses: ./.github/workflows/testacc.yml
+    with:
+      test_pattern: TestAcc(DataSource|Resource)RedisCloudEssentialsSubscription_.*
+      create_account_sleep_seconds: 90
+    secrets: inherit
+
+  testacc-pro-subscriptions:
+    name: Acceptance Tests (Pro Subscriptions)
+    needs: [ci]
+    uses: ./.github/workflows/testacc.yml
+    with:
+      test_pattern: TestAcc(DataSource|Resource)RedisCloudProSubscriptions?_.*
+      create_account_sleep_seconds: 120
+    secrets: inherit
+
+  testacc-active-active-subscriptions:
+    name: Acceptance Tests (Active-Active Subscriptions)
+    needs: [ci]
+    uses: ./.github/workflows/testacc.yml
+    with:
+      test_pattern: TestAcc(DataSource|Resource)RedisCloudActiveActiveSubscription_.*
+      create_account_sleep_seconds: 150
     secrets: inherit
 
   testacc-subscriptions-tls:
@@ -46,7 +82,7 @@ jobs:
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAcc(DataSource|Resource)RedisCloudSubscriptionTls_.*
-      create_account_sleep_seconds: 60
+      create_account_sleep_seconds: 180
     secrets: inherit
 
   testacc-essentials-plan:
@@ -55,7 +91,7 @@ jobs:
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAcc(DataSource|Resource)RedisCloudEssentialsPlan_.*
-      create_account_sleep_seconds: 90
+      create_account_sleep_seconds: 210
     secrets: inherit
 
   testacc-persistence-modules-regions-acl:
@@ -64,7 +100,7 @@ jobs:
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAcc(DataSource|Resource)RedisCloud(DataPersistence|DatabaseModules|Regions|Acl).*
-      create_account_sleep_seconds: 120
+      create_account_sleep_seconds: 240
     secrets: inherit
 
   testacc-cloud-account:
@@ -73,7 +109,7 @@ jobs:
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAcc(DataSource|Resource)RedisCloud(CloudAccount).*
-      create_account_sleep_seconds: 150
+      create_account_sleep_seconds: 270
     secrets: inherit
 
   testacc-transit-payment:
@@ -82,7 +118,7 @@ jobs:
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: TestAcc(DataSource|Resource)RedisCloud(TransitGatewayAttachment|PaymentMethod).*
-      create_account_sleep_seconds: 180
+      create_account_sleep_seconds: 300
     secrets: inherit
 
   testacc-agent-memory:
@@ -91,15 +127,19 @@ jobs:
     uses: ./.github/workflows/testacc.yml
     with:
       test_pattern: '^TestAccResourceRedisCloudAgentMemory_'
-      create_account_sleep_seconds: 210
+      create_account_sleep_seconds: 330
     secrets: inherit
   status:
     name: Status
     runs-on: ubuntu-latest
     needs:
       - ci
-      - testacc-databases
-      - testacc-subscriptions
+      - testacc-essentials-databases
+      - testacc-pro-databases
+      - testacc-active-active-databases
+      - testacc-essentials-subscriptions
+      - testacc-pro-subscriptions
+      - testacc-active-active-subscriptions
       - testacc-subscriptions-tls
       - testacc-essentials-plan
       - testacc-persistence-modules-regions-acl
