@@ -9,9 +9,16 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
+# GitHub Actions has one active run per group. Use two shared groups until cleanup finishes.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: >-
+    rediscloud-staging-acceptance-${{
+      (endsWith(github.event.pull_request.number || github.run_number, '1') ||
+       endsWith(github.event.pull_request.number || github.run_number, '3') ||
+       endsWith(github.event.pull_request.number || github.run_number, '5') ||
+       endsWith(github.event.pull_request.number || github.run_number, '7') ||
+       endsWith(github.event.pull_request.number || github.run_number, '9')) && 'odd' || 'even' }}
+  queue: max
 
 jobs:
   detect-changes:
