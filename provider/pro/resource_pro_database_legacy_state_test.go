@@ -64,3 +64,34 @@ func TestProDatabaseReadRedis8SDKModules(t *testing.T) {
 	require.False(t, diags.HasError(), diags)
 	require.True(t, refreshed.Modules.Equal(configured))
 }
+
+func TestProDatabaseReadCoalescesDuplicateSetElements(t *testing.T) {
+	ctx := t.Context()
+	db := readyDatabase(42)
+	db.RedisVersion = redis.String("7.4")
+	db.Alerts = []*databases.Alert{
+		{Name: redis.String("dataset-size"), Value: redis.Int(80)},
+		{Name: redis.String("dataset-size"), Value: redis.Int(90)},
+		{Name: redis.String("dataset-size"), Value: redis.Int(80)},
+	}
+	db.Modules = []*databases.Module{
+		{Name: redis.String("RedisJSON")},
+		{Name: redis.String("RedisBloom")},
+		{Name: redis.String("RedisJSON")},
+	}
+
+	state, diags := applyProDatabaseRead(ctx, testDatabasePlan(), db, nil, nil, false)
+	require.False(t, diags.HasError(), diags)
+	alerts, diags := state.Alert.AsModels(ctx)
+	require.False(t, diags.HasError(), diags)
+	modules, diags := state.Modules.AsModels(ctx)
+	require.False(t, diags.HasError(), diags)
+	require.ElementsMatch(t, []AlertModel{
+		{Name: types.StringValue("dataset-size"), Value: types.Int64Value(80)},
+		{Name: types.StringValue("dataset-size"), Value: types.Int64Value(90)},
+	}, alerts)
+	require.ElementsMatch(t, []ModuleModel{
+		{Name: types.StringValue("RedisJSON")},
+		{Name: types.StringValue("RedisBloom")},
+	}, modules)
+}

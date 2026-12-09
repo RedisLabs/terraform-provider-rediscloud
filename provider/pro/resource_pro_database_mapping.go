@@ -9,7 +9,10 @@ import (
 	"github.com/RedisLabs/rediscloud-go-api/service/databases"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/RedisLabs/terraform-provider-rediscloud/provider/customtypes"
 )
 
 func stringList(ctx context.Context, list types.List) ([]string, diag.Diagnostics) {
@@ -92,14 +95,8 @@ func mapFromStrings(ctx context.Context, values map[string]string) (types.Map, d
 
 // AlertsFromAPI maps database alerts onto the alert set.
 func AlertsFromAPI(ctx context.Context, alerts []*databases.Alert) (AlertSetValue, diag.Diagnostics) {
-	models := make([]AlertModel, 0, len(alerts))
-	for _, alert := range alerts {
-		models = append(models, AlertModel{
-			Name:  types.StringValue(redis.StringValue(alert.Name)),
-			Value: types.Int64Value(int64(redis.IntValue(alert.Value))),
-		})
-	}
-	return NewAlertSet(ctx, models)
+	set, diags := customtypes.DatabaseAlertsFromAPI(ctx, alerts)
+	return AlertSetValue{SetValue: set.SetValue}, diags
 }
 
 // ModulesFromAPI maps database modules onto the modules set.
@@ -107,11 +104,8 @@ func ModulesFromAPI(ctx context.Context, modules []*databases.Module) (ModuleSet
 	if len(modules) == 0 {
 		return nullModuleSet(), nil
 	}
-	models := make([]ModuleModel, 0, len(modules))
-	for _, module := range modules {
-		models = append(models, ModuleModel{Name: types.StringValue(redis.StringValue(module.Name))})
-	}
-	return NewModuleSet(ctx, models)
+	set, diags := customtypes.DatabaseModulesFromAPI(ctx, modules)
+	return ModuleSetValue{SetValue: set.SetValue}, diags
 }
 
 // HashingPolicyFromAPI maps clustering regex rules. The provider's default
@@ -132,10 +126,30 @@ func HashingPolicyFromAPI(ctx context.Context, rules []*databases.RegexRule) (ty
 	return listFromStrings(ctx, patterns)
 }
 
+type backupTimePlanModifier struct{}
+
+func (backupTimePlanModifier) Description(context.Context) string {
+	return "Preserves an SDKv2 empty backup time while leaving newly omitted times null."
+}
+
+func (m backupTimePlanModifier) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (backupTimePlanModifier) PlanModifyString(_ context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	if req.Plan.Raw.IsNull() || !req.ConfigValue.IsNull() {
+		return
+	}
+	resp.PlanValue = types.StringNull()
+	if req.StateValue.Equal(types.StringValue("")) {
+		resp.PlanValue = req.StateValue
+	}
+}
+
 // RemoteBackupFromAPI maps the backup response. storage_type is not returned
 // by the API, so the prior state value is kept. An absent backup stays null
 // when the prior block was null, and becomes an empty list when a block is
-// being cleared. time_utc keeps an empty string when the API omits it.
+// being cleared. An unconfigured time stays null even if the API supplies a default.
 func RemoteBackupFromAPI(ctx context.Context, backup *databases.Backup, periodicBackupPath string, prior RemoteBackupListValue) (RemoteBackupListValue, diag.Diagnostics) {
 	if periodicBackupPath != "" || backup == nil || !redis.BoolValue(backup.Enabled) {
 		if prior.IsNull() || prior.IsUnknown() {
@@ -145,17 +159,17 @@ func RemoteBackupFromAPI(ctx context.Context, backup *databases.Backup, periodic
 	}
 
 	storageType := backupStorageType(ctx, prior)
-	//TODO(TF3.0) make time_utc nullable
-	timeUTC := types.StringValue(redis.StringValue(backup.TimeUTC))
+	timeUTC := types.StringPointerValue(backup.TimeUTC)
 	if !prior.IsNull() && !prior.IsUnknown() {
 		priorModels, diags := prior.AsModels(ctx)
 		if diags.HasError() {
 			return nullRemoteBackupList(), diags
 		}
 		if len(priorModels) == 1 {
-			priorTime, ok := knownString(priorModels[0].TimeUTC)
-			if ok && backupTimesEquivalent(redis.StringValue(backup.Interval), priorTime, timeUTC.ValueString()) {
-				timeUTC = priorModels[0].TimeUTC
+			priorTime := priorModels[0].TimeUTC
+			if !priorTime.IsUnknown() && priorTime.ValueString() == "" ||
+				backupTimesEquivalent(redis.StringValue(backup.Interval), priorTime.ValueString(), timeUTC.ValueString()) {
+				timeUTC = priorTime
 			}
 		}
 	}

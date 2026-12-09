@@ -415,6 +415,10 @@ func (r *proDatabaseResource) Schema(ctx context.Context, _ resource.SchemaReque
 						"time_utc": schema.StringAttribute{
 							Description: "Defines the hour automatic backups are made - only applicable when interval is `every-12-hours` or `every-24-hours`",
 							Optional:    true,
+							Computed:    true,
+							PlanModifiers: []planmodifier.String{
+								backupTimePlanModifier{},
+							},
 							Validators: []validator.String{
 								timeValidator{},
 							},

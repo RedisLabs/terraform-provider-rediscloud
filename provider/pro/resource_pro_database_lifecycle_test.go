@@ -189,3 +189,10 @@ func TestProDatabaseDeleteRetriesAfterAmbiguousAbsence(t *testing.T) {
 		})
 	}
 }
+
+func ProDatabaseBackupTestFactory(backup *databases.Backup) (func() resource.Resource, *databases.UpdateDatabase) {
+	db := readyDatabase(42)
+	db.Backup = backup
+	api := &fakeProDatabaseAPI{nextID: 42, db: db, publicAccess: redis.Bool(true)}
+	return func() resource.Resource { return readyResource(api) }, &api.updated
+}
