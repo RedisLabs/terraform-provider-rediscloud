@@ -988,8 +988,10 @@ func resourceRedisCloudProDatabaseUpdateWithTimeout(ctx context.Context, d *sche
 	// Send configured rules only during creation or a planned policy change because
 	// changing regexRules can flush a sharded database.
 	if d.IsNewResource() || d.HasChange("hashing_policy") {
-		if rules, isConfigured := configuredHashingPolicy(d); isConfigured && len(rules) > 0 {
-			update.RegexRules = redis.StringSlice(rules...)
+		if configuredRules, isConfigured := configuredHashingPolicy(d); isConfigured && len(configuredRules) > 0 {
+			// Planned values preserve individual rules excluded by lifecycle.ignore_changes.
+			plannedRules := d.Get("hashing_policy").([]interface{})
+			update.RegexRules = utils.InterfaceToStringSlice(plannedRules)
 		}
 	}
 

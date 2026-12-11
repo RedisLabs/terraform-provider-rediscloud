@@ -14,7 +14,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/stretchr/testify/require"
 
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/pro"
@@ -226,6 +228,54 @@ func TestProDatabaseHashingPolicyTerraformUpdate(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestProDatabaseHashingPolicyTerraformIgnoreChanges(t *testing.T) {
+	fixture := newHashingPolicyAPI("redis-oss-hashing", "custom-regex-rules", []string{`^keep:(?<tag>.*)$`, `^before:(?<tag>.*)$`}, true)
+	resource.UnitTest(t, resource.TestCase{
+		ProviderFactories: hashingPolicyProviderFactories(t, fixture),
+		Steps: []resource.TestStep{
+			{
+				Config:             hashingPolicyTerraformConfig("example", `["^keep:(?<tag>.*)$", "^before:(?<tag>.*)$"]`),
+				ResourceName:       "rediscloud_subscription_database.example",
+				ImportState:        true,
+				ImportStateId:      "123/456",
+				ImportStatePersist: true,
+			},
+			{
+				Config: `
+resource "rediscloud_subscription_database" "example" {
+  subscription_id              = 123
+  name                         = "example"
+  dataset_size_in_gb           = 1
+  throughput_measurement_by    = "operations-per-second"
+  throughput_measurement_value = 1000
+  hashing_policy               = ["^ignored:(?<tag>.*)$", "^after:(?<tag>.*)$"]
+
+  lifecycle {
+    ignore_changes = [hashing_policy[0]]
+  }
+}
+`,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("rediscloud_subscription_database.example", plancheck.ResourceActionUpdate),
+						plancheck.ExpectKnownValue("rediscloud_subscription_database.example", tfjsonpath.New("hashing_policy"), knownvalue.ListExact([]knownvalue.Check{
+							knownvalue.StringExact(`^keep:(?<tag>.*)$`),
+							knownvalue.StringExact(`^after:(?<tag>.*)$`),
+						})),
+					},
+				},
+				Check: checkHashingPolicyState([]string{`^keep:(?<tag>.*)$`, `^after:(?<tag>.*)$`}),
+			},
+		},
+	})
+	fixture.fake.WithHandlersPaused(func() {
+		require.Empty(t, fixture.createRequests)
+		require.Len(t, fixture.updateRequests, 1)
+		require.NotContains(t, fixture.updateRequests[0], "shardingType")
+		assertHashingPolicyRequest(t, fixture.updateRequests[0], []string{`^keep:(?<tag>.*)$`, `^after:(?<tag>.*)$`})
+	})
 }
 
 func TestProDatabaseHashingPolicyTerraformLegacyEmptyConfig(t *testing.T) {
