@@ -17,7 +17,7 @@ For a paid run, set `TF_VAR_plan_name` to an available plan and
 Configure credentials through environment variables; do not put them in fixtures:
 
 ```sh
-export REDISCLOUD_IRIS_URL=https://your-iris-gateway.example.com
+export REDISULTRA_IRIS_URL=https://your-iris-gateway.example.com/api/ultra/aws-use1-0
 # Set REDISCLOUD_URL, REDISCLOUD_ACCESS_KEY and REDISCLOUD_SECRET_KEY securely.
 TF_ACC=1 nix develop --command go test ./provider/iris/tests/acceptance \
   -run '^TestAccResourceIris' -parallel=1 -count=1 -v -timeout=45m
@@ -28,6 +28,16 @@ acceptance jobs, it provisions a throwaway QA account, and that account's creden
 carry the Iris gateway URL. The customer-model case is skipped in CI because the job has
 no model keys. Run the tests manually against a configured Iris deployment and a
 disposable Redis Cloud account everywhere else.
+
+The tests here name the gateway with `REDISULTRA_IRIS_URL`, so they never look it up.
+`TestAccResourceIrisGatewayDiscovery`, in the `provider` package, checks that lookup
+instead. It clears `REDISULTRA_IRIS_URL` and the bearer tokens, builds the Iris clients from
+the Cloud key and secret alone, and requires one read through each service to succeed
+through the discovered gateway. It creates nothing. It asks `REDISULTRA_URL`, or else the
+host of `REDISULTRA_IRIS_URL`, and never the production default, so a test account's keys
+stay in its own environment. Run it with the same environment, as
+`go test ./provider -run '^TestAccResourceIrisGatewayDiscovery$' -count=1 -v`. It is skipped
+without `TF_ACC=1`, the Cloud key and secret, and one of those two URLs.
 
 Coverage follows the CAPI store scenarios: create and readiness, rename and TTL
 update, an empty follow-up plan, rejected configuration, import, refresh after
@@ -89,14 +99,14 @@ inline custom-type snapshots and credential-version metadata.
 
 ## Identity Service
 
-Set `REDISCLOUD_IRIS_URL` to the shared gateway origin or proxy prefix. The
-provider and acceptance clients derive `/iris/v1/identity` automatically.
+Set `REDISULTRA_IRIS_URL` to the full URL of the Iris gateway, region path included.
+The provider and acceptance clients derive `/v1/iris/identity` automatically.
 Authenticate with `REDISCLOUD_IRIS_IDENTITY_TOKEN`, or use
 `REDISCLOUD_ACCESS_KEY` and `REDISCLOUD_SECRET_KEY` when the Cloud gateway
 supports those headers. An explicit bearer token takes precedence.
 
 ```sh
-export REDISCLOUD_IRIS_URL=https://cloud.example.com
+export REDISULTRA_IRIS_URL=https://cloud.example.com/api/ultra/aws-use1-0
 TF_ACC=1 nix develop --command go test ./provider/iris/tests/acceptance \
   -run '^TestAccResourceIrisIdentity' -count=1 -v -timeout=45m
 ```

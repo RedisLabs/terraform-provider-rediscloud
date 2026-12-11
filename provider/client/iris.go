@@ -15,7 +15,18 @@ import (
 )
 
 // IrisServiceConfig supports service bearer tokens or Cloud gateway API credentials.
-type IrisServiceConfig struct{ URL, Token, APIKey, SecretKey, Version string }
+//
+// The service is at URL, or, when URL is empty and Gateway is set, at Gateway's URL extended
+// with Path. The gateway is found when the first request is made, not when the client is built.
+type IrisServiceConfig struct {
+	URL, Token, APIKey, SecretKey, Version string
+	Gateway                                *IrisGateway
+	Path                                   string
+}
+
+// IrisIdentityPath is where the Identity Service lives beneath the shared gateway. Agent Memory
+// requests already carry their full gateway path.
+const IrisIdentityPath = "/v1/iris/identity"
 
 // IrisIdentityURL adds the versioned Identity gateway prefix to the shared Iris origin.
 // Agent Memory requests already include their full gateway path. An empty URL
@@ -24,13 +35,15 @@ func IrisIdentityURL(gatewayURL string) string {
 	if gatewayURL == "" {
 		return ""
 	}
-	return strings.TrimRight(gatewayURL, "/") + "/iris/v1/identity"
+	return strings.TrimRight(gatewayURL, "/") + IrisIdentityPath
 }
 
 // IrisServiceClient sends synchronous requests to one direct-service control plane.
 // It never retries mutations or logs request/response bodies containing credentials.
 type IrisServiceClient struct {
-	baseURL   *url.URL
+	baseURL   *url.URL     // nil when the gateway is found on first use
+	gateway   *IrisGateway // set instead of baseURL, which it then extends with path
+	path      string
 	token     string
 	apiKey    string
 	secretKey string
@@ -51,6 +64,13 @@ func IrisNotFound(err error) bool {
 	return errors.As(err, &e) && e.StatusCode == http.StatusNotFound && e.Code == irisNotFoundCode
 }
 func irisServiceURL(config IrisServiceConfig) (*url.URL, error) {
+	if config.URL == "" && config.Gateway != nil {
+		// The gateway's own URL is checked when it is looked up. Only the credentials are known now.
+		if config.Token == "" && (config.APIKey == "" || config.SecretKey == "") {
+			return nil, errors.New("an Iris bearer token or Redis Cloud API key and secret is required when its service URL is set")
+		}
+		return nil, nil
+	}
 	u, err := url.Parse(config.URL)
 	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
 		return nil, errors.New("iris URL must be an HTTP(S) origin or path prefix without credentials, query or fragment")
@@ -82,7 +102,7 @@ func NewIrisServiceClient(config IrisServiceConfig) (*IrisServiceClient, error) 
 	if version == "" {
 		version = "dev"
 	}
-	return &IrisServiceClient{userAgent: "terraform-provider-rediscloud/" + version + " (iris)", baseURL: u, token: config.Token, apiKey: config.APIKey, secretKey: config.SecretKey, http: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
+	return &IrisServiceClient{userAgent: "terraform-provider-rediscloud/" + version + " (iris)", baseURL: u, gateway: config.Gateway, path: config.Path, token: config.Token, apiKey: config.APIKey, secretKey: config.SecretKey, http: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 func (c *IrisServiceClient) Do(ctx context.Context, method, path string, query url.Values, body, result any) error {
 	if _, bounded := ctx.Deadline(); !bounded && (method == http.MethodGet || method == http.MethodHead) {
@@ -101,7 +121,17 @@ func (c *IrisServiceClient) Do(ctx context.Context, method, path string, query u
 		payload = b
 		input = bytes.NewReader(b)
 	}
-	endpoint := strings.TrimRight(c.baseURL.String(), "/") + "/" + strings.TrimLeft(path, "/")
+	var base string
+	if c.baseURL != nil {
+		base = c.baseURL.String()
+	} else {
+		gateway, err := c.gateway.URL(ctx)
+		if err != nil {
+			return err
+		}
+		base = gateway + c.path
+	}
+	endpoint := strings.TrimRight(base, "/") + "/" + strings.TrimLeft(path, "/")
 	if len(query) > 0 {
 		endpoint += "?" + query.Encode()
 	}

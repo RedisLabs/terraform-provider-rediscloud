@@ -30,8 +30,9 @@ on:
       iris:
         description: >-
           Run against the Iris gateway of the environment the account is created in.
-          The provisioning workflow returns its origin as `irisUrl`; the job fails
-          when it does not, because the Iris tests skip, and so pass, without it.
+          The provisioning workflow returns the full URL of that Iris gateway, region
+          path included, as `irisUrl`; the job fails when it does not, because the Iris
+          tests skip, and so pass, without it.
         required: false
         type: boolean
         default: false
@@ -177,7 +178,7 @@ jobs:
           cloud_url="$(jq -er '.cloudUrl' <<< "$plaintext")"
           access_key="$(jq -er '.accessKey' <<< "$plaintext")"
           access_secret="$(jq -er '.secretKey' <<< "$plaintext")"
-          # Only environments that host Iris return an origin; absent means empty.
+          # Only environments that host Iris return a gateway URL; absent means empty.
           iris_url="$(jq -r '.irisUrl // empty' <<< "$plaintext")"
           unset plaintext
           # Mask before any use, then re-export under the provider's env-var
@@ -191,14 +192,14 @@ jobs:
           export REDISCLOUD_ACCESS_KEY="$access_key"
           export REDISCLOUD_SECRET_KEY="$access_secret"
 
-          # The Iris tests skip when REDISCLOUD_IRIS_URL is unset, and a skipped test
+          # The Iris tests skip when REDISULTRA_IRIS_URL is unset, and a skipped test
           # passes. Fail instead; the sweep and deletion steps still run.
           if [ "$IRIS" = "true" ]; then
             if [ -z "$iris_url" ]; then
               echo "::error::The provisioning workflow returned no irisUrl for this environment, so the Iris tests cannot run"
               exit 1
             fi
-            export REDISCLOUD_IRIS_URL="$iris_url"
+            export REDISULTRA_IRIS_URL="$iris_url"
           fi
 
           make testacc
@@ -238,7 +239,7 @@ jobs:
           # explicit opt-in, because it would otherwise delete stores that are still in use;
           # the account is disposable and no test is running by now.
           if [ "$IRIS" = "true" ] && [ -n "$iris_url" ]; then
-            export REDISCLOUD_IRIS_URL="$iris_url"
+            export REDISULTRA_IRIS_URL="$iris_url"
             export IRIS_SWEEP_ALLOW_ACTIVE=1
           fi
 

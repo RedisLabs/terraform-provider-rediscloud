@@ -7,22 +7,54 @@ description: |-
 # Direct Iris control planes
 
 The `rediscloud_iris_*` resources call the Agent Memory and Identity Service
-control planes through a shared Iris gateway. Configure its origin or proxy
-prefix using `iris_url` or `REDISCLOUD_IRIS_URL`. Do not append a service or
-operation path: Agent Memory uses `/iris/v1/agent-memory` and Identity uses
-`/iris/v1/identity` beneath that URL.
+control planes through the Iris gateway of the account's region. Agent Memory is
+at `/v1/iris/agent-memory` and Identity at `/v1/iris/identity` beneath the
+gateway URL, which the provider adds itself.
+
+## Finding the gateway
+
+With the Redis Cloud `api_key` and `secret_key` and no other Iris setting, the
+provider finds the gateway itself:
 
 ```hcl
 provider "rediscloud" {
-  iris_url = "https://iris.example.com"
+  api_key    = var.api_key
+  secret_key = var.secret_key
 }
 ```
 
-Supply tokens using `REDISCLOUD_IRIS_AGENT_MEMORY_TOKEN` and
-`REDISCLOUD_IRIS_IDENTITY_TOKEN`, or the sensitive provider attributes
-`iris_agent_memory_token` and `iris_identity_token`. Configure the bearer tokens
-for the services you use, or use the
-Cloud API credentials described below for gateways that support them.
+On the first Iris request, the provider asks the Redis Cloud global API for the
+account's home endpoint, `{ultra_url}/api/ultra/global/v1alpha1/accounts/me`, with
+those credentials. It takes the path of `status.home.endpoint` from the answer, for
+example `/api/ultra/aws-use1-0`, and adds it to the `ultra_url` host. The scheme
+and host of the endpoint in the answer are ignored, so the credentials are only
+ever sent to `ultra_url`, and the lookup does not follow redirects.
+
+- `ultra_url`, or `REDISULTRA_URL`, is the origin of the global API and defaults
+  to `https://cloud.redis.io`. Give the host only; the provider adds the path.
+- The lookup is made once per run and shared by both services. A configuration
+  that uses no Iris resource never makes it. A failed lookup is not remembered,
+  so the next Iris request asks again, and the request that needed it fails with
+  the error.
+
+To name the gateway directly instead, set `iris_url`, or `REDISULTRA_IRIS_URL`, to
+its full URL, region path included. It is used as written and nothing is looked up.
+`ultra_url` is then ignored. Do not append a service or operation path.
+
+```hcl
+provider "rediscloud" {
+  iris_url = "https://app.example.com/api/ultra/aws-use1-0"
+}
+```
+
+## Bearer tokens
+
+An Iris bearer token requires `iris_url`: the gateway is only looked up for
+Redis Cloud key and secret authentication. Supply tokens using
+`REDISCLOUD_IRIS_AGENT_MEMORY_TOKEN` and `REDISCLOUD_IRIS_IDENTITY_TOKEN`, or the
+sensitive provider attributes `iris_agent_memory_token` and `iris_identity_token`.
+Configure the bearer tokens for the services you use, or use the Cloud API
+credentials described below for gateways that support them.
 
 Iris-only configurations using bearer authentication do not require Redis Cloud
 `api_key` and `secret_key`.
@@ -275,10 +307,9 @@ store or create a second one.
 
 ## Redis Cloud gateway authentication
 
-Set `iris_url` or `REDISCLOUD_IRIS_URL` to the shared gateway origin (for example,
-`https://cloud.example.com`). The provider derives both service paths. Supply the
-provider's `api_key` and `secret_key`, or `REDISCLOUD_ACCESS_KEY` and
-`REDISCLOUD_SECRET_KEY`.
+Supply the provider's `api_key` and `secret_key`, or `REDISCLOUD_ACCESS_KEY` and
+`REDISCLOUD_SECRET_KEY`. The provider finds the gateway as described above, or uses
+`iris_url` when it is set.
 When no bearer token is supplied for a service, the provider uses
 `x-api-key` and `x-api-secret-key` headers. An explicit bearer token takes
 precedence. The gateway must support Cloud API authentication for that service.

@@ -15,7 +15,7 @@ import (
 // instead of assembling paths and queries, so an identifier is always escaped the
 // same way and a call cannot go out with the wrong method or without its query.
 
-const agentMemoryStoresPath = "/iris/v1/agent-memory/stores"
+const agentMemoryStoresPath = "/v1/iris/agent-memory/stores"
 
 func agentMemoryStorePath(id types.String) string { return agentMemoryStoresPath + "/" + escaped(id) }
 

@@ -13,7 +13,8 @@ type irisSetting struct {
 }
 
 var irisSettings = []irisSetting{
-	{"iris_url", "REDISCLOUD_IRIS_URL", "Shared Iris gateway origin or proxy prefix, without service paths. Used for both Agent Memory and Identity Service.", false},
+	{"iris_url", "REDISULTRA_IRIS_URL", "Full URL of the Iris gateway, region path included (for example `https://app.example.com/api/ultra/aws-use1-0`), without service paths. Used as written for both Agent Memory and Identity Service, so the provider does not look the gateway up. Required with an Iris bearer token. When it is not set, the provider finds the gateway through `ultra_url`.", false},
+	{"ultra_url", "REDISULTRA_URL", "Origin of the Redis Cloud global API, which the provider asks for the home endpoint of the account (`/api/ultra/global/v1alpha1/accounts/me`) to find the Iris gateway when `iris_url` is not set. Defaults to `" + defaultUltraURL + "`. Ignored when `iris_url` is set.", false},
 	{"iris_agent_memory_token", "REDISCLOUD_IRIS_AGENT_MEMORY_TOKEN", "Bearer token for the direct Iris Agent Memory control plane.", true},
 	{"iris_identity_token", "REDISCLOUD_IRIS_IDENTITY_TOKEN", "Bearer token for the direct Iris Identity Service control plane.", true},
 }
@@ -59,10 +60,52 @@ func irisServiceConfigs(values map[string]string) (map[string]client.IrisService
 	return services, nil
 }
 
+// defaultUltraURL serves the global API, which is not served beside the Redis Cloud API on every
+// deployment, so discovery does not use the Cloud URL.
+const defaultUltraURL = "https://cloud.redis.io"
+
+// discoveryURL is the host that is asked for the account's home endpoint: ultra_url, or the default.
+func discoveryURL(values map[string]string) string {
+	if values["ultra_url"] != "" {
+		return values["ultra_url"]
+	}
+	return defaultUltraURL
+}
+
+// discoveredIrisConfigs configures both services to find their gateway through the global API,
+// for a configuration that sets neither iris_url, which is the way to name a gateway directly, nor
+// an Iris token. Only the Cloud key and secret then authenticate, so without both the services
+// stay unconfigured. The home endpoint of the account is asked for on the first Iris request, so a
+// configuration that uses no Iris resource never makes the lookup. Both services share one
+// gateway and so one lookup.
+func discoveredIrisConfigs(values map[string]string, version string) (map[string]client.IrisServiceConfig, error) {
+	if values["iris_url"] != "" || values["iris_agent_memory_token"] != "" || values["iris_identity_token"] != "" ||
+		values["api_key"] == "" || values["secret_key"] == "" {
+		return nil, nil
+	}
+	credentials := client.IrisServiceConfig{APIKey: values["api_key"], SecretKey: values["secret_key"], Version: version}
+	lookup := credentials
+	lookup.URL = discoveryURL(values)
+	// The lookup is made later, so a URL that cannot be used is reported now and not at the first request.
+	if err := client.ValidateIrisServiceConfig(lookup); err != nil {
+		return nil, fmt.Errorf("ultra_url: %w", err)
+	}
+	gateway := client.NewIrisGateway(lookup)
+	agentMemory, identity := credentials, credentials
+	agentMemory.Gateway = gateway
+	identity.Gateway, identity.Path = gateway, client.IrisIdentityPath
+	return map[string]client.IrisServiceConfig{"agent-memory": agentMemory, "identity": identity}, nil
+}
+
 func irisClients(values map[string]string, version string) (map[string]*client.IrisServiceClient, error) {
 	configs, err := irisServiceConfigs(values)
 	if err != nil {
 		return nil, err
+	}
+	if len(configs) == 0 {
+		if configs, err = discoveredIrisConfigs(values, version); err != nil {
+			return nil, err
+		}
 	}
 	services := make(map[string]*client.IrisServiceClient, len(configs))
 	for name, config := range configs {

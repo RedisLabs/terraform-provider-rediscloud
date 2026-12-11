@@ -17,7 +17,7 @@ import (
 func TestMemoryTypeParentComesFromRequestPath(t *testing.T) {
 	for _, extra := range []bool{false, true} {
 		r := testResource(t, "iris_agent_memory_type", func(w http.ResponseWriter, req *http.Request) {
-			assert.Equal(t, "/iris/v1/agent-memory/stores/parent/memory-types/profile", req.URL.Path)
+			assert.Equal(t, "/v1/iris/agent-memory/stores/parent/memory-types/profile", req.URL.Path)
 			body := map[string]any{"name": "profile", "description": "Profile", "revision": "1", "fields": []any{}}
 			if extra {
 				body["storeId"] = "future-extra-field"
