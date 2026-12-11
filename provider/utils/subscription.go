@@ -94,15 +94,10 @@ func AnySubscriptionFilter(filters ...SubscriptionFilter) SubscriptionFilter {
 	}
 }
 
-// FilterAndSortProSubscriptions returns single-region subscriptions matching every
-// additional filter. The result is ordered by numeric ID so callers can store it in
-// an ordered Terraform collection without state churn.
-func FilterAndSortProSubscriptions(subs []*subscriptions.Subscription, additionalFilters ...SubscriptionFilter) []*subscriptions.Subscription {
-	filters := []SubscriptionFilter{
-		ProSubscriptionFilter(),
-	}
-	filters = append(filters, additionalFilters...)
-
+// FilterAndSortSubscriptions returns subscriptions matching every filter. The result
+// is ordered by numeric ID so callers can store it in an ordered Terraform collection
+// without state churn.
+func FilterAndSortSubscriptions(subs []*subscriptions.Subscription, filters ...SubscriptionFilter) []*subscriptions.Subscription {
 	filtered := FilterSubscriptions(subs, filters)
 	sort.SliceStable(filtered, func(i, j int) bool {
 		return redis.IntValue(filtered[i].ID) < redis.IntValue(filtered[j].ID)

@@ -40,7 +40,9 @@ func listProSubscriptions(ctx context.Context, api *client.ApiClient, filters ..
 		return nil, diags
 	}
 
-	return utils.FilterAndSortProSubscriptions(subs, filters...), diags
+	proFilters := append([]utils.SubscriptionFilter{utils.ProSubscriptionFilter()}, filters...)
+
+	return utils.FilterAndSortSubscriptions(subs, proFilters...), diags
 }
 
 // mapProSubscription maps the fields available directly from Subscription.List.

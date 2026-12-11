@@ -206,7 +206,7 @@ func TestAnySubscriptionFilter(t *testing.T) {
 	})
 }
 
-func TestFilterAndSortProSubscriptions(t *testing.T) {
+func TestFilterAndSortSubscriptions(t *testing.T) {
 	beta10 := newSubscription(10, "beta", subscriptions.SubscriptionDeploymentTypeSingleRegion)
 	activeActiveAlpha3 := newSubscription(3, "alpha", subscriptions.SubscriptionDeploymentTypeActiveActive)
 	alpha2 := newSubscription(2, "alpha", subscriptions.SubscriptionDeploymentTypeSingleRegion)
@@ -218,14 +218,14 @@ func TestFilterAndSortProSubscriptions(t *testing.T) {
 		beta1,
 	}
 
-	t.Run("no additional filters returns every Pro subscription", func(t *testing.T) {
-		got := utils.FilterAndSortProSubscriptions(subs)
+	t.Run("no filters returns every subscription", func(t *testing.T) {
+		got := utils.FilterAndSortSubscriptions(subs)
 
-		assert.Equal(t, []*subscriptions.Subscription{beta1, alpha2, beta10}, got)
+		assert.Equal(t, []*subscriptions.Subscription{beta1, alpha2, activeActiveAlpha3, beta10}, got)
 	})
 
 	t.Run("an exact name filter keeps exact matches", func(t *testing.T) {
-		got := utils.FilterAndSortProSubscriptions(subs, utils.SubscriptionNameFilter("beta"))
+		got := utils.FilterAndSortSubscriptions(subs, utils.SubscriptionNameFilter("beta"))
 
 		assert.Equal(t, []*subscriptions.Subscription{beta1, beta10}, got)
 	})
@@ -233,13 +233,13 @@ func TestFilterAndSortProSubscriptions(t *testing.T) {
 	t.Run("a name pattern filter keeps regular expression matches", func(t *testing.T) {
 		filter, err := utils.SubscriptionNamePatternFilter("^b.*a$")
 		require.NoError(t, err)
-		got := utils.FilterAndSortProSubscriptions(subs, filter)
+		got := utils.FilterAndSortSubscriptions(subs, filter)
 
 		assert.Equal(t, []*subscriptions.Subscription{beta1, beta10}, got)
 	})
 
 	t.Run("an unmatched filter returns an empty list", func(t *testing.T) {
-		got := utils.FilterAndSortProSubscriptions(subs, utils.SubscriptionNameFilter("missing"))
+		got := utils.FilterAndSortSubscriptions(subs, utils.SubscriptionNameFilter("missing"))
 
 		assert.Empty(t, got)
 	})
