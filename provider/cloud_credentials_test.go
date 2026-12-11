@@ -53,7 +53,7 @@ func configureBothHalves(t *testing.T, block map[string]string) map[string]confi
 			return configuredIris{failure: failure}
 		}
 		require.Contains(t, wrapped.Iris, "agent-memory")
-		require.NoError(t, wrapped.Iris["agent-memory"].Do(context.Background(), http.MethodGet, "/iris/v1/agent-memory/stores", nil, nil, nil))
+		require.NoError(t, wrapped.Iris["agent-memory"].Do(context.Background(), http.MethodGet, "/v1/iris/agent-memory/stores", nil, nil, nil))
 		return configuredIris{headers: <-received, api: wrapped}
 	}
 

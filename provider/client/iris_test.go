@@ -20,9 +20,9 @@ import (
 func TestIrisIdentityGatewayURL(t *testing.T) {
 	for _, test := range []struct{ gateway, identity string }{
 		{"", ""},
-		{"https://cloud.example.com", "https://cloud.example.com/iris/v1/identity"},
-		{"https://cloud.example.com/", "https://cloud.example.com/iris/v1/identity"},
-		{"https://cloud.example.com/proxy/", "https://cloud.example.com/proxy/iris/v1/identity"},
+		{"https://cloud.example.com", "https://cloud.example.com/v1/iris/identity"},
+		{"https://cloud.example.com/", "https://cloud.example.com/v1/iris/identity"},
+		{"https://cloud.example.com/proxy/", "https://cloud.example.com/proxy/v1/iris/identity"},
 	} {
 		t.Run(test.gateway, func(t *testing.T) {
 			require.Equal(t, test.identity, IrisIdentityURL(test.gateway))
@@ -124,7 +124,7 @@ func TestIrisNotFoundNeedsTheServicesOwnProblem(t *testing.T) {
 			defer server.Close()
 			c, err := NewIrisServiceClient(IrisServiceConfig{URL: server.URL, Token: "secret"})
 			require.NoError(t, err)
-			err = c.Do(context.Background(), http.MethodGet, "/iris/v1/agent-memory/stores/store-1", nil, nil, nil)
+			err = c.Do(context.Background(), http.MethodGet, "/v1/iris/agent-memory/stores/store-1", nil, nil, nil)
 			require.Error(t, err)
 			require.Equal(t, tc.notFound, IrisNotFound(err))
 		})
@@ -149,7 +149,7 @@ func TestIrisCloudGatewayAuthentication(t *testing.T) {
 			defer server.Close()
 			c, err := NewIrisServiceClient(IrisServiceConfig{URL: server.URL, Token: bearer, APIKey: "fake-access", SecretKey: "fake-secret"})
 			require.NoError(t, err)
-			err = c.Do(context.Background(), http.MethodGet, "/iris/v1/agent-memory/stores", nil, nil, nil)
+			err = c.Do(context.Background(), http.MethodGet, "/v1/iris/agent-memory/stores", nil, nil, nil)
 			require.NoError(t, err)
 		})
 	}

@@ -45,6 +45,7 @@ type redisCloudProviderModel struct {
 	ApiKey               types.String `tfsdk:"api_key"`
 	SecretKey            types.String `tfsdk:"secret_key"`
 	IrisURL              types.String `tfsdk:"iris_url"`
+	UltraURL             types.String `tfsdk:"ultra_url"`
 	IrisAgentMemoryToken types.String `tfsdk:"iris_agent_memory_token"`
 	IrisIdentityToken    types.String `tfsdk:"iris_identity_token"`
 }
@@ -106,7 +107,7 @@ func (p *redisCloudFrameworkProvider) Configure(ctx context.Context, req provide
 		value types.String
 	}{
 		{"url", config.Url}, {"api_key", config.ApiKey}, {"secret_key", config.SecretKey},
-		{"iris_url", config.IrisURL}, {"iris_agent_memory_token", config.IrisAgentMemoryToken},
+		{"iris_url", config.IrisURL}, {"ultra_url", config.UltraURL}, {"iris_agent_memory_token", config.IrisAgentMemoryToken},
 		{"iris_identity_token", config.IrisIdentityToken},
 	} {
 		if setting.value.IsUnknown() {
@@ -130,6 +131,7 @@ func (p *redisCloudFrameworkProvider) Configure(ctx context.Context, req provide
 	connectors, err := irisClients(map[string]string{
 		"api_key": apiKey, "secret_key": secretKey,
 		"iris_url":                config.IrisURL.ValueString(),
+		"ultra_url":               config.UltraURL.ValueString(),
 		"iris_agent_memory_token": config.IrisAgentMemoryToken.ValueString(),
 		"iris_identity_token":     config.IrisIdentityToken.ValueString(),
 	}, p.version)

@@ -32,7 +32,7 @@ func TestIrisStoreModelSelectionCredentials(t *testing.T) {
 					func(s *terraform.State) error {
 						f.mu.Lock()
 						defer f.mu.Unlock()
-						models := f.objects["/iris/v1/agent-memory/stores/"+storeID]["longTermMemory"].(map[string]any)
+						models := f.objects["/v1/iris/agent-memory/stores/"+storeID]["longTermMemory"].(map[string]any)
 						for _, purpose := range []string{"llm", "embedding", "classification"} {
 							model := models[purpose].(map[string]any)
 							if purpose == "llm" && authenticatedLLM {
@@ -75,7 +75,7 @@ func TestIrisStoreModelOnlyUpdatePreservesCredentials(t *testing.T) {
 			func(s *terraform.State) error {
 				f.mu.Lock()
 				defer f.mu.Unlock()
-				models := f.objects["/iris/v1/agent-memory/stores/"+storeID]["longTermMemory"].(map[string]any)
+				models := f.objects["/v1/iris/agent-memory/stores/"+storeID]["longTermMemory"].(map[string]any)
 				for _, purpose := range []string{"llm", "embedding", "classification"} {
 					model := models[purpose].(map[string]any)
 					require.Equal(t, "openai", model["provider"])

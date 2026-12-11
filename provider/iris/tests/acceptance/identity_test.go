@@ -16,9 +16,9 @@ func newIdentityClient(t *testing.T) *client.IrisServiceClient {
 	if os.Getenv("TF_ACC") != "1" {
 		t.Skip("live acceptance requires TF_ACC=1")
 	}
-	endpoint := client.IrisIdentityURL(os.Getenv("REDISCLOUD_IRIS_URL"))
+	endpoint := client.IrisIdentityURL(os.Getenv("REDISULTRA_IRIS_URL"))
 	if endpoint == "" {
-		t.Skip("requires REDISCLOUD_IRIS_URL")
+		t.Skip("requires REDISULTRA_IRIS_URL")
 	}
 	api, err := client.NewIrisServiceClient(client.IrisServiceConfig{URL: endpoint, Token: os.Getenv("REDISCLOUD_IRIS_IDENTITY_TOKEN"), APIKey: os.Getenv("REDISCLOUD_ACCESS_KEY"), SecretKey: os.Getenv("REDISCLOUD_SECRET_KEY")})
 	if err != nil {

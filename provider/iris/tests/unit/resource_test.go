@@ -64,9 +64,9 @@ func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p = strings.TrimPrefix(p, "/gateway")
-	if strings.HasPrefix(p, "/iris/v1/identity/") {
+	if strings.HasPrefix(p, "/v1/iris/identity/") {
 		assert.Equal(f.t, "Bearer identity-token", r.Header.Get("Authorization"))
-		p = strings.TrimPrefix(p, "/iris/v1/identity")
+		p = strings.TrimPrefix(p, "/v1/iris/identity")
 	} else {
 		assert.Equal(f.t, "Bearer memory-token", r.Header.Get("Authorization"))
 	}
@@ -102,7 +102,7 @@ func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
 				grants[i], grants[j] = grants[j], grants[i]
 			}
 		}
-		if p == "/iris/v1/agent-memory/stores/"+storeID {
+		if p == "/v1/iris/agent-memory/stores/"+storeID {
 			out["state"] = "READY"
 			delete(out, "customMemoryTypes")
 			out["database"] = map[string]any{"databaseId": "db-1", "name": "API-added database name"}
@@ -134,7 +134,7 @@ func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
 			}
 			f.retiredTypes[memoryTypeRetirementKey(p)] = true
 		}
-		if p == "/iris/v1/agent-memory/stores/"+storeID {
+		if p == "/v1/iris/agent-memory/stores/"+storeID {
 			assert.Equal(f.t, "false", r.URL.Query().Get("flush"))
 		}
 		delete(f.objects, p)
@@ -160,7 +160,7 @@ func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
 		f.revisions++
 		out["revision"] = fmt.Sprint(f.revisions)
 		switch {
-		case p == "/iris/v1/agent-memory/stores":
+		case p == "/v1/iris/agent-memory/stores":
 			out["storeId"] = storeID
 			out["state"] = "PROVISIONING"
 			out["extractionStrategy"] = "INSTRUCT"
@@ -259,7 +259,7 @@ func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if p == "/iris/v1/agent-memory/stores/"+storeID && body["name"] == "updated" {
+	if p == "/v1/iris/agent-memory/stores/"+storeID && body["name"] == "updated" {
 		assert.NotContains(f.t, body, "longTermMemoryExclusions")
 	}
 	previousRevision := current["revision"]
@@ -290,7 +290,7 @@ func factories(t *testing.T) map[string]func() (tfprotov5.ProviderServer, error)
 	// Local mux tests must not inherit live endpoints or account credentials.
 	for _, name := range []string{
 		rediscloudApi.RedisCloudUrlEnvVar, rediscloudApi.AccessKeyEnvVar, rediscloudApi.SecretKeyEnvVar,
-		"REDISCLOUD_IRIS_URL", "REDISCLOUD_IRIS_AGENT_MEMORY_TOKEN",
+		"REDISULTRA_URL", "REDISULTRA_IRIS_URL", "REDISCLOUD_IRIS_AGENT_MEMORY_TOKEN",
 		"REDISCLOUD_IRIS_IDENTITY_TOKEN",
 	} {
 		t.Setenv(name, "")

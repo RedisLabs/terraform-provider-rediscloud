@@ -15,7 +15,7 @@ import (
 )
 
 func seedMemoryTypeParent(f *fixture) {
-	f.objects["/iris/v1/agent-memory/stores/"+storeID] = map[string]any{"storeId": storeID, "name": "existing", "state": "READY"}
+	f.objects["/v1/iris/agent-memory/stores/"+storeID] = map[string]any{"storeId": storeID, "name": "existing", "state": "READY"}
 }
 
 func TestIrisMemoryTypeReadFailureAfterCreateDoesNotRetireName(t *testing.T) {
@@ -61,7 +61,7 @@ func TestIrisFixtureRejectsRetiredTypeNames(t *testing.T) {
 	seedMemoryTypeParent(f)
 	api, err := client.NewIrisServiceClient(client.IrisServiceConfig{URL: server.URL + "/gateway", Token: "memory-token"})
 	require.NoError(t, err)
-	path := "/iris/v1/agent-memory/stores/" + storeID + "/memory-types"
+	path := "/v1/iris/agent-memory/stores/" + storeID + "/memory-types"
 	var created struct {
 		Revision string `json:"revision"`
 	}

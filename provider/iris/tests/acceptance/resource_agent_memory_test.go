@@ -22,7 +22,7 @@ import (
 )
 
 const address = "rediscloud_iris_agent_memory.test"
-const basePath = "/iris/v1/agent-memory/stores/"
+const basePath = "/v1/iris/agent-memory/stores/"
 
 type fixture struct {
 	api       *client.IrisServiceClient
@@ -55,9 +55,9 @@ func newFixture(t *testing.T, storeConfig string) *fixture {
 	if os.Getenv("TF_ACC") != "1" {
 		t.Skip("live acceptance requires TF_ACC=1")
 	}
-	endpoint := os.Getenv("REDISCLOUD_IRIS_URL")
+	endpoint := os.Getenv("REDISULTRA_IRIS_URL")
 	if endpoint == "" {
-		t.Skip("requires REDISCLOUD_IRIS_URL")
+		t.Skip("requires REDISULTRA_IRIS_URL")
 	}
 	api, err := client.NewIrisServiceClient(client.IrisServiceConfig{URL: endpoint, Token: os.Getenv("REDISCLOUD_IRIS_AGENT_MEMORY_TOKEN"), APIKey: os.Getenv("REDISCLOUD_ACCESS_KEY"), SecretKey: os.Getenv("REDISCLOUD_SECRET_KEY")})
 	if err != nil {

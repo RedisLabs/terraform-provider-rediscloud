@@ -30,7 +30,7 @@ func TestIrisDetectorActionCanBeRemoved(t *testing.T) {
 		return func(_ *terraform.State) error {
 			f.mu.Lock()
 			defer f.mu.Unlock()
-			groups := f.objects["/iris/v1/agent-memory/stores/"+storeID]["longTermMemoryExclusions"].(map[string]any)
+			groups := f.objects["/v1/iris/agent-memory/stores/"+storeID]["longTermMemoryExclusions"].(map[string]any)
 			for _, name := range []string{"builtInDetectors", "customDetectors"} {
 				detector := groups[name].(map[string]any)["detectors"].([]any)[0].(map[string]any)
 				require.Equal(t, action, detector["action"])
