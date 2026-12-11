@@ -1,0 +1,97 @@
+package iris
+
+import (
+	"context"
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"github.com/stretchr/testify/require"
+)
+
+func TestStoreGroupsRequireExplicitCreationFlags(t *testing.T) {
+	ctx := context.Background()
+	r := NewAgentMemoryResource().(*agentMemoryResource)
+	builtIn, d := types.SetValueFrom(ctx, builtInDetectorElementType, []BuiltInDetectorModel{{ID: types.StringValue("email"), Enabled: types.BoolValue(true)}})
+	require.False(t, d.HasError())
+	custom, d := types.SetValueFrom(ctx, customDetectorElementType, []CustomDetectorModel{{Name: types.StringValue("private"), Enabled: types.BoolValue(true), Pattern: types.StringValue("secret")}})
+	require.False(t, d.HasError())
+	for _, tc := range []struct {
+		name   string
+		values map[string]attr.Value
+	}{
+		{"summary_threshold", map[string]attr.Value{"summarization_event_threshold": types.Int64Value(100)}},
+		{"summary_trigger", map[string]attr.Value{"summarization_trigger_strategy": types.StringValue("EVENT_COUNT")}},
+		{"summary_incomplete", map[string]attr.Value{"summarization_enabled": types.BoolValue(true)}},
+		{"semantic_prompt", map[string]attr.Value{"semantic_exclusions_prompt": types.StringValue("private data")}},
+		{"built_in_detectors", map[string]attr.Value{"built_in_detector": builtIn}},
+		{"custom_detectors", map[string]attr.Value{"custom_detector": custom}},
+		{"child_group", map[string]attr.Value{"custom_detectors_enabled": types.BoolValue(false)}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			config, plan := objects(t, r, tc.values)
+			state := tfsdk.State{Schema: config.Schema, Raw: tftypes.NewValue(config.Schema.Type().TerraformType(ctx), nil)}
+			resp := resource.ModifyPlanResponse{Plan: plan}
+			r.ModifyPlan(ctx, resource.ModifyPlanRequest{Config: config, Plan: plan, State: state}, &resp)
+			require.True(t, resp.Diagnostics.HasError(), "missing creation flags must fail during planning")
+			for _, enabled := range []bool{true, false} {
+				previous, _ := objects(t, r, map[string]attr.Value{
+					"summarization_enabled": types.BoolValue(enabled), "summarization_trigger_strategy": types.StringValue("EVENT_COUNT"), "summarization_event_threshold": types.Int64Value(100),
+					"exclusions_enabled": types.BoolValue(enabled), "semantic_exclusions_enabled": types.BoolValue(enabled), "built_in_detectors_enabled": types.BoolValue(enabled), "custom_detectors_enabled": types.BoolValue(enabled),
+				})
+				resp = resource.ModifyPlanResponse{Plan: plan}
+				r.ModifyPlan(ctx, resource.ModifyPlanRequest{Config: config, Plan: plan, State: tfsdk.State(previous)}, &resp)
+				require.False(t, resp.Diagnostics.HasError(), resp.Diagnostics)
+			}
+		})
+	}
+	// Iris defaults the trigger strategy to EVENT_COUNT, so enabling summarization
+	// with a threshold must not also require configuring the strategy.
+	config, plan := objects(t, r, map[string]attr.Value{"summarization_enabled": types.BoolValue(true), "summarization_event_threshold": types.Int64Value(20)})
+	resp := resource.ModifyPlanResponse{Plan: plan}
+	r.ModifyPlan(ctx, resource.ModifyPlanRequest{Config: config, Plan: plan, State: tfsdk.State{Raw: tftypes.NewValue(config.Schema.Type().TerraformType(ctx), nil), Schema: config.Schema}}, &resp)
+	require.False(t, resp.Diagnostics.HasError(), resp.Diagnostics)
+	// Explicitly configuring inactive groups is legitimate, as are unknown flags.
+	for _, flag := range []types.Bool{types.BoolValue(false), types.BoolUnknown()} {
+		config, plan := objects(t, r, map[string]attr.Value{"built_in_detector": builtIn, "built_in_detectors_enabled": flag, "exclusions_enabled": flag})
+		resp := resource.ModifyPlanResponse{Plan: plan}
+		r.ModifyPlan(ctx, resource.ModifyPlanRequest{Config: config, Plan: plan, State: tfsdk.State{Raw: tftypes.NewValue(config.Schema.Type().TerraformType(ctx), nil), Schema: config.Schema}}, &resp)
+		require.False(t, resp.Diagnostics.HasError(), resp.Diagnostics)
+	}
+}
+
+// Changing a store's classification provider replaces the store, so a value that is not
+// known until apply must be rejected for a store that has one: planning an update could
+// turn into a replacement, and planning a replacement could destroy a store needlessly.
+func TestUnknownClassificationProviderIsRejectedForAnExistingProvider(t *testing.T) {
+	ctx := context.Background()
+	r := NewAgentMemoryResource().(*agentMemoryResource)
+	existing := map[string]attr.Value{"classification_provider": types.StringValue("openai"), "classification_model": types.StringValue("small")}
+	unknown := map[string]attr.Value{"classification_provider": types.StringUnknown(), "classification_model": types.StringValue("small")}
+	for _, tc := range []struct {
+		name            string
+		previous, given map[string]attr.Value
+		rejected        bool
+	}{
+		{"unknown replacing an existing provider", existing, unknown, true},
+		{"unknown on a store without classification", nil, unknown, false},
+		{"unchanged known provider", existing, existing, false},
+		{"omitted provider inherits the existing one", existing, map[string]attr.Value{"classification_model": types.StringValue("small")}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			config, plan := objects(t, r, tc.given)
+			previous, _ := objects(t, r, tc.previous)
+			resp := resource.ModifyPlanResponse{Plan: plan}
+			r.ModifyPlan(ctx, resource.ModifyPlanRequest{Config: config, Plan: plan, State: tfsdk.State(previous)}, &resp)
+			if !tc.rejected {
+				require.False(t, resp.Diagnostics.HasError(), resp.Diagnostics)
+				return
+			}
+			require.True(t, resp.Diagnostics.HasError(), "an unknown provider for an existing one must fail during planning")
+			require.Equal(t, "Unknown classification provider", resp.Diagnostics.Errors()[0].Summary())
+		})
+	}
+}

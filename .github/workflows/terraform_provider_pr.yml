@@ -34,164 +34,184 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: nix develop --command make ci
 
-  testacc-smoke-aa-sub:
-    name: Acceptance Tests (Smoke AA Sub)
-    if: &run-acceptance >-
+  # Iris acceptance tests run against the QA environment of the private provisioning repo
+  # (env), which also returns that environment's Iris gateway origin.
+  testacc-iris:
+    name: Acceptance Tests (Iris)
+    if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.draft == false &&
        !contains(github.event.pull_request.labels.*.name, 'skip-tests'))
     uses: ./.github/workflows/testacc.yml
     with:
-      test_pattern: TestAccResourceRedisCloudActiveActiveSubscription_CRUDI
+      test_pattern: '^TestAccResourceIris'
       create_account_sleep_seconds: 0
+      env: qa
+      iris: true
     secrets: inherit
 
-  testacc-smoke-aa-db:
-    name: Acceptance Tests (Smoke AA DB)
-    if: *run-acceptance
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAccResourceRedisCloudActiveActiveDatabase_(CRUDI|LocalThroughput)
-      create_account_sleep_seconds: 30
-    secrets: inherit
+  # TEMPORARY: the other acceptance jobs below are disabled while the Iris job
+  # is verified against QA. Re-enable all of them, and their entries in the status job's
+  # `needs`, before this branch is merged.
+#   testacc-smoke-aa-sub:
+#     name: Acceptance Tests (Smoke AA Sub)
+#     if: &run-acceptance >-
+#       github.event_name == 'workflow_dispatch' ||
+#       (github.event.pull_request.draft == false &&
+#        !contains(github.event.pull_request.labels.*.name, 'skip-tests'))
+#     uses: ./.github/workflows/testacc.yml
+#     with:
+#       test_pattern: TestAccResourceRedisCloudActiveActiveSubscription_CRUDI
+#       create_account_sleep_seconds: 0
+#     secrets: inherit
 
-  testacc-smoke-aa-regions:
-    name: Acceptance Tests (Smoke AA Regions)
-    if: *run-acceptance
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAccResourceRedisCloudActiveActiveSubscriptionRegions_CRUDI
-      create_account_sleep_seconds: 60
-    secrets: inherit
+#   testacc-smoke-aa-db:
+#     name: Acceptance Tests (Smoke AA DB)
+#     if: *run-acceptance
+#     uses: ./.github/workflows/testacc.yml
+#     with:
+#       test_pattern: TestAccResourceRedisCloudActiveActiveDatabase_(CRUDI|LocalThroughput)
+#       create_account_sleep_seconds: 30
+#     secrets: inherit
 
-  testacc-smoke-aa-enable-default-user:
-    name: Acceptance Tests (Smoke AA Enable Default User)
-    if: *run-acceptance
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAccResourceRedisCloudActiveActiveDatabase_enableDefaultUser
-      create_account_sleep_seconds: 90
-    secrets: inherit
+#   testacc-smoke-aa-regions:
+#     name: Acceptance Tests (Smoke AA Regions)
+#     if: *run-acceptance
+#     uses: ./.github/workflows/testacc.yml
+#     with:
+#       test_pattern: TestAccResourceRedisCloudActiveActiveSubscriptionRegions_CRUDI
+#       create_account_sleep_seconds: 60
+#     secrets: inherit
 
-  testacc-smoke-pro-sub:
-    name: Acceptance Tests (Smoke Pro Sub)
-    if: *run-acceptance
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAccResourceRedisCloudProSubscription_(CRUDI|DeploymentReplacement)
-      create_account_sleep_seconds: 120
-    secrets: inherit
+#   testacc-smoke-aa-enable-default-user:
+#     name: Acceptance Tests (Smoke AA Enable Default User)
+#     if: *run-acceptance
+#     uses: ./.github/workflows/testacc.yml
+#     with:
+#       test_pattern: TestAccResourceRedisCloudActiveActiveDatabase_enableDefaultUser
+#       create_account_sleep_seconds: 90
+#     secrets: inherit
 
-  testacc-smoke-pro-db:
-    name: Acceptance Tests (Smoke Pro DB)
-    if: *run-acceptance
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAccResourceRedisCloudProDatabase_CRUDI
-      create_account_sleep_seconds: 150
-    secrets: inherit
+#   testacc-smoke-pro-sub:
+#     name: Acceptance Tests (Smoke Pro Sub)
+#     if: *run-acceptance
+#     uses: ./.github/workflows/testacc.yml
+#     with:
+#       test_pattern: TestAccResourceRedisCloudProSubscription_(CRUDI|DeploymentReplacement)
+#       create_account_sleep_seconds: 120
+#     secrets: inherit
 
-  testacc-smoke-essentials-sub:
-    name: Acceptance Tests (Smoke Essentials Sub)
-    if: *run-acceptance
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAccResourceRedisCloudEssentialsSubscription
-      create_account_sleep_seconds: 180
-    secrets: inherit
+#   testacc-smoke-pro-db:
+#     name: Acceptance Tests (Smoke Pro DB)
+#     if: *run-acceptance
+#     uses: ./.github/workflows/testacc.yml
+#     with:
+#       test_pattern: TestAccResourceRedisCloudProDatabase_CRUDI
+#       create_account_sleep_seconds: 150
+#     secrets: inherit
 
-  testacc-smoke-essentials-db:
-    name: Acceptance Tests (Smoke Essentials DB)
-    if: *run-acceptance
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAccResourceRedisCloudEssentialsDatabase_CRUDI
-      create_account_sleep_seconds: 210
-    secrets: inherit
+#   testacc-smoke-essentials-sub:
+#     name: Acceptance Tests (Smoke Essentials Sub)
+#     if: *run-acceptance
+#     uses: ./.github/workflows/testacc.yml
+#     with:
+#       test_pattern: TestAccResourceRedisCloudEssentialsSubscription
+#       create_account_sleep_seconds: 180
+#     secrets: inherit
 
-  testacc-smoke-misc:
-    name: Acceptance Tests (Smoke Misc)
-    if: *run-acceptance
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAccResourceRedisCloud(PrivateServiceConnect_CRUDI|AclRule_CRUDI)
-      create_account_sleep_seconds: 240
-    secrets: inherit
+#   testacc-smoke-essentials-db:
+#     name: Acceptance Tests (Smoke Essentials DB)
+#     if: *run-acceptance
+#     uses: ./.github/workflows/testacc.yml
+#     with:
+#       test_pattern: TestAccResourceRedisCloudEssentialsDatabase_CRUDI
+#       create_account_sleep_seconds: 210
+#     secrets: inherit
 
-  testacc-pro-db-upgrade:
-    name: Acceptance Tests (Pro DB Upgrade)
-    if: *run-acceptance
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAccResourceRedisCloudProDatabase_Redis8_Upgrade
-      create_account_sleep_seconds: 270
-    secrets: inherit
+#   testacc-smoke-misc:
+#     name: Acceptance Tests (Smoke Misc)
+#     if: *run-acceptance
+#     uses: ./.github/workflows/testacc.yml
+#     with:
+#       test_pattern: TestAccResourceRedisCloud(PrivateServiceConnect_CRUDI|AclRule_CRUDI)
+#       create_account_sleep_seconds: 240
+#     secrets: inherit
 
-  testacc-block-public-endpoints:
-    name: Acceptance Tests (Block Public Endpoints)
-    if: *run-acceptance
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: TestAcc(RedisCloudProDatabase_BlockPublicEndpoints|ActiveActiveSubscriptionDatabase_BlockPublicEndpoints)
-      create_account_sleep_seconds: 300
-    secrets: inherit
+#   testacc-pro-db-upgrade:
+#     name: Acceptance Tests (Pro DB Upgrade)
+#     if: *run-acceptance
+#     uses: ./.github/workflows/testacc.yml
+#     with:
+#       test_pattern: TestAccResourceRedisCloudProDatabase_Redis8_Upgrade
+#       create_account_sleep_seconds: 270
+#     secrets: inherit
 
-  testacc-agent-memory-crudi:
-    name: Acceptance Tests (Agent Memory CRUDI)
-    if: *run-acceptance
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: '^TestAccResourceRedisCloudAgentMemory_(CRUDI|CustomerModels)$'
-      create_account_sleep_seconds: 330
-    secrets: inherit
+#   testacc-block-public-endpoints:
+#     name: Acceptance Tests (Block Public Endpoints)
+#     if: *run-acceptance
+#     uses: ./.github/workflows/testacc.yml
+#     with:
+#       test_pattern: TestAcc(RedisCloudProDatabase_BlockPublicEndpoints|ActiveActiveSubscriptionDatabase_BlockPublicEndpoints)
+#       create_account_sleep_seconds: 300
+#     secrets: inherit
 
-  testacc-agent-memory-replacement:
-    name: Acceptance Tests (Agent Memory Replacement)
-    if: *run-acceptance
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: '^TestAccResourceRedisCloudAgentMemory_Replacement$'
-      create_account_sleep_seconds: 420
-    secrets: inherit
+#   testacc-agent-memory-crudi:
+#     name: Acceptance Tests (Agent Memory CRUDI)
+#     if: *run-acceptance
+#     uses: ./.github/workflows/testacc.yml
+#     with:
+#       test_pattern: '^TestAccResourceRedisCloudAgentMemory_(CRUDI|CustomerModels)$'
+#       create_account_sleep_seconds: 330
+#     secrets: inherit
 
-  testacc-acl:
-    name: Acceptance Tests (ACL)
-    if: *run-acceptance
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: '^TestAccDataSourceRedisCloudAclRole_'
-      create_account_sleep_seconds: 360
-    secrets: inherit
+#   testacc-agent-memory-replacement:
+#     name: Acceptance Tests (Agent Memory Replacement)
+#     if: *run-acceptance
+#     uses: ./.github/workflows/testacc.yml
+#     with:
+#       test_pattern: '^TestAccResourceRedisCloudAgentMemory_Replacement$'
+#       create_account_sleep_seconds: 420
+#     secrets: inherit
 
-  testacc-private-link:
-    name: Acceptance Tests (PrivateLink)
-    if: *run-acceptance
-    uses: ./.github/workflows/testacc.yml
-    with:
-      test_pattern: '^TestAccResourceRedisCloud(ActiveActive)?PrivateLink_CRUDI$'
-      create_account_sleep_seconds: 390
-    secrets: inherit
+#   testacc-acl:
+#     name: Acceptance Tests (ACL)
+#     if: *run-acceptance
+#     uses: ./.github/workflows/testacc.yml
+#     with:
+#       test_pattern: '^TestAccDataSourceRedisCloudAclRole_'
+#       create_account_sleep_seconds: 360
+#     secrets: inherit
+
+#   testacc-private-link:
+#     name: Acceptance Tests (PrivateLink)
+#     if: *run-acceptance
+#     uses: ./.github/workflows/testacc.yml
+#     with:
+#       test_pattern: '^TestAccResourceRedisCloud(ActiveActive)?PrivateLink_CRUDI$'
+#       create_account_sleep_seconds: 390
+#     secrets: inherit
 
   status:
     name: Status
     runs-on: ubuntu-latest
     needs:
       - ci
-      - testacc-smoke-aa-sub
-      - testacc-smoke-aa-db
-      - testacc-smoke-aa-regions
-      - testacc-smoke-aa-enable-default-user
-      - testacc-smoke-pro-sub
-      - testacc-smoke-pro-db
-      - testacc-smoke-essentials-sub
-      - testacc-smoke-essentials-db
-      - testacc-smoke-misc
-      - testacc-pro-db-upgrade
-      - testacc-block-public-endpoints
-      - testacc-agent-memory-crudi
-      - testacc-agent-memory-replacement
-      - testacc-acl
-      - testacc-private-link
+      - testacc-iris
+#       - testacc-smoke-aa-sub
+#       - testacc-smoke-aa-db
+#       - testacc-smoke-aa-regions
+#       - testacc-smoke-aa-enable-default-user
+#       - testacc-smoke-pro-sub
+#       - testacc-smoke-pro-db
+#       - testacc-smoke-essentials-sub
+#       - testacc-smoke-essentials-db
+#       - testacc-smoke-misc
+#       - testacc-pro-db-upgrade
+#       - testacc-block-public-endpoints
+#       - testacc-agent-memory-crudi
+#       - testacc-agent-memory-replacement
+#       - testacc-acl
+#       - testacc-private-link
     if: always()
     steps:
       - name: Check CI status

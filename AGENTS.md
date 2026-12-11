@@ -53,9 +53,19 @@ actionable. Put multi-step procedures in a task skill instead.
   backend reads may be eventually consistent. Clearing the ID remains
   appropriate after a successful provider-managed Delete.
 
-  Apply this rule to new resources and SDKv2-to-Framework migrations. The
-  migration skill lists intentional changes to SDKv2 behavior, including this
-  rule, in its [migration exceptions](.agents/skills/migrate-to-plugin-framework/SKILL.md#migration-exceptions).
+  Apply this rule to new resources and SDKv2-to-Framework migrations that call
+  the Redis Cloud API. The migration skill lists intentional changes to SDKv2
+  behavior, including this rule, in its [migration exceptions](.agents/skills/migrate-to-plugin-framework/SKILL.md#migration-exceptions).
+
+  The `rediscloud_iris_*` resources are the exception. They call the Iris
+  services directly, whose reads are strongly consistent and whose deletes are
+  irreversible: a read after a successful create finds the object, and a read
+  after a successful delete returns 404 and keeps returning it. A 404 that
+  carries Iris's own `resource-not-found` problem (`client.IrisNotFound`)
+  therefore removes the resource from state with a warning. Any other 404, such
+  as a gateway that cannot route the request, is an error and keeps the state.
+  Do not extend this exception to resources that read through the Redis Cloud
+  API.
 
 ## Implementation comments
 
