@@ -27,11 +27,9 @@ import (
 // Terraform unit tests cover those scenarios against a fake API.
 func TestAccResourceRedisCloudProDatabase_HashingPolicy(t *testing.T) {
 	subscriptionName := testRandomWithPrefix()
-	// Legacy state checks use dotted count indexes. Plan checks use bracketed indexes.
-	const standardDatabase = "rediscloud_subscription_database.standard.0"
-	const customDatabase = "rediscloud_subscription_database.custom.0"
+	const standardDatabase = "rediscloud_subscription_database.standard"
+	const customDatabase = "rediscloud_subscription_database.custom"
 	const subscription = "rediscloud_subscription.example"
-	const fixture = "./pro/testdata/pro_database_hashing_policy.tf"
 
 	standardRules := config.ListVariable(
 		config.StringVariable(`.*\{(?<tag>.*)\}.*`),
@@ -48,10 +46,9 @@ func TestAccResourceRedisCloudProDatabase_HashingPolicy(t *testing.T) {
 		CheckDestroy:             testhelpers.CheckProSubscriptionDestroy,
 		Steps: []resource.TestStep{
 			{
-				ConfigFile: config.StaticFile(fixture),
+				ConfigFile: config.StaticFile("./pro/testdata/pro_database_hashing_policy.tf"),
 				ConfigVariables: config.Variables{
 					"subscription_name": config.StringVariable(subscriptionName),
-					"create_databases":  config.BoolVariable(true),
 					"standard_rules":    standardRules,
 					"custom_rules":      customRules,
 				},
@@ -67,17 +64,16 @@ func TestAccResourceRedisCloudProDatabase_HashingPolicy(t *testing.T) {
 				),
 			},
 			{
-				ConfigFile: config.StaticFile(fixture),
+				ConfigFile: config.StaticFile("./pro/testdata/pro_database_hashing_policy.tf"),
 				ConfigVariables: config.Variables{
 					"subscription_name": config.StringVariable(subscriptionName),
-					"create_databases":  config.BoolVariable(true),
 					"standard_rules":    customRules,
 					"custom_rules":      customRules,
 				},
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("rediscloud_subscription_database.standard[0]", plancheck.ResourceActionUpdate),
-						plancheck.ExpectResourceAction("rediscloud_subscription_database.custom[0]", plancheck.ResourceActionNoop),
+						plancheck.ExpectResourceAction(standardDatabase, plancheck.ResourceActionUpdate),
+						plancheck.ExpectResourceAction(customDatabase, plancheck.ResourceActionNoop),
 					},
 				},
 				Check: resource.ComposeAggregateTestCheckFunc(
@@ -89,12 +85,9 @@ func TestAccResourceRedisCloudProDatabase_HashingPolicy(t *testing.T) {
 				),
 			},
 			{
-				ConfigFile: config.StaticFile(fixture),
+				ConfigFile: config.StaticFile("./pro/testdata/pro_database_hashing_policy_delete.tf"),
 				ConfigVariables: config.Variables{
 					"subscription_name": config.StringVariable(subscriptionName),
-					"create_databases":  config.BoolVariable(false),
-					"standard_rules":    customRules,
-					"custom_rules":      customRules,
 				},
 				Check: resource.TestCheckResourceAttrWith(subscription, "id", func(id string) error {
 					subscriptionID, err := strconv.Atoi(id)
