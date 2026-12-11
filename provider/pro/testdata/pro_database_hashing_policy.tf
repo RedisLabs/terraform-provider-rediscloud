@@ -2,10 +2,6 @@ variable "subscription_name" {
   type = string
 }
 
-variable "create_databases" {
-  type = bool
-}
-
 variable "standard_rules" {
   type = list(string)
 }
@@ -45,8 +41,6 @@ resource "rediscloud_subscription" "example" {
 }
 
 resource "rediscloud_subscription_database" "standard" {
-  count = var.create_databases ? 1 : 0
-
   subscription_id              = rediscloud_subscription.example.id
   name                         = "${var.subscription_name}-standard"
   dataset_size_in_gb           = 1
@@ -58,8 +52,6 @@ resource "rediscloud_subscription_database" "standard" {
 }
 
 resource "rediscloud_subscription_database" "custom" {
-  count = var.create_databases ? 1 : 0
-
   subscription_id              = rediscloud_subscription.example.id
   name                         = "${var.subscription_name}-custom"
   dataset_size_in_gb           = 1
