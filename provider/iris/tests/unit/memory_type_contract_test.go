@@ -23,8 +23,8 @@ func TestIrisMemoryTypeReadFailureAfterCreateDoesNotRetireName(t *testing.T) {
 	seedMemoryTypeParent(f)
 	f.typeReadFailures = 1
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}, Check: resource.TestCheckResourceAttr("rediscloud_iris_agent_memory_type.type", "revision", "1")},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}, PlanOnly: true},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}, Check: resource.TestCheckResourceAttr("rediscloud_iris_agent_memory_type.type", "revision", "1")},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}, PlanOnly: true},
 	}})
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -45,8 +45,8 @@ func TestIrisMemoryTypeRejectsUnsafeReplacement(t *testing.T) {
 				changed = config.StringVariable("PROFILE")
 			}
 			resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}},
-				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), field: changed}, PlanOnly: true, ExpectError: regexp.MustCompile("Immutable memory type")},
+				{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}},
+				{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), field: changed}, PlanOnly: true, ExpectError: regexp.MustCompile("Immutable memory type")},
 			}})
 			f.mu.Lock()
 			defer f.mu.Unlock()
@@ -79,8 +79,8 @@ func TestIrisMemoryTypeAllowsDistinctReplacementName(t *testing.T) {
 	f, server := newFixture(t)
 	seedMemoryTypeParent(f)
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "name": config.StringVariable("new_profile"), "description": config.StringVariable("New schema"), "field_type": config.StringVariable("BOOLEAN")}, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction("rediscloud_iris_agent_memory_type.type", plancheck.ResourceActionDestroyBeforeCreate)}}, Check: resource.TestCheckResourceAttr("rediscloud_iris_agent_memory_type.type", "id", storeID+"/new_profile")},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "name": config.StringVariable("new_profile"), "description": config.StringVariable("New schema"), "field_type": config.StringVariable("BOOLEAN")}, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction("rediscloud_iris_agent_memory_type.type", plancheck.ResourceActionDestroyBeforeCreate)}}, Check: resource.TestCheckResourceAttr("rediscloud_iris_agent_memory_type.type", "id", storeID+"/new_profile")},
 	}})
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -92,8 +92,8 @@ func TestIrisMemoryTypeRejectsAddingExtractionStrategy(t *testing.T) {
 	f, server := newFixture(t)
 	seedMemoryTypeParent(f)
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "with_strategy": config.BoolVariable(false)}},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}, PlanOnly: true, ExpectError: regexp.MustCompile("Missing extraction strategy")},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "with_strategy": config.BoolVariable(false)}},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}, PlanOnly: true, ExpectError: regexp.MustCompile("Missing extraction strategy")},
 	}})
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -105,7 +105,7 @@ func TestIrisMemoryTypeRejectsAddingExtractionStrategy(t *testing.T) {
 func TestIrisMemoryTypeRequiresPromptWhenExtractionIsConfigured(t *testing.T) {
 	_, server := newFixture(t)
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{{
-		ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"),
+		ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"),
 		ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "with_strategy": config.BoolVariable(false), "enabled_without_prompt": config.BoolVariable(true)},
 		PlanOnly:        true, ExpectError: regexp.MustCompile("extraction_prompt"),
 	}}})
@@ -116,8 +116,8 @@ func TestIrisExistingExtractionCanBeDisabledWithoutPrompt(t *testing.T) {
 	seedMemoryTypeParent(f)
 	const address = "rediscloud_iris_agent_memory_type.type"
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "with_strategy": config.BoolVariable(false), "enabled_without_prompt": config.BoolVariable(true)}, Check: resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(address, "extraction_enabled", "false"), resource.TestCheckResourceAttr(address, "extraction_prompt", "Extract profiles"))},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/memory_type.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "with_strategy": config.BoolVariable(false), "enabled_without_prompt": config.BoolVariable(true)}, Check: resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(address, "extraction_enabled", "false"), resource.TestCheckResourceAttr(address, "extraction_prompt", "Extract profiles"))},
 	}})
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -129,8 +129,8 @@ func TestIrisSiblingUpdatesUseIndependentTypeRevisions(t *testing.T) {
 	f, server := newFixture(t)
 	seedMemoryTypeParent(f)
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/sibling_types.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}, Check: resource.TestCheckResourceAttr("rediscloud_iris_agent_memory_type.type.0", "revision", "1")},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/sibling_types.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "prompt": config.StringVariable("Updated")}, Check: resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr("rediscloud_iris_agent_memory_type.type.0", "revision", "2"), resource.TestCheckResourceAttr("rediscloud_iris_agent_memory_type.type.1", "revision", "2"), resource.TestCheckResourceAttr("rediscloud_iris_agent_memory_type.type.2", "revision", "2"))},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/sibling_types.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}, Check: resource.TestCheckResourceAttr("rediscloud_iris_agent_memory_type.type.0", "revision", "1")},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/sibling_types.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "prompt": config.StringVariable("Updated")}, Check: resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr("rediscloud_iris_agent_memory_type.type.0", "revision", "2"), resource.TestCheckResourceAttr("rediscloud_iris_agent_memory_type.type.1", "revision", "2"), resource.TestCheckResourceAttr("rediscloud_iris_agent_memory_type.type.2", "revision", "2"))},
 	}})
 	f.mu.Lock()
 	defer f.mu.Unlock()

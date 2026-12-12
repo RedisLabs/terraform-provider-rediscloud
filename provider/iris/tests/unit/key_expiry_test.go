@@ -14,8 +14,8 @@ import (
 func TestIrisExpiredKeyIsRecreatedAfterRefresh(t *testing.T) {
 	f, server := newFixture(t)
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "expires_at": config.IntegerVariable(time.Now().Add(time.Hour).Unix())}},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "name": config.StringVariable("renewed")}, PreConfig: func() {
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "expires_at": config.IntegerVariable(time.Now().Add(time.Hour).Unix())}},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "name": config.StringVariable("renewed")}, PreConfig: func() {
 			f.mu.Lock()
 			defer f.mu.Unlock()
 			f.objects["/api-keys/"+keyID]["expiresAt"] = float64(time.Now().Unix() - 10)
@@ -35,8 +35,8 @@ func TestIrisPastExpiryOnNewKeyFailsAtApplyNotPlan(t *testing.T) {
 	f, server := newFixture(t)
 	past := config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "expires_at": config.IntegerVariable(time.Now().Add(-time.Hour).Unix())}
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: past, PlanOnly: true, ExpectNonEmptyPlan: true},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: past, ExpectError: regexp.MustCompile("Failed to create Iris resource")},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: past, PlanOnly: true, ExpectNonEmptyPlan: true},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: past, ExpectError: regexp.MustCompile("Failed to create Iris resource")},
 	}})
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -46,9 +46,9 @@ func TestIrisPastExpiryOnNewKeyFailsAtApplyNotPlan(t *testing.T) {
 func TestIrisPastKeyExpiryRejectedBeforeReplacement(t *testing.T) {
 	f, server := newFixture(t)
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "user_id": config.StringVariable("alice"), "expires_at": config.IntegerVariable(time.Now().Add(-time.Hour).Unix())}, PlanOnly: true, ExpectError: regexp.MustCompile("Invalid API key expiration")},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}, Check: resource.TestCheckResourceAttr("rediscloud_iris_identity_api_key.key", "token", "create-only-secret")},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "user_id": config.StringVariable("alice"), "expires_at": config.IntegerVariable(time.Now().Add(-time.Hour).Unix())}, PlanOnly: true, ExpectError: regexp.MustCompile("Invalid API key expiration")},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}, Check: resource.TestCheckResourceAttr("rediscloud_iris_identity_api_key.key", "token", "create-only-secret")},
 	}})
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -61,8 +61,8 @@ func TestIrisKeyExpiryCanBeRemoved(t *testing.T) {
 	f, server := newFixture(t)
 	const address = "rediscloud_iris_identity_api_key.key"
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "expires_at": config.IntegerVariable(time.Now().Add(time.Hour).Unix())}},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}, Check: resource.TestCheckResourceAttr(address, "expires_at", "0")},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "expires_at": config.IntegerVariable(time.Now().Add(time.Hour).Unix())}},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")}, Check: resource.TestCheckResourceAttr(address, "expires_at", "0")},
 	}})
 	f.mu.Lock()
 	defer f.mu.Unlock()

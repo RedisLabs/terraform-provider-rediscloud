@@ -26,7 +26,7 @@ func TestIrisStoreModelSelectionCredentials(t *testing.T) {
 				variables["versions"] = config.MapVariable(map[string]config.Variable{"llm": config.IntegerVariable(1)})
 			}
 			resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/models.tf"), ConfigVariables: variables, Check: resource.ComposeTestCheckFunc(
+				{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/models.tf"), ConfigVariables: variables, Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("rediscloud_iris_agent_memory.store", "embedding_provider", "redis_local"),
 					resource.TestCheckResourceAttr("rediscloud_iris_agent_memory.store", "classification_model", "redis-llm-v1"),
 					func(s *terraform.State) error {
@@ -46,7 +46,7 @@ func TestIrisStoreModelSelectionCredentials(t *testing.T) {
 						return nil
 					},
 				)},
-				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/models.tf"), ConfigVariables: variables, PlanOnly: true},
+				{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/models.tf"), ConfigVariables: variables, PlanOnly: true},
 			}})
 		})
 	}
@@ -67,8 +67,8 @@ func TestIrisStoreModelOnlyUpdatePreservesCredentials(t *testing.T) {
 		"models":          config.MapVariable(map[string]config.Variable{"llm": config.StringVariable("gpt-4.1-mini"), "classification": config.StringVariable("gpt-4.1-mini")}),
 	}
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/models.tf"), ConfigVariables: initial},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/models.tf"), ConfigVariables: partial, Check: resource.ComposeTestCheckFunc(
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/models.tf"), ConfigVariables: initial},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/models.tf"), ConfigVariables: partial, Check: resource.ComposeTestCheckFunc(
 			resource.TestCheckResourceAttr("rediscloud_iris_agent_memory.store", "llm_model", "gpt-4.1-mini"),
 			resource.TestCheckResourceAttr("rediscloud_iris_agent_memory.store", "classification_model", "gpt-4.1-mini"),
 			resource.TestCheckResourceAttr("rediscloud_iris_agent_memory.store", "embedding_model", "text-embedding-3-small"),
@@ -85,7 +85,7 @@ func TestIrisStoreModelOnlyUpdatePreservesCredentials(t *testing.T) {
 				return nil
 			},
 		)},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/models.tf"), ConfigVariables: partial, PlanOnly: true},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/models.tf"), ConfigVariables: partial, PlanOnly: true},
 	}})
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -106,7 +106,7 @@ func TestIrisStoreModelKeysRequireMatchingVersions(t *testing.T) {
 					variables["keys"] = config.MapVariable(map[string]config.Variable{purpose: config.StringVariable("fake-key")})
 				}
 				resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-					{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/models.tf"), ConfigVariables: variables, PlanOnly: true, ExpectError: regexp.MustCompile("Invalid Attribute Combination")},
+					{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/models.tf"), ConfigVariables: variables, PlanOnly: true, ExpectError: regexp.MustCompile("Invalid Attribute Combination")},
 				}})
 				f.mu.Lock()
 				defer f.mu.Unlock()
@@ -131,7 +131,7 @@ func TestIrisStoreModelSelectionsRequireCompleteMetadata(t *testing.T) {
 					}
 				}
 				resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-					{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/models.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "model_providers": config.MapVariable(providers), "models": config.MapVariable(models)}, PlanOnly: true, ExpectError: regexp.MustCompile("Configure " + purpose + "_" + missing)},
+					{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/models.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "model_providers": config.MapVariable(providers), "models": config.MapVariable(models)}, PlanOnly: true, ExpectError: regexp.MustCompile("Configure " + purpose + "_" + missing)},
 				}})
 				f.mu.Lock()
 				defer f.mu.Unlock()
@@ -143,7 +143,7 @@ func TestIrisStoreModelSelectionsRequireCompleteMetadata(t *testing.T) {
 		t.Run("only_"+purpose, func(t *testing.T) {
 			f, server := newFixture(t)
 			resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/models.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "model_providers": config.MapVariable(map[string]config.Variable{purpose: config.StringVariable("redis_local")}), "models": config.MapVariable(map[string]config.Variable{purpose: config.StringVariable("redis-model")})}, PlanOnly: true, ExpectError: regexp.MustCompile("Missing store setting")},
+				{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/models.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "model_providers": config.MapVariable(map[string]config.Variable{purpose: config.StringVariable("redis_local")}), "models": config.MapVariable(map[string]config.Variable{purpose: config.StringVariable("redis-model")})}, PlanOnly: true, ExpectError: regexp.MustCompile("Missing store setting")},
 			}})
 			f.mu.Lock()
 			defer f.mu.Unlock()

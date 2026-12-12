@@ -61,7 +61,7 @@ func TestIrisPlansKeepComputedSettingsThatNothingChanges(t *testing.T) {
 	const store = "rediscloud_iris_agent_memory.store"
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
 		{
-			ProtoV5ProviderFactories: factories(t),
+			ProtoV6ProviderFactories: factories(t),
 			ConfigFile:               config.StaticFile("testdata/rename_store.tf"),
 			ConfigVariables: config.Variables{
 				"iris_url": config.StringVariable(server.URL + "/gateway"),
@@ -70,7 +70,7 @@ func TestIrisPlansKeepComputedSettingsThatNothingChanges(t *testing.T) {
 		},
 		{
 			// Renaming changes nothing that the service computes.
-			ProtoV5ProviderFactories: factories(t),
+			ProtoV6ProviderFactories: factories(t),
 			ConfigFile:               config.StaticFile("testdata/rename_store.tf"),
 			ConfigVariables: config.Variables{
 				"iris_url": config.StringVariable(server.URL + "/gateway"),
@@ -86,7 +86,7 @@ func TestIrisPlansKeepComputedSettingsThatNothingChanges(t *testing.T) {
 		},
 		{
 			// The ownership policy decides where the effective ownership comes from, so only those two can change.
-			ProtoV5ProviderFactories: factories(t),
+			ProtoV6ProviderFactories: factories(t),
 			ConfigFile:               config.StaticFile("testdata/rename_store.tf"),
 			ConfigVariables: config.Variables{
 				"iris_url":       config.StringVariable(server.URL + "/gateway"),
@@ -105,7 +105,7 @@ func TestIrisPlansKeepComputedSettingsThatNothingChanges(t *testing.T) {
 		{
 			// Iris replaces a summarization group as a whole and fills in the settings of a group that has
 			// none yet, so only that group can change.
-			ProtoV5ProviderFactories: factories(t),
+			ProtoV6ProviderFactories: factories(t),
 			ConfigFile:               config.StaticFile("testdata/rename_store.tf"),
 			ConfigVariables: config.Variables{
 				"iris_url":              config.StringVariable(server.URL + "/gateway"),

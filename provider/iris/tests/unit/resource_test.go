@@ -13,7 +13,7 @@ import (
 	"time"
 
 	rediscloudApi "github.com/RedisLabs/rediscloud-go-api"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
@@ -285,7 +285,7 @@ func write(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(v)
 }
-func factories(t *testing.T) map[string]func() (tfprotov5.ProviderServer, error) {
+func factories(t *testing.T) map[string]func() (tfprotov6.ProviderServer, error) {
 	t.Helper()
 	// Local mux tests must not inherit live endpoints or account credentials.
 	for _, name := range []string{
@@ -295,7 +295,7 @@ func factories(t *testing.T) map[string]func() (tfprotov5.ProviderServer, error)
 	} {
 		t.Setenv(name, "")
 	}
-	return map[string]func() (tfprotov5.ProviderServer, error){"rediscloud": func() (tfprotov5.ProviderServer, error) {
+	return map[string]func() (tfprotov6.ProviderServer, error){"rediscloud": func() (tfprotov6.ProviderServer, error) {
 		f, err := provider.MuxProviderServerCreator(provider.NewSdkProvider("test")(), provider.NewFrameworkProvider("test")())
 		if err != nil {
 			return nil, err
@@ -330,7 +330,7 @@ func TestIrisResourcesLifecycle(t *testing.T) {
 		steps = append(steps, resource.TestStep{ConfigFile: config.StaticFile("testdata/lifecycle.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "name": config.StringVariable("updated")}, ResourceName: entry.address, ImportState: true, ImportStateId: entry.id, ImportStateVerify: true, ImportStateVerifyIgnore: entry.ignore})
 	}
 	for i := range steps {
-		steps[i].ProtoV5ProviderFactories = factories(t)
+		steps[i].ProtoV6ProviderFactories = factories(t)
 	}
 	resource.UnitTest(t, resource.TestCase{Steps: steps})
 	f.mu.Lock()
@@ -344,7 +344,7 @@ func TestIrisResourcesLifecycle(t *testing.T) {
 func TestAPIKeyRejectsJSONAndConstraints(t *testing.T) {
 	for _, file := range []string{"testdata/key_invalid_json.tf", "testdata/key_invalid_constraints.tf"} {
 		t.Run(file, func(t *testing.T) {
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: factories(t), Steps: []resource.TestStep{{ConfigFile: config.StaticFile(file), PlanOnly: true, ExpectError: regexp.MustCompile("Unsupported argument")}}})
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: factories(t), Steps: []resource.TestStep{{ConfigFile: config.StaticFile(file), PlanOnly: true, ExpectError: regexp.MustCompile("Unsupported argument")}}})
 		})
 	}
 }

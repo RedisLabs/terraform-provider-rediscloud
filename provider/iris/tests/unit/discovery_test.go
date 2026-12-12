@@ -44,7 +44,7 @@ func TestIrisServicesAreFoundFromTheUltraURL(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{{
-		ProtoV5ProviderFactories: factories(t),
+		ProtoV6ProviderFactories: factories(t),
 		ConfigFile:               config.StaticFile("testdata/discovery.tf"),
 		ConfigVariables:          config.Variables{"ultra_url": config.StringVariable(server.URL)},
 		Check:                    resource.TestCheckResourceAttr("rediscloud_iris_identity_api_key.key", "name", "local-environment-test"),

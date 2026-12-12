@@ -177,7 +177,7 @@ func (f *fixture) testCase(t *testing.T, steps []resource.TestStep) resource.Tes
 	}
 	return resource.TestCase{
 		PreCheck:                 preCheck,
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		CheckDestroy:             checkDestroy,
 		Steps:                    steps,
 	}

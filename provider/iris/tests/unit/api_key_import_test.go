@@ -13,13 +13,13 @@ func TestIrisAPIKeyImportIsRejected(t *testing.T) {
 	f, server := newFixture(t)
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
 		{
-			ProtoV5ProviderFactories: factories(t),
+			ProtoV6ProviderFactories: factories(t),
 			ConfigFile:               config.StaticFile("testdata/identity_api_key.tf"),
 			ConfigVariables:          config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")},
 			Check:                    resource.TestCheckResourceAttr("rediscloud_iris_identity_api_key.key", "token", "create-only-secret"),
 		},
 		{
-			ProtoV5ProviderFactories: factories(t),
+			ProtoV6ProviderFactories: factories(t),
 			ConfigFile:               config.StaticFile("testdata/identity_api_key.tf"),
 			ConfigVariables:          config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway")},
 			ResourceName:             "rediscloud_iris_identity_api_key.key",

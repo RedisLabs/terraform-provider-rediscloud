@@ -15,10 +15,10 @@ func TestIrisSetElementUpdates(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			_, server := newFixture(t)
 			resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/set_updates.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "kind": config.StringVariable(kind), "items": config.SetVariable(config.StringVariable("first"))}},
-				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/set_updates.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "kind": config.StringVariable(kind), "items": config.SetVariable(config.StringVariable("first"), config.StringVariable("second"))}},
-				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/set_updates.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "kind": config.StringVariable(kind), "items": config.SetVariable(config.StringVariable("first"), config.StringVariable("second"))}, PlanOnly: true},
-				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/set_updates.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "kind": config.StringVariable(kind), "items": config.SetVariable(config.StringVariable("second"))}},
+				{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/set_updates.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "kind": config.StringVariable(kind), "items": config.SetVariable(config.StringVariable("first"))}},
+				{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/set_updates.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "kind": config.StringVariable(kind), "items": config.SetVariable(config.StringVariable("first"), config.StringVariable("second"))}},
+				{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/set_updates.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "kind": config.StringVariable(kind), "items": config.SetVariable(config.StringVariable("first"), config.StringVariable("second"))}, PlanOnly: true},
+				{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/set_updates.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "kind": config.StringVariable(kind), "items": config.SetVariable(config.StringVariable("second"))}},
 			}})
 		})
 	}
@@ -39,7 +39,7 @@ func TestIrisDetectorActionCanBeRemoved(t *testing.T) {
 		}
 	}
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/set_updates.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "kind": config.StringVariable("store"), "items": config.SetVariable(config.StringVariable("first"))}, Check: check("DROP")},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/set_updates.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "kind": config.StringVariable("store"), "items": config.SetVariable(config.StringVariable("first")), "detector_action": config.StringVariable("")}, Check: check(nil)},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/set_updates.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "kind": config.StringVariable("store"), "items": config.SetVariable(config.StringVariable("first"))}, Check: check("DROP")},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/set_updates.tf"), ConfigVariables: config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "kind": config.StringVariable("store"), "items": config.SetVariable(config.StringVariable("first")), "detector_action": config.StringVariable("")}, Check: check(nil)},
 	}})
 }

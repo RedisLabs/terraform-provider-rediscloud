@@ -20,10 +20,10 @@ func TestIrisKeyUpdatesKeepTheStoredTenant(t *testing.T) {
 	f, server := newFixture(t)
 	url := config.StringVariable(server.URL + "/gateway")
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": url, "tenant": config.StringVariable("Tenant-ONE")}, Check: resource.TestCheckResourceAttr(keyAddress, "tenant", "Tenant-ONE")},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": url, "tenant": config.StringVariable("Tenant-ONE")}, Check: resource.TestCheckResourceAttr(keyAddress, "tenant", "Tenant-ONE")},
 		// Omitting the tenant later keeps the one Iris stored instead of replacing the key.
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": url, "name": config.StringVariable("renamed")}, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(keyAddress, plancheck.ResourceActionUpdate)}}, Check: resource.TestCheckResourceAttr(keyAddress, "tenant", "Tenant-ONE")},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": url, "name": config.StringVariable("policy-update"), "actions": config.ListVariable(config.StringVariable("read"), config.StringVariable("write"))}, Check: resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(keyAddress, "tenant", "Tenant-ONE"), resource.TestCheckTypeSetElemNestedAttrs(keyAddress, "grant.*", map[string]string{"actions.#": "2"}))},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": url, "name": config.StringVariable("renamed")}, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(keyAddress, plancheck.ResourceActionUpdate)}}, Check: resource.TestCheckResourceAttr(keyAddress, "tenant", "Tenant-ONE")},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": url, "name": config.StringVariable("policy-update"), "actions": config.ListVariable(config.StringVariable("read"), config.StringVariable("write"))}, Check: resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(keyAddress, "tenant", "Tenant-ONE"), resource.TestCheckTypeSetElemNestedAttrs(keyAddress, "grant.*", map[string]string{"actions.#": "2"}))},
 	}})
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -44,8 +44,8 @@ func TestIrisTenantChangesReplaceKey(t *testing.T) {
 			}
 			url := config.StringVariable(server.URL + "/gateway")
 			resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": url, "user_id": config.StringVariable("alice")}},
-				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": url, "user_id": config.StringVariable(user), "tenant": config.StringVariable("another-tenant")}, Taint: taint, ConfigPlanChecks: replacesKey(), Check: resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(keyAddress, "tenant", "another-tenant"), resource.TestCheckResourceAttr(keyAddress, "token", "create-only-secret-2"))},
+				{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": url, "user_id": config.StringVariable("alice")}},
+				{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/identity_api_key.tf"), ConfigVariables: config.Variables{"iris_url": url, "user_id": config.StringVariable(user), "tenant": config.StringVariable("another-tenant")}, Taint: taint, ConfigPlanChecks: replacesKey(), Check: resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(keyAddress, "tenant", "another-tenant"), resource.TestCheckResourceAttr(keyAddress, "token", "create-only-secret-2"))},
 			}})
 			f.mu.Lock()
 			defer f.mu.Unlock()
@@ -65,8 +65,8 @@ func TestIrisTenantChangeWithSeveralGrantsReplacesKey(t *testing.T) {
 		return config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "tenant": config.StringVariable(tenant)}
 	}
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/multi_grant_key.tf"), ConfigVariables: variables("tenant-one"), Check: resource.TestCheckResourceAttr(keyAddress, "grant.#", "2")},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/multi_grant_key.tf"), ConfigVariables: variables("tenant-two"), ConfigPlanChecks: replacesKey(), Check: resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(keyAddress, "tenant", "tenant-two"), resource.TestCheckResourceAttr(keyAddress, "grant.#", "2"))},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/multi_grant_key.tf"), ConfigVariables: variables("tenant-one"), Check: resource.TestCheckResourceAttr(keyAddress, "grant.#", "2")},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/multi_grant_key.tf"), ConfigVariables: variables("tenant-two"), ConfigPlanChecks: replacesKey(), Check: resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(keyAddress, "tenant", "tenant-two"), resource.TestCheckResourceAttr(keyAddress, "grant.#", "2"))},
 	}})
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -77,7 +77,7 @@ func TestIrisTenantChangeWithSeveralGrantsReplacesKey(t *testing.T) {
 // The tenant belongs to the key, so a grant cannot name its own and a key can
 // never be configured with conflicting tenants.
 func TestIrisGrantBlockRejectsATenant(t *testing.T) {
-	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/key_grant_tenant.tf"), PlanOnly: true, ExpectError: regexp.MustCompile(`argument named "tenant" is not\s+expected here`)}}})
+	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/key_grant_tenant.tf"), PlanOnly: true, ExpectError: regexp.MustCompile(`argument named "tenant" is not\s+expected here`)}}})
 }
 
 // A tenant that is unknown during planning cannot be compared with the stored
@@ -94,8 +94,8 @@ func TestIrisUnknownTenantReplacesKey(t *testing.T) {
 				return config.Variables{"iris_url": config.StringVariable(server.URL + "/gateway"), "tenant": config.StringVariable(tenant), "tenant_trigger": config.StringVariable(trigger)}
 			}
 			resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/computed_tenant.tf"), ConfigVariables: variables("tenant-one", "one")},
-				{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/computed_tenant.tf"), ConfigVariables: variables(tc.tenant, tc.trigger), ConfigPlanChecks: replacesKey(), Check: resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(keyAddress, "tenant", tc.want), resource.TestCheckResourceAttr(keyAddress, "token", "create-only-secret-2"))},
+				{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/computed_tenant.tf"), ConfigVariables: variables("tenant-one", "one")},
+				{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/computed_tenant.tf"), ConfigVariables: variables(tc.tenant, tc.trigger), ConfigPlanChecks: replacesKey(), Check: resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(keyAddress, "tenant", tc.want), resource.TestCheckResourceAttr(keyAddress, "token", "create-only-secret-2"))},
 			}})
 			f.mu.Lock()
 			defer f.mu.Unlock()
@@ -109,8 +109,8 @@ func TestIrisComputedGrantResourceChangeDoesNotReplaceKey(t *testing.T) {
 	f, server := newFixture(t)
 	url := config.StringVariable(server.URL + "/gateway")
 	resource.UnitTest(t, resource.TestCase{Steps: []resource.TestStep{
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/computed_tenant.tf"), ConfigVariables: config.Variables{"iris_url": url, "tenant": config.StringVariable("tenant-one"), "computed_tenant": config.BoolVariable(false)}},
-		{ProtoV5ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/computed_tenant.tf"), ConfigVariables: config.Variables{"iris_url": url, "tenant": config.StringVariable("tenant-one"), "computed_tenant": config.BoolVariable(false), "store_id": config.StringVariable("store-2")}, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(keyAddress, plancheck.ResourceActionUpdate)}}, Check: resource.TestCheckResourceAttr(keyAddress, "token", "create-only-secret")},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/computed_tenant.tf"), ConfigVariables: config.Variables{"iris_url": url, "tenant": config.StringVariable("tenant-one"), "computed_tenant": config.BoolVariable(false)}},
+		{ProtoV6ProviderFactories: factories(t), ConfigFile: config.StaticFile("testdata/computed_tenant.tf"), ConfigVariables: config.Variables{"iris_url": url, "tenant": config.StringVariable("tenant-one"), "computed_tenant": config.BoolVariable(false), "store_id": config.StringVariable("store-2")}, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(keyAddress, plancheck.ResourceActionUpdate)}}, Check: resource.TestCheckResourceAttr(keyAddress, "token", "create-only-secret")},
 	}})
 	f.mu.Lock()
 	defer f.mu.Unlock()
