@@ -11,9 +11,8 @@ import (
 
 func TestMemoryPatchPreservesUnconfiguredGroupSettings(t *testing.T) {
 	previous := AgentMemoryModel{Timeouts: nullTimeouts(),
-		Name:                 types.StringValue("store"),
-		SummarizationEnabled: types.BoolValue(true), SummarizationTriggerStrategy: types.StringValue("EVENT_COUNT"),
-		SummarizationEventThreshold: types.Int64Value(100), SummarizationRetainCount: types.Int64Value(10),
+		Name:              types.StringValue("store"),
+		Summarization:     summarizationObject(types.BoolValue(true), types.StringValue("EVENT_COUNT"), eventCountObject(types.Int64Value(100), types.Int64Value(10))),
 		ExclusionsEnabled: types.BoolValue(true), SemanticExclusionsEnabled: types.BoolValue(true), SemanticExclusionsPrompt: types.StringValue("old prompt"),
 		BuiltInDetectors: types.SetValueMust(builtInDetectorElementType, nil), CustomDetectors: types.SetValueMust(customDetectorElementType, nil),
 	}
@@ -23,8 +22,12 @@ func TestMemoryPatchPreservesUnconfiguredGroupSettings(t *testing.T) {
 		body string
 	}{
 		{"rename", func(m *AgentMemoryModel) { m.Name = types.StringValue("renamed") }, `{"name":"renamed"}`},
-		{"disable summary", func(m *AgentMemoryModel) { m.SummarizationEnabled = types.BoolValue(false) }, `{"summarization":{"enabled":false,"triggerStrategy":"EVENT_COUNT","eventCount":{"threshold":100,"retainCount":10}}}`},
-		{"zero retained count", func(m *AgentMemoryModel) { m.SummarizationRetainCount = types.Int64Value(0) }, `{"summarization":{"enabled":true,"triggerStrategy":"EVENT_COUNT","eventCount":{"threshold":100,"retainCount":0}}}`},
+		{"disable summary", func(m *AgentMemoryModel) {
+			m.Summarization = summarizationObject(types.BoolValue(false), types.StringUnknown(), types.ObjectUnknown(eventCountAttrTypes))
+		}, `{"summarization":{"enabled":false,"triggerStrategy":"EVENT_COUNT","eventCount":{"threshold":100,"retainCount":10}}}`},
+		{"zero retained count", func(m *AgentMemoryModel) {
+			m.Summarization = summarizationObject(types.BoolUnknown(), types.StringUnknown(), eventCountObject(types.Int64Unknown(), types.Int64Value(0)))
+		}, `{"summarization":{"enabled":true,"triggerStrategy":"EVENT_COUNT","eventCount":{"threshold":100,"retainCount":0}}}`},
 		{"semantic prompt", func(m *AgentMemoryModel) { m.SemanticExclusionsPrompt = types.StringValue("new prompt") }, `{"longTermMemoryExclusions":{"enabled":true,"semantic":{"enabled":true,"prompt":"new prompt"}}}`},
 		{"disable exclusions", func(m *AgentMemoryModel) { m.ExclusionsEnabled = types.BoolValue(false) }, `{"longTermMemoryExclusions":{"enabled":false}}`},
 	} {
@@ -32,10 +35,7 @@ func TestMemoryPatchPreservesUnconfiguredGroupSettings(t *testing.T) {
 			plan := previous
 			// Optional+Computed settings omitted from HCL can be unknown during
 			// an update. They must neither trigger writes nor reset sibling fields.
-			plan.SummarizationEnabled = types.BoolUnknown()
-			plan.SummarizationTriggerStrategy = types.StringUnknown()
-			plan.SummarizationEventThreshold = types.Int64Unknown()
-			plan.SummarizationRetainCount = types.Int64Unknown()
+			plan.Summarization = types.ObjectUnknown(summarizationAttrTypes)
 			plan.ExclusionsEnabled = types.BoolUnknown()
 			plan.SemanticExclusionsEnabled = types.BoolUnknown()
 			plan.SemanticExclusionsPrompt = types.StringUnknown()

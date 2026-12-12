@@ -58,21 +58,22 @@ func modelPatch(provider, model, key, previousProvider, previousModel types.Stri
 }
 
 func (m *AgentMemoryModel) summarizationPatch(previous AgentMemoryModel) *memorySummarization {
-	if changedBool(m.SummarizationEnabled, previous.SummarizationEnabled) == nil &&
-		changedString(m.SummarizationTriggerStrategy, previous.SummarizationTriggerStrategy) == nil &&
-		changedInt64(m.SummarizationEventThreshold, previous.SummarizationEventThreshold) == nil &&
-		changedInt64(m.SummarizationRetainCount, previous.SummarizationRetainCount) == nil {
+	next, prior := summarizationValuesOf(m.Summarization), summarizationValuesOf(previous.Summarization)
+	if changedBool(next.Enabled, prior.Enabled) == nil &&
+		changedString(next.TriggerStrategy, prior.TriggerStrategy) == nil &&
+		changedInt64(next.Threshold, prior.Threshold) == nil &&
+		changedInt64(next.RetainCount, prior.RetainCount) == nil {
 		return nil
 	}
 	// Iris replaces this group. Preserve unconfigured settings, including both
 	// counts when changing just one of them.
 	result := &memorySummarization{
-		Enabled:         cmp.Or(optionalBool(m.SummarizationEnabled), optionalBool(previous.SummarizationEnabled)),
-		TriggerStrategy: cmp.Or(optionalString(m.SummarizationTriggerStrategy), optionalString(previous.SummarizationTriggerStrategy)),
+		Enabled:         cmp.Or(optionalBool(next.Enabled), optionalBool(prior.Enabled)),
+		TriggerStrategy: cmp.Or(optionalString(next.TriggerStrategy), optionalString(prior.TriggerStrategy)),
 	}
 	counts := memoryEventCount{
-		Threshold:   cmp.Or(optionalInt64(m.SummarizationEventThreshold), optionalInt64(previous.SummarizationEventThreshold)),
-		RetainCount: cmp.Or(optionalInt64(m.SummarizationRetainCount), optionalInt64(previous.SummarizationRetainCount)),
+		Threshold:   cmp.Or(optionalInt64(next.Threshold), optionalInt64(prior.Threshold)),
+		RetainCount: cmp.Or(optionalInt64(next.RetainCount), optionalInt64(prior.RetainCount)),
 	}
 	if counts != (memoryEventCount{}) {
 		result.EventCount = &counts

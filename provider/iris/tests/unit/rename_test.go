@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/config"
@@ -18,7 +19,7 @@ var (
 	// The ownership mode decides where the effective ownership comes from.
 	ownershipSettings = []string{"ownership_source", "ownership_enabled"}
 	// Iris replaces these as a group and fills in the settings of a group that has none yet.
-	summarizationSettings = []string{"summarization_enabled", "summarization_trigger_strategy", "summarization_event_threshold", "summarization_retain_count"}
+	summarizationSettings = []string{"summarization"}
 	exclusionSettings     = []string{"exclusions_enabled", "semantic_exclusions_enabled", "semantic_exclusions_prompt", "built_in_detectors_enabled", "custom_detectors_enabled"}
 	// Only the configuration changes these.
 	independentSettings = []string{"ownership_mode", "session_summary_enabled", "extraction_interval_seconds"}
@@ -36,15 +37,14 @@ func (c plansUnknowns) CheckPlan(_ context.Context, req plancheck.CheckPlanReque
 		if change.Address != c.address {
 			continue
 		}
-		unknown, _ := change.Change.AfterUnknown.(map[string]any)
 		for _, name := range c.known {
-			if unknown[name] == true {
+			if hasUnknown(change.Change.AfterUnknown, strings.Split(name, ".")) {
 				resp.Error = fmt.Errorf("%s: %s is planned as known after apply", c.address, name)
 				return
 			}
 		}
 		for _, name := range c.unknowns {
-			if unknown[name] != true {
+			if !hasUnknown(change.Change.AfterUnknown, strings.Split(name, ".")) {
 				resp.Error = fmt.Errorf("%s: %s is planned as known, but its apply can change it", c.address, name)
 				return
 			}
@@ -52,6 +52,35 @@ func (c plansUnknowns) CheckPlan(_ context.Context, req plancheck.CheckPlanReque
 		return
 	}
 	resp.Error = fmt.Errorf("%s is not in the plan", c.address)
+}
+
+// hasUnknown reports whether anything at the dotted path of a plan's after_unknown tree is unknown.
+// Terraform marks an unknown value as true, and an object that holds unknown values as a map of them.
+func hasUnknown(tree any, path []string) bool {
+	if len(path) > 0 {
+		node, ok := tree.(map[string]any)
+		if !ok {
+			return false
+		}
+		return hasUnknown(node[path[0]], path[1:])
+	}
+	switch value := tree.(type) {
+	case bool:
+		return value
+	case map[string]any:
+		for _, child := range value {
+			if hasUnknown(child, nil) {
+				return true
+			}
+		}
+	case []any:
+		for _, child := range value {
+			if hasUnknown(child, nil) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // A rename must not make the settings Iris computes look as if they were about to change, and a
@@ -118,7 +147,7 @@ func TestIrisPlansKeepComputedSettingsThatNothingChanges(t *testing.T) {
 				plansUnknowns{
 					address:  store,
 					known:    slices.Concat(statusSettings, ownershipSettings, exclusionSettings, independentSettings),
-					unknowns: []string{"summarization_trigger_strategy", "summarization_event_threshold", "summarization_retain_count"},
+					unknowns: []string{"summarization.trigger_strategy", "summarization.event_count"},
 				},
 			}},
 		},

@@ -9,17 +9,21 @@ provider "rediscloud" {
 }
 
 resource "rediscloud_iris_agent_memory" "store" {
-  name                           = "partial-settings"
-  database_id                    = var.database_id
-  summarization_enabled          = var.partial ? null : true
-  summarization_trigger_strategy = var.partial ? (var.edit == "summary_trigger" ? "EVENT_COUNT" : null) : "EVENT_COUNT"
-  summarization_event_threshold  = var.partial ? (var.edit == "summary_threshold" ? 200 : null) : 100
-  summarization_retain_count     = var.partial ? (var.edit == "summary_retain" ? 0 : null) : 10
-  exclusions_enabled             = var.partial ? null : true
-  semantic_exclusions_enabled    = var.partial ? (var.edit == "semantic_enabled" ? false : null) : true
-  semantic_exclusions_prompt     = var.partial ? (var.edit == "semantic_prompt" ? "new prompt" : null) : "private data"
-  built_in_detectors_enabled     = var.partial ? (var.edit == "built_in_enabled" ? false : null) : true
-  custom_detectors_enabled       = var.partial ? (var.edit == "custom_enabled" ? false : null) : true
+  name        = "partial-settings"
+  database_id = var.database_id
+  summarization = {
+    enabled          = var.partial ? null : true
+    trigger_strategy = var.partial ? (var.edit == "summary_trigger" ? "EVENT_COUNT" : null) : "EVENT_COUNT"
+    event_count = {
+      threshold    = var.partial ? (var.edit == "summary_threshold" ? 200 : null) : 100
+      retain_count = var.partial ? (var.edit == "summary_retain" ? 0 : null) : 10
+    }
+  }
+  exclusions_enabled          = var.partial ? null : true
+  semantic_exclusions_enabled = var.partial ? (var.edit == "semantic_enabled" ? false : null) : true
+  semantic_exclusions_prompt  = var.partial ? (var.edit == "semantic_prompt" ? "new prompt" : null) : "private data"
+  built_in_detectors_enabled  = var.partial ? (var.edit == "built_in_enabled" ? false : null) : true
+  custom_detectors_enabled    = var.partial ? (var.edit == "custom_enabled" ? false : null) : true
 
   built_in_detector {
     id      = "email"

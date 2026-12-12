@@ -35,9 +35,9 @@ func TestIrisStorePartialSettingsPreserveOmittedValues(t *testing.T) {
 	for _, tc := range []struct {
 		edit, attribute, value string
 	}{
-		{"summary_threshold", "summarization_event_threshold", "200"},
-		{"summary_retain", "summarization_retain_count", "0"},
-		{"summary_trigger", "summarization_trigger_strategy", "EVENT_COUNT"},
+		{"summary_threshold", "summarization.event_count.threshold", "200"},
+		{"summary_retain", "summarization.event_count.retain_count", "0"},
+		{"summary_trigger", "summarization.trigger_strategy", "EVENT_COUNT"},
 		{"semantic_enabled", "semantic_exclusions_enabled", "false"},
 		{"semantic_prompt", "semantic_exclusions_prompt", "new prompt"},
 		{"built_in_enabled", "built_in_detectors_enabled", "false"},
@@ -48,8 +48,8 @@ func TestIrisStorePartialSettingsPreserveOmittedValues(t *testing.T) {
 			f, server := newFixture(t)
 			const address = "rediscloud_iris_agent_memory.store"
 			expected := map[string]string{
-				"exclusions_enabled": "true", "summarization_enabled": "true", "summarization_trigger_strategy": "EVENT_COUNT",
-				"summarization_event_threshold": "100", "summarization_retain_count": "10",
+				"exclusions_enabled": "true", "summarization.enabled": "true", "summarization.trigger_strategy": "EVENT_COUNT",
+				"summarization.event_count.threshold": "100", "summarization.event_count.retain_count": "10",
 				"semantic_exclusions_enabled": "true", "semantic_exclusions_prompt": "private data",
 				"built_in_detectors_enabled": "true", "custom_detectors_enabled": "true",
 			}

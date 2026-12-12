@@ -71,7 +71,7 @@ func TestMemoryTypesRoundTripAndOrder(t *testing.T) {
 
 func TestNativeStoreWriteOnlyCredentials(t *testing.T) {
 	ctx := context.Background()
-	m := AgentMemoryModel{Timeouts: nullTimeouts(), LLMProvider: types.StringValue("openai"), LLMModel: types.StringValue("gpt-4o-mini"), LLMAPIKey: types.StringValue("fake-shared-key"), EmbeddingProvider: types.StringValue("openai"), EmbeddingModel: types.StringValue("text-embedding-3-small"), EmbeddingAPIKey: types.StringValue("fake-shared-key"), ShortMemoryTTLSeconds: types.Int64Value(86400), LLMAPIKeyVersion: types.Int64Value(1), EmbeddingAPIKeyVersion: types.Int64Value(1)}
+	m := AgentMemoryModel{Timeouts: nullTimeouts(), Summarization: types.ObjectNull(summarizationAttrTypes), LLMProvider: types.StringValue("openai"), LLMModel: types.StringValue("gpt-4o-mini"), LLMAPIKey: types.StringValue("fake-shared-key"), EmbeddingProvider: types.StringValue("openai"), EmbeddingModel: types.StringValue("text-embedding-3-small"), EmbeddingAPIKey: types.StringValue("fake-shared-key"), ShortMemoryTTLSeconds: types.Int64Value(86400), LLMAPIKeyVersion: types.Int64Value(1), EmbeddingAPIKeyVersion: types.Int64Value(1)}
 	body, d := m.apiPatch(ctx, m, AgentMemoryModel{Timeouts: nullTimeouts()})
 	require.False(t, d.HasError())
 	payload, err := json.Marshal(body)

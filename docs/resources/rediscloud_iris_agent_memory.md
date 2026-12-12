@@ -60,10 +60,7 @@ resource "rediscloud_iris_agent_memory" "example" {
 - `semantic_exclusions_prompt` (String) Instructions describing what semantic exclusion should remove.
 - `session_summary_enabled` (Boolean) Extract session summaries into long-term memory.
 - `short_memory_ttl_seconds` (Number) Short-term memory TTL in seconds.
-- `summarization_enabled` (Boolean) Condense long sessions into a running summary.
-- `summarization_event_threshold` (Number) Event count for session summarization.
-- `summarization_retain_count` (Number) Number of recent events to retain after summarization.
-- `summarization_trigger_strategy` (String) Session summarization trigger.
+- `summarization` (Attributes) Session summarization. Iris stores these settings together, so a setting that you leave out keeps its current value. (see [below for nested schema](#nestedatt--summarization))
 - `timeouts` (Block, Optional) (see [below for nested schema](#nestedblock--timeouts))
 
 ### Read-Only
@@ -127,6 +124,25 @@ Required:
 - `description` (String) Description of the field.
 - `name` (String) Field name.
 - `type` (String) Value type.
+
+
+
+<a id="nestedatt--summarization"></a>
+### Nested Schema for `summarization`
+
+Optional:
+
+- `enabled` (Boolean) Condense long sessions into a running summary.
+- `event_count` (Attributes) Event-count trigger of the summarization. (see [below for nested schema](#nestedatt--summarization--event_count))
+- `trigger_strategy` (String) Session summarization trigger.
+
+<a id="nestedatt--summarization--event_count"></a>
+### Nested Schema for `summarization.event_count`
+
+Optional:
+
+- `retain_count` (Number) Number of recent events to retain after summarization.
+- `threshold` (Number) Event count for session summarization.
 
 
 

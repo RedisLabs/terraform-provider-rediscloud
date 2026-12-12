@@ -52,10 +52,12 @@ func (m AgentMemoryModel) validateModelSelections(previous AgentMemoryModel, dia
 }
 
 func (m AgentMemoryModel) validateGroups(previous AgentMemoryModel, diagnostics *diag.Diagnostics) {
-	counts := optionalInt64(m.SummarizationEventThreshold) != nil || optionalInt64(m.SummarizationRetainCount) != nil
-	requireStoreSetting("summarization_enabled", m.SummarizationEnabled, previous.SummarizationEnabled, counts || optionalString(m.SummarizationTriggerStrategy) != nil, diagnostics)
-	enabled := m.SummarizationEnabled.ValueBool() || (m.SummarizationEnabled.IsNull() && previous.SummarizationEnabled.ValueBool())
-	requireStoreSetting("summarization_event_threshold", m.SummarizationEventThreshold, previous.SummarizationEventThreshold, enabled, diagnostics)
+	summary, earlier := summarizationValuesOf(m.Summarization), summarizationValuesOf(previous.Summarization)
+	counts := optionalInt64(summary.Threshold) != nil || optionalInt64(summary.RetainCount) != nil
+	summarization := path.Root("summarization")
+	requireStoreSettingAt(summarization.AtName("enabled"), summary.Enabled, earlier.Enabled, counts || optionalString(summary.TriggerStrategy) != nil, diagnostics)
+	enabled := summary.Enabled.ValueBool() || (summary.Enabled.IsNull() && earlier.Enabled.ValueBool())
+	requireStoreSettingAt(summarization.AtName("event_count").AtName("threshold"), summary.Threshold, earlier.Threshold, enabled, diagnostics)
 	semantic := optionalBool(m.SemanticExclusionsEnabled) != nil || optionalString(m.SemanticExclusionsPrompt) != nil
 	builtIn := optionalBool(m.BuiltInDetectorsEnabled) != nil || len(m.BuiltInDetectors.Elements()) > 0
 	custom := optionalBool(m.CustomDetectorsEnabled) != nil || len(m.CustomDetectors.Elements()) > 0
@@ -68,7 +70,12 @@ func (m AgentMemoryModel) validateGroups(previous AgentMemoryModel, diagnostics 
 // Omitted settings can be inherited on update. Unknown configured values defer
 // validation; missing creation settings must not silently disable a group.
 func requireStoreSetting(name string, configured, previous attr.Value, needed bool, diagnostics *diag.Diagnostics) {
+	requireStoreSettingAt(path.Root(name), configured, previous, needed, diagnostics)
+}
+
+// requireStoreSettingAt is requireStoreSetting for a setting inside a nested attribute.
+func requireStoreSettingAt(setting path.Path, configured, previous attr.Value, needed bool, diagnostics *diag.Diagnostics) {
 	if needed && configured.IsNull() && previous.IsNull() {
-		diagnostics.AddAttributeError(path.Root(name), "Missing store setting", fmt.Sprintf("Configure %s explicitly when supplying its related settings. Existing stores may omit it when its value is already known in state.", name))
+		diagnostics.AddAttributeError(setting, "Missing store setting", fmt.Sprintf("Configure %s explicitly when supplying its related settings. Existing stores may omit it when its value is already known in state.", setting))
 	}
 }

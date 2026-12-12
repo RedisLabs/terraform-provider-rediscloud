@@ -68,7 +68,7 @@ func TestMemoryStateFullReadClearsMissingSettingsAndPreservesLocalState(t *testi
 	m := AgentMemoryModel{Timeouts: nullTimeouts(),
 		ID: types.StringValue("store-1"), Name: types.StringValue("store"), DatabaseID: types.StringValue("db-1"),
 		LLMProvider: types.StringValue("openai"), LLMModel: types.StringValue("gpt-4o-mini"), LLMAPIKeyVersion: types.Int64Value(2),
-		SummarizationEnabled: types.BoolValue(true), SummarizationEventThreshold: types.Int64Value(100),
+		Summarization:            summarizationObject(types.BoolValue(true), types.StringNull(), eventCountObject(types.Int64Value(100), types.Int64Null())),
 		SemanticExclusionsPrompt: types.StringValue("private data"), FailureMessage: types.StringValue("old failure"),
 		FlushOnDelete: types.BoolValue(true), CustomMemoryTypes: inline, BuiltInDetectors: detectors,
 	}
@@ -80,8 +80,7 @@ func TestMemoryStateFullReadClearsMissingSettingsAndPreservesLocalState(t *testi
 	require.Equal(t, types.StringValue(status), m.State)
 	require.True(t, m.LLMProvider.IsNull())
 	require.True(t, m.LLMModel.IsNull())
-	require.True(t, m.SummarizationEnabled.IsNull())
-	require.True(t, m.SummarizationEventThreshold.IsNull())
+	require.True(t, m.Summarization.IsNull())
 	require.True(t, m.SemanticExclusionsPrompt.IsNull())
 	require.True(t, m.FailureMessage.IsNull())
 	require.Empty(t, m.BuiltInDetectors.Elements())

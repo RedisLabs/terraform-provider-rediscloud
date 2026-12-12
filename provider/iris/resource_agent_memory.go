@@ -141,32 +141,43 @@ func AgentMemoryResourceSchema(ctx context.Context) schema.Schema {
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
-			"summarization_enabled": schema.BoolAttribute{
+			"summarization": schema.SingleNestedAttribute{
 				Optional:      true,
 				Computed:      true,
-				Description:   "Condense long sessions into a running summary.",
-				PlanModifiers: []planmodifier.Bool{keepUnlessChanged(summarizationSettings...)},
-			},
-			"summarization_trigger_strategy": schema.StringAttribute{
-				Optional:      true,
-				Computed:      true,
-				Description:   "Session summarization trigger.",
-				PlanModifiers: []planmodifier.String{keepUnlessChanged(summarizationSettings...)},
-				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
-			},
-			"summarization_event_threshold": schema.Int64Attribute{
-				Optional:      true,
-				Computed:      true,
-				Description:   "Event count for session summarization.",
-				PlanModifiers: []planmodifier.Int64{keepUnlessChanged(summarizationSettings...)},
-				Validators:    []validator.Int64{int64validator.AtLeast(1)},
-			},
-			"summarization_retain_count": schema.Int64Attribute{
-				Optional:      true,
-				Computed:      true,
-				Description:   "Number of recent events to retain after summarization.",
-				PlanModifiers: []planmodifier.Int64{keepUnlessChanged(summarizationSettings...)},
-				Validators:    []validator.Int64{int64validator.AtLeast(0)},
+				Description:   "Session summarization. Iris stores these settings together, so a setting that you leave out keeps its current value.",
+				PlanModifiers: []planmodifier.Object{keepNested()},
+				Attributes: map[string]schema.Attribute{
+					"enabled": schema.BoolAttribute{
+						Optional:    true,
+						Computed:    true,
+						Description: "Condense long sessions into a running summary.",
+					},
+					"trigger_strategy": schema.StringAttribute{
+						Optional:    true,
+						Computed:    true,
+						Description: "Session summarization trigger.",
+						Validators:  []validator.String{stringvalidator.LengthAtLeast(1)},
+					},
+					"event_count": schema.SingleNestedAttribute{
+						Optional:    true,
+						Computed:    true,
+						Description: "Event-count trigger of the summarization.",
+						Attributes: map[string]schema.Attribute{
+							"threshold": schema.Int64Attribute{
+								Optional:    true,
+								Computed:    true,
+								Description: "Event count for session summarization.",
+								Validators:  []validator.Int64{int64validator.AtLeast(1)},
+							},
+							"retain_count": schema.Int64Attribute{
+								Optional:    true,
+								Computed:    true,
+								Description: "Number of recent events to retain after summarization.",
+								Validators:  []validator.Int64{int64validator.AtLeast(0)},
+							},
+						},
+					},
+				},
 			},
 			"exclusions_enabled": schema.BoolAttribute{
 				Optional:      true,

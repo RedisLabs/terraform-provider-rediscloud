@@ -23,9 +23,9 @@ func TestStoreGroupsRequireExplicitCreationFlags(t *testing.T) {
 		name   string
 		values map[string]attr.Value
 	}{
-		{"summary_threshold", map[string]attr.Value{"summarization_event_threshold": types.Int64Value(100)}},
-		{"summary_trigger", map[string]attr.Value{"summarization_trigger_strategy": types.StringValue("EVENT_COUNT")}},
-		{"summary_incomplete", map[string]attr.Value{"summarization_enabled": types.BoolValue(true)}},
+		{"summary_threshold", map[string]attr.Value{"summarization": summarizationObject(types.BoolNull(), types.StringNull(), eventCountObject(types.Int64Value(100), types.Int64Null()))}},
+		{"summary_trigger", map[string]attr.Value{"summarization": summarizationObject(types.BoolNull(), types.StringValue("EVENT_COUNT"), types.ObjectNull(eventCountAttrTypes))}},
+		{"summary_incomplete", map[string]attr.Value{"summarization": summarizationObject(types.BoolValue(true), types.StringNull(), types.ObjectNull(eventCountAttrTypes))}},
 		{"semantic_prompt", map[string]attr.Value{"semantic_exclusions_prompt": types.StringValue("private data")}},
 		{"built_in_detectors", map[string]attr.Value{"built_in_detector": builtIn}},
 		{"custom_detectors", map[string]attr.Value{"custom_detector": custom}},
@@ -39,7 +39,7 @@ func TestStoreGroupsRequireExplicitCreationFlags(t *testing.T) {
 			require.True(t, resp.Diagnostics.HasError(), "missing creation flags must fail during planning")
 			for _, enabled := range []bool{true, false} {
 				previous, _ := objects(t, r, map[string]attr.Value{
-					"summarization_enabled": types.BoolValue(enabled), "summarization_trigger_strategy": types.StringValue("EVENT_COUNT"), "summarization_event_threshold": types.Int64Value(100),
+					"summarization":      summarizationObject(types.BoolValue(enabled), types.StringValue("EVENT_COUNT"), eventCountObject(types.Int64Value(100), types.Int64Null())),
 					"exclusions_enabled": types.BoolValue(enabled), "semantic_exclusions_enabled": types.BoolValue(enabled), "built_in_detectors_enabled": types.BoolValue(enabled), "custom_detectors_enabled": types.BoolValue(enabled),
 				})
 				resp = resource.ModifyPlanResponse{Plan: plan}
@@ -50,7 +50,7 @@ func TestStoreGroupsRequireExplicitCreationFlags(t *testing.T) {
 	}
 	// Iris defaults the trigger strategy to EVENT_COUNT, so enabling summarization
 	// with a threshold must not also require configuring the strategy.
-	config, plan := objects(t, r, map[string]attr.Value{"summarization_enabled": types.BoolValue(true), "summarization_event_threshold": types.Int64Value(20)})
+	config, plan := objects(t, r, map[string]attr.Value{"summarization": summarizationObject(types.BoolValue(true), types.StringNull(), eventCountObject(types.Int64Value(20), types.Int64Null()))})
 	resp := resource.ModifyPlanResponse{Plan: plan}
 	r.ModifyPlan(ctx, resource.ModifyPlanRequest{Config: config, Plan: plan, State: tfsdk.State{Raw: tftypes.NewValue(config.Schema.Type().TerraformType(ctx), nil), Schema: config.Schema}}, &resp)
 	require.False(t, resp.Diagnostics.HasError(), resp.Diagnostics)

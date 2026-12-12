@@ -22,7 +22,6 @@ func TestKeepStateKeepsAValueOnlyWhereItCannotChange(t *testing.T) {
 		}
 		return values
 	}
-	summarization := keepUnlessChanged(summarizationSettings...)
 	ownership := keepUnlessChanged("ownership_mode")
 	for _, tc := range []struct {
 		name     string
@@ -31,13 +30,8 @@ func TestKeepStateKeepsAValueOnlyWhereItCannotChange(t *testing.T) {
 		given    map[string]attr.Value // the configuration
 		keeps    bool
 	}{
-		{"a rename leaves a grouped setting alone", summarization, stored(nil), map[string]attr.Value{"name": types.StringValue("after")}, true},
-		{"a configured change of a sibling moves it", summarization, stored(map[string]attr.Value{"summarization_enabled": types.BoolValue(true)}), map[string]attr.Value{"summarization_enabled": types.BoolValue(false)}, false},
-		{"the first value of a group that had none moves it", summarization, stored(nil), map[string]attr.Value{"summarization_enabled": types.BoolValue(false)}, false},
-		{"a sibling that is configured as before does not", summarization, stored(map[string]attr.Value{"summarization_enabled": types.BoolValue(true)}), map[string]attr.Value{"summarization_enabled": types.BoolValue(true)}, true},
-		{"a sibling that is configured unknown might", summarization, stored(nil), map[string]attr.Value{"summarization_event_threshold": types.Int64Unknown()}, false},
 		{"a rename leaves the derived ownership alone", ownership, stored(nil), map[string]attr.Value{"name": types.StringValue("after")}, true},
-		{"a change of another setting does too", ownership, stored(nil), map[string]attr.Value{"name": types.StringValue("after"), "summarization_enabled": types.BoolValue(true)}, true},
+		{"a change of another setting does too", ownership, stored(nil), map[string]attr.Value{"name": types.StringValue("after"), "short_memory_ttl_seconds": types.Int64Value(100)}, true},
 		{"the setting it derives from changes", ownership, stored(nil), map[string]attr.Value{"ownership_mode": types.StringValue("STORE_POLICY")}, false},
 		{"the setting it derives from is configured as before", ownership, stored(nil), map[string]attr.Value{"ownership_mode": types.StringValue("INHERIT")}, true},
 		{"the setting it derives from is configured unknown", ownership, stored(nil), map[string]attr.Value{"ownership_mode": types.StringUnknown()}, false},

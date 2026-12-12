@@ -2,6 +2,7 @@ package iris
 
 import (
 	"context"
+	"maps"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -15,16 +16,12 @@ import (
 // as anything else changes, so renaming a store would plan its ownership policy, summarization
 // settings and endpoints as "known after apply". The schema keeps the current value of each setting
 // with UseStateForUnknown where only the configuration can change it. keepState is for the values
-// that something else can change, since a value that is planned and then differs after apply fails
-// the whole apply, which is worse than a noisy plan.
+// that something else can change, and keepNested for a nested attribute that Iris stores as one
+// object. A value that is planned and then differs after apply fails the whole apply, which is worse
+// than a noisy plan.
 
 // storeReady is the state in which Iris reports a usable store.
 const storeReady = "READY"
-
-// Settings that Iris stores together. Writing one of them replaces the group, and Iris then fills in
-// the settings of a group that has none yet, such as the summarization trigger strategy, so a value
-// that was null can come back set. They are kept unless one of them changes.
-var summarizationSettings = []string{"summarization_enabled", "summarization_trigger_strategy", "summarization_event_threshold", "summarization_retain_count"}
 
 // keepState is a plan modifier for a computed attribute that the configuration leaves unset. It
 // keeps the value last read from Iris, unlike Terraform's default of leaving it unknown, when that
@@ -117,4 +114,65 @@ func (k keepState) PlanModifySet(ctx context.Context, req planmodifier.SetReques
 	if req.PlanValue.IsUnknown() && k.keeps(ctx, req.State, req.Plan, req.Config) {
 		resp.PlanValue = req.StateValue
 	}
+}
+
+// keepNestedState is a plan modifier for a computed nested attribute that Iris stores and replaces as
+// one object, such as the summarization settings.
+//
+//   - Left out of the configuration, the object is kept as it is, null included, because nothing
+//     writes it.
+//   - Configured in part, the settings that were left out keep their values when the store already
+//     has the object, since the provider sends those values again when it writes the group. When the
+//     store has no such object they stay unknown: the first write of a group makes Iris fill in the
+//     settings that were not sent, such as the summarization trigger strategy, and a value that
+//     was planned as null would then differ after apply.
+//   - An unknown configuration is left alone.
+type keepNestedState struct{}
+
+// keepNested keeps what Iris stores for a nested attribute that the configuration leaves out in part.
+func keepNested() keepNestedState { return keepNestedState{} }
+
+func (keepNestedState) Description(context.Context) string {
+	return "Keeps the settings that are left out when the store already has them."
+}
+
+func (k keepNestedState) MarkdownDescription(ctx context.Context) string { return k.Description(ctx) }
+
+var _ planmodifier.Object = keepNestedState{}
+
+func (keepNestedState) PlanModifyObject(ctx context.Context, req planmodifier.ObjectRequest, resp *planmodifier.ObjectResponse) {
+	if req.State.Raw.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	if req.PlanValue.IsUnknown() {
+		resp.PlanValue = req.StateValue
+		return
+	}
+	if req.PlanValue.IsNull() || req.StateValue.IsNull() || req.StateValue.IsUnknown() {
+		return
+	}
+	resp.PlanValue = fillFromState(ctx, req.PlanValue, req.StateValue)
+}
+
+// fillFromState replaces the settings of plan that are unknown with those of state, and does the same
+// inside nested objects.
+func fillFromState(ctx context.Context, plan, state types.Object) types.Object {
+	attributes := maps.Clone(plan.Attributes())
+	stored := state.Attributes()
+	for name, value := range attributes {
+		previous, ok := stored[name]
+		if !ok {
+			continue
+		}
+		if value.IsUnknown() {
+			attributes[name] = previous
+			continue
+		}
+		planned, isObject := value.(types.Object)
+		earlier, wasObject := previous.(types.Object)
+		if isObject && wasObject && !planned.IsNull() && !earlier.IsNull() && !earlier.IsUnknown() {
+			attributes[name] = fillFromState(ctx, planned, earlier)
+		}
+	}
+	return types.ObjectValueMust(plan.AttributeTypes(ctx), attributes)
 }

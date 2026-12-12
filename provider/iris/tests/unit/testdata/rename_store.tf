@@ -9,8 +9,8 @@ provider "rediscloud" {
 }
 
 resource "rediscloud_iris_agent_memory" "store" {
-  name                  = var.name
-  database_id           = "db-1"
-  ownership_mode        = var.ownership_mode
-  summarization_enabled = var.summarization_enabled
+  name           = var.name
+  database_id    = "db-1"
+  ownership_mode = var.ownership_mode
+  summarization  = var.summarization_enabled == null ? null : { enabled = var.summarization_enabled }
 }

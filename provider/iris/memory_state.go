@@ -65,17 +65,7 @@ func (m *AgentMemoryModel) setMemorySettingsFromAPI(current *agentMemoryResponse
 }
 
 func (m *AgentMemoryModel) setSummarizationFromAPI(summarization *memorySummarization) {
-	if summarization == nil {
-		summarization = &memorySummarization{}
-	}
-	event := summarization.EventCount
-	if event == nil {
-		event = &memoryEventCount{}
-	}
-	m.SummarizationEnabled = types.BoolPointerValue(summarization.Enabled)
-	m.SummarizationTriggerStrategy = types.StringPointerValue(summarization.TriggerStrategy)
-	m.SummarizationEventThreshold = types.Int64PointerValue(event.Threshold)
-	m.SummarizationRetainCount = types.Int64PointerValue(event.RetainCount)
+	m.Summarization = summarizationFromAPI(summarization)
 }
 
 func (m *AgentMemoryModel) setModelSelectionsFromAPI(long *longTermMemoryConfig) {

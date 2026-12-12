@@ -195,7 +195,7 @@ func TestAccResourceIrisAgentMemory_CRUDI(t *testing.T) {
 			plancheck.ExpectKnownValue(address, tfjsonpath.New("failure_message"), knownvalue.Null()),
 			plancheck.ExpectKnownValue(address, tfjsonpath.New("endpoints"), knownvalue.NotNull()),
 			plancheck.ExpectKnownValue(address, tfjsonpath.New("ownership_source"), knownvalue.NotNull()),
-			plancheck.ExpectKnownValue(address, tfjsonpath.New("summarization_enabled"), knownvalue.NotNull()),
+			plancheck.ExpectKnownValue(address, tfjsonpath.New("summarization"), knownvalue.NotNull()),
 		}}, Check: f.remote(86400)},
 		{ConfigDirectory: config.StaticDirectory(f.directory), ConfigVariables: config.Variables{"name": config.StringVariable(f.name), "store_name": config.StringVariable(f.name + "-updated"), "short_ttl": config.IntegerVariable(172800)}, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(address, plancheck.ResourceActionUpdate)}}, Check: f.remote(172800)},
 		{ConfigDirectory: config.StaticDirectory(f.directory), ConfigVariables: config.Variables{"name": config.StringVariable(f.name), "store_name": config.StringVariable(f.name + "-updated"), "short_ttl": config.IntegerVariable(172800)}, PlanOnly: true},
