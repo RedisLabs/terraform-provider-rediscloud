@@ -3,6 +3,7 @@ package utils
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"sort"
 	"strconv"
 
@@ -66,6 +67,43 @@ func SubscriptionNameFilter(name string) SubscriptionFilter {
 	return func(sub *subscriptions.Subscription) bool {
 		return redis.StringValue(sub.Name) == name
 	}
+}
+
+// SubscriptionNamePatternFilter matches names against a case-sensitive Go regular
+// expression.
+func SubscriptionNamePatternFilter(pattern string) (SubscriptionFilter, error) {
+	matcher, err := regexp.Compile(pattern)
+	if err != nil {
+		return nil, err
+	}
+
+	return func(sub *subscriptions.Subscription) bool {
+		return matcher.MatchString(redis.StringValue(sub.Name))
+	}, nil
+}
+
+// AnySubscriptionFilter matches a subscription when at least one filter matches.
+func AnySubscriptionFilter(filters ...SubscriptionFilter) SubscriptionFilter {
+	return func(sub *subscriptions.Subscription) bool {
+		for _, filter := range filters {
+			if filter(sub) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// FilterAndSortSubscriptions returns subscriptions matching every filter. The result
+// is ordered by numeric ID so callers can store it in an ordered Terraform collection
+// without state churn.
+func FilterAndSortSubscriptions(subs []*subscriptions.Subscription, filters ...SubscriptionFilter) []*subscriptions.Subscription {
+	filtered := FilterSubscriptions(subs, filters)
+	sort.SliceStable(filtered, func(i, j int) bool {
+		return redis.IntValue(filtered[i].ID) < redis.IntValue(filtered[j].ID)
+	})
+
+	return filtered
 }
 
 // PricingFromAPI converts a pricing API response into the pricing list expected by the

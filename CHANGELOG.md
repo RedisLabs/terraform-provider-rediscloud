@@ -2,6 +2,10 @@
 
 ## 2.21.0 (unreleased)
 
+### Added
+
+- Added the `rediscloud_subscriptions` data source for fetching a list of Pro subscriptions. Repeated filters are OR-ed and support either an exact name or a case-sensitive Go regular expression.
+
 ### Fixed
 
 - `rediscloud_private_link` and `rediscloud_active_active_private_link` now verify principal values, types, and association status after creation and principal updates, before refreshing Terraform state. Verification waits for the complete configured set to be `associated` or `associating`, retries missing or extra principals, and reports failed associations or timeouts as errors. This prevents successful applies from silently accepting incomplete API changes. Applies that previously succeeded can now fail; correct the reported principal mismatch or association failure before retrying.
