@@ -19,7 +19,7 @@ func (m *AgentMemoryModel) apiPatch(ctx context.Context, config, previous AgentM
 	if interval := changedInt64(m.ExtractionIntervalSeconds, previous.ExtractionIntervalSeconds); interval != nil {
 		result.ExtractionCadence = &memoryCadence{ActiveIntervalSeconds: interval}
 	}
-	if mode := changedString(m.OwnershipMode, previous.OwnershipMode); mode != nil {
+	if mode := changedString(ownershipModeOf(m.Ownership), ownershipModeOf(previous.Ownership)); mode != nil {
 		result.Ownership = &memoryOwnership{Mode: mode}
 	}
 	result.LongTermMemory = m.longTermMemoryPatch(config, previous)

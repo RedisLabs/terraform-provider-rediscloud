@@ -12,17 +12,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestKeepStateKeepsAValueOnlyWhereItCannotChange(t *testing.T) {
+func TestKeepStateKeepsStatusOnlyWhileTheStoreIsReady(t *testing.T) {
 	ctx := context.Background()
 	r := NewAgentMemoryResource().(*agentMemoryResource)
 	stored := func(extra map[string]attr.Value) map[string]attr.Value {
-		values := map[string]attr.Value{"name": types.StringValue("before"), "state": types.StringValue(storeReady), "ownership_mode": types.StringValue("INHERIT")}
+		values := map[string]attr.Value{"name": types.StringValue("before"), "state": types.StringValue(storeReady)}
 		for name, value := range extra {
 			values[name] = value
 		}
 		return values
 	}
-	ownership := keepUnlessChanged("ownership_mode")
 	for _, tc := range []struct {
 		name     string
 		modifier keepState
@@ -30,18 +29,11 @@ func TestKeepStateKeepsAValueOnlyWhereItCannotChange(t *testing.T) {
 		given    map[string]attr.Value // the configuration
 		keeps    bool
 	}{
-		{"a rename leaves the derived ownership alone", ownership, stored(nil), map[string]attr.Value{"name": types.StringValue("after")}, true},
-		{"a change of another setting does too", ownership, stored(nil), map[string]attr.Value{"name": types.StringValue("after"), "short_memory_ttl_seconds": types.Int64Value(100)}, true},
-		{"the setting it derives from changes", ownership, stored(nil), map[string]attr.Value{"ownership_mode": types.StringValue("STORE_POLICY")}, false},
-		{"the setting it derives from is configured as before", ownership, stored(nil), map[string]attr.Value{"ownership_mode": types.StringValue("INHERIT")}, true},
-		{"the setting it derives from is configured unknown", ownership, stored(nil), map[string]attr.Value{"ownership_mode": types.StringUnknown()}, false},
-		{"the setting it derives from is omitted", ownership, stored(nil), map[string]attr.Value{"name": types.StringValue("after")}, true},
-		{"nothing is kept on creation", ownership, nil, map[string]attr.Value{"name": types.StringValue("new")}, false},
 		{"a ready store keeps its status", keepWhileReady(), stored(nil), map[string]attr.Value{"name": types.StringValue("after")}, true},
 		{"a store that is provisioning does not", keepWhileReady(), stored(map[string]attr.Value{"state": types.StringValue("PROVISIONING")}), map[string]attr.Value{"name": types.StringValue("after")}, false},
 		{"a store with a failure does not", keepWhileReady(), stored(map[string]attr.Value{"failure_message": types.StringValue("no capacity")}), map[string]attr.Value{"name": types.StringValue("after")}, false},
 		{"a store with a failure time does not", keepWhileReady(), stored(map[string]attr.Value{"failure_occurred_at": types.StringValue("2026-12-01T00:00:00Z")}), map[string]attr.Value{"name": types.StringValue("after")}, false},
-		{"nothing is kept on creation of a status", keepWhileReady(), nil, nil, false},
+		{"nothing is kept on creation", keepWhileReady(), nil, map[string]attr.Value{"name": types.StringValue("new")}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			config, plan := objects(t, r, tc.given)
@@ -50,7 +42,7 @@ func TestKeepStateKeepsAValueOnlyWhereItCannotChange(t *testing.T) {
 				previous, _ := objects(t, r, tc.stored)
 				state = tfsdk.State(previous)
 			}
-			require.Equal(t, tc.keeps, tc.modifier.keeps(ctx, state, plan, config))
+			require.Equal(t, tc.keeps, tc.modifier.keeps(ctx, state, plan))
 
 			// The typed modifiers apply the same decision, and only to a value that is unknown.
 			resp := planmodifier.StringResponse{PlanValue: types.StringUnknown()}

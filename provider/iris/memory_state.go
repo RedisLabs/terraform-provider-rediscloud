@@ -51,17 +51,11 @@ func (m *AgentMemoryModel) setMemorySettingsFromAPI(current *agentMemoryResponse
 	if cadence == nil {
 		cadence = &memoryCadence{}
 	}
-	ownership := current.Ownership
-	if ownership == nil {
-		ownership = &memoryOwnership{}
-	}
 	m.ShortMemoryTTLSeconds = types.Int64PointerValue(short.TTLSeconds)
 	m.LongTermMemoryTTLSeconds = types.Int64PointerValue(long.TTLSeconds)
 	m.SessionSummaryEnabled = types.BoolPointerValue(long.SessionSummaryEnabled)
 	m.ExtractionIntervalSeconds = types.Int64PointerValue(cadence.ActiveIntervalSeconds)
-	m.OwnershipMode = types.StringPointerValue(ownership.Mode)
-	m.OwnershipEnabled = types.BoolPointerValue(ownership.Enabled)
-	m.OwnershipSource = types.StringPointerValue(ownership.Source)
+	m.Ownership = ownershipFromAPI(current.Ownership)
 }
 
 func (m *AgentMemoryModel) setSummarizationFromAPI(summarization *memorySummarization) {

@@ -15,15 +15,13 @@ type AgentMemoryModel struct {
 	SubscriptionID              types.String   `tfsdk:"subscription_id"`
 	FailureMessage              types.String   `tfsdk:"failure_message"`
 	FailureOccurredAt           types.String   `tfsdk:"failure_occurred_at"`
-	OwnershipSource             types.String   `tfsdk:"ownership_source"`
-	OwnershipEnabled            types.Bool     `tfsdk:"ownership_enabled"`
+	Ownership                   types.Object   `tfsdk:"ownership"`
 	FlushOnDelete               types.Bool     `tfsdk:"flush_on_delete"`
 	ExtractionStrategy          types.String   `tfsdk:"extraction_strategy"`
 	ShortMemoryTTLSeconds       types.Int64    `tfsdk:"short_memory_ttl_seconds"`
 	LongTermMemoryTTLSeconds    types.Int64    `tfsdk:"long_term_memory_ttl_seconds"`
 	SessionSummaryEnabled       types.Bool     `tfsdk:"session_summary_enabled"`
 	ExtractionIntervalSeconds   types.Int64    `tfsdk:"extraction_interval_seconds"`
-	OwnershipMode               types.String   `tfsdk:"ownership_mode"`
 	Summarization               types.Object   `tfsdk:"summarization"`
 	ExclusionsEnabled           types.Bool     `tfsdk:"exclusions_enabled"`
 	SemanticExclusionsEnabled   types.Bool     `tfsdk:"semantic_exclusions_enabled"`

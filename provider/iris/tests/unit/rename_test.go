@@ -17,12 +17,14 @@ var (
 	// A store that is not ready, or that has failed, changes these by itself.
 	statusSettings = []string{"state", "failure_message", "failure_occurred_at", "endpoints"}
 	// The ownership mode decides where the effective ownership comes from.
-	ownershipSettings = []string{"ownership_source", "ownership_enabled"}
+	ownershipSettings = []string{"ownership"}
+	// What Iris derives from the mode, and so can differ when the mode changes.
+	derivedOwnership = []string{"ownership.enabled", "ownership.source"}
 	// Iris replaces these as a group and fills in the settings of a group that has none yet.
 	summarizationSettings = []string{"summarization"}
 	exclusionSettings     = []string{"exclusions_enabled", "semantic_exclusions_enabled", "semantic_exclusions_prompt", "built_in_detectors_enabled", "custom_detectors_enabled"}
 	// Only the configuration changes these.
-	independentSettings = []string{"ownership_mode", "session_summary_enabled", "extraction_interval_seconds"}
+	independentSettings = []string{"session_summary_enabled", "extraction_interval_seconds"}
 )
 
 // plansUnknowns fails when the plan of address leaves any of known to be known after apply, or any
@@ -126,8 +128,26 @@ func TestIrisPlansKeepComputedSettingsThatNothingChanges(t *testing.T) {
 				plancheck.ExpectResourceAction(store, plancheck.ResourceActionUpdate),
 				plansUnknowns{
 					address:  store,
-					known:    slices.Concat(statusSettings, summarizationSettings, exclusionSettings, []string{"session_summary_enabled"}),
-					unknowns: ownershipSettings,
+					known:    slices.Concat(statusSettings, summarizationSettings, exclusionSettings, []string{"session_summary_enabled", "ownership.mode"}),
+					unknowns: derivedOwnership,
+				},
+			}},
+		},
+		{
+			// Once the store has an ownership policy, a different mode still leaves what follows from it to the apply.
+			ProtoV6ProviderFactories: factories(t),
+			ConfigFile:               config.StaticFile("testdata/rename_store.tf"),
+			ConfigVariables: config.Variables{
+				"iris_url":       config.StringVariable(server.URL + "/gateway"),
+				"name":           config.StringVariable("after"),
+				"ownership_mode": config.StringVariable("ENABLED"),
+			},
+			ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+				plancheck.ExpectResourceAction(store, plancheck.ResourceActionUpdate),
+				plansUnknowns{
+					address:  store,
+					known:    slices.Concat(statusSettings, summarizationSettings, exclusionSettings, []string{"session_summary_enabled", "ownership.mode"}),
+					unknowns: derivedOwnership,
 				},
 			}},
 		},
@@ -139,7 +159,7 @@ func TestIrisPlansKeepComputedSettingsThatNothingChanges(t *testing.T) {
 			ConfigVariables: config.Variables{
 				"iris_url":              config.StringVariable(server.URL + "/gateway"),
 				"name":                  config.StringVariable("after"),
-				"ownership_mode":        config.StringVariable("STORE_POLICY"),
+				"ownership_mode":        config.StringVariable("ENABLED"),
 				"summarization_enabled": config.BoolVariable(false),
 			},
 			ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{

@@ -55,7 +55,7 @@ resource "rediscloud_iris_agent_memory" "example" {
 - `llm_model` (String) LLM model.
 - `llm_provider` (String) LLM provider. Changing it replaces the store.
 - `long_term_memory_ttl_seconds` (Number) Long-term memory TTL in seconds.
-- `ownership_mode` (String) Ownership policy. INHERIT uses the tenant or global default.
+- `ownership` (Attributes) Ownership policy of the store. Only the mode is set; Iris reports the policy that follows from it. (see [below for nested schema](#nestedatt--ownership))
 - `semantic_exclusions_enabled` (Boolean) Enable semantic sensitive-data exclusions.
 - `semantic_exclusions_prompt` (String) Instructions describing what semantic exclusion should remove.
 - `session_summary_enabled` (Boolean) Extract session summaries into long-term memory.
@@ -70,8 +70,6 @@ resource "rediscloud_iris_agent_memory" "example" {
 - `failure_message` (String) Failure message when the store is unavailable.
 - `failure_occurred_at` (String) UTC timestamp of the provisioning failure.
 - `id` (String) Resource identifier used for import.
-- `ownership_enabled` (Boolean) Whether ownership checks are effective.
-- `ownership_source` (String) Source of the effective ownership policy: STORE, TENANT or GLOBAL.
 - `state` (String) Provisioning state; READY means the store is usable.
 - `subscription_id` (String) Database subscription ID.
 
@@ -125,6 +123,19 @@ Required:
 - `name` (String) Field name.
 - `type` (String) Value type.
 
+
+
+<a id="nestedatt--ownership"></a>
+### Nested Schema for `ownership`
+
+Optional:
+
+- `mode` (String) Ownership policy. INHERIT uses the tenant or global default.
+
+Read-Only:
+
+- `enabled` (Boolean) Whether ownership checks are effective.
+- `source` (String) Source of the effective ownership policy: STORE, TENANT or GLOBAL.
 
 
 <a id="nestedatt--summarization"></a>

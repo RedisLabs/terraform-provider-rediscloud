@@ -9,7 +9,7 @@ resource "rediscloud_iris_agent_memory" "store" {
   name                         = var.name
   database_id                  = "future-database-id"
   extraction_strategy          = "FUTURE_STRATEGY"
-  ownership_mode               = "FUTURE_POLICY"
+  ownership                    = { mode = "FUTURE_POLICY" }
   long_term_memory_ttl_seconds = 31536001
   extraction_interval_seconds  = 601
   custom_memory_type {

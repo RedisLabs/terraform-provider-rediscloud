@@ -84,15 +84,27 @@ func AgentMemoryResourceSchema(ctx context.Context) schema.Schema {
 				Description:   "UTC timestamp of the provisioning failure.",
 				PlanModifiers: []planmodifier.String{keepWhileReady()},
 			},
-			"ownership_source": schema.StringAttribute{
+			"ownership": schema.SingleNestedAttribute{
+				Optional:      true,
 				Computed:      true,
-				Description:   "Source of the effective ownership policy: STORE, TENANT or GLOBAL.",
-				PlanModifiers: []planmodifier.String{keepUnlessChanged("ownership_mode")},
-			},
-			"ownership_enabled": schema.BoolAttribute{
-				Computed:      true,
-				Description:   "Whether ownership checks are effective.",
-				PlanModifiers: []planmodifier.Bool{keepUnlessChanged("ownership_mode")},
+				Description:   "Ownership policy of the store. Only the mode is set; Iris reports the policy that follows from it.",
+				PlanModifiers: []planmodifier.Object{keepNestedFollowing("mode", "enabled", "source")},
+				Attributes: map[string]schema.Attribute{
+					"mode": schema.StringAttribute{
+						Optional:    true,
+						Computed:    true,
+						Description: "Ownership policy. INHERIT uses the tenant or global default.",
+						Validators:  []validator.String{stringvalidator.LengthAtLeast(1)},
+					},
+					"enabled": schema.BoolAttribute{
+						Computed:    true,
+						Description: "Whether ownership checks are effective.",
+					},
+					"source": schema.StringAttribute{
+						Computed:    true,
+						Description: "Source of the effective ownership policy: STORE, TENANT or GLOBAL.",
+					},
+				},
 			},
 			"flush_on_delete": schema.BoolAttribute{
 				Optional:    true,
@@ -133,13 +145,6 @@ func AgentMemoryResourceSchema(ctx context.Context) schema.Schema {
 				Description:   "Interval between extraction runs in seconds.",
 				PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
 				Validators:    []validator.Int64{int64validator.AtLeast(1)},
-			},
-			"ownership_mode": schema.StringAttribute{
-				Optional:      true,
-				Computed:      true,
-				Description:   "Ownership policy. INHERIT uses the tenant or global default.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
 			"summarization": schema.SingleNestedAttribute{
 				Optional:      true,
