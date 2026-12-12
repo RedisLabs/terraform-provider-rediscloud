@@ -74,7 +74,7 @@ func TestAgentMemoryModelBlocksRequiredTogether(t *testing.T) {
 					if llm != embedding {
 						step.ExpectError = regexp.MustCompile("These attributes must be configured together")
 					}
-					resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{step}})
+					resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{step}})
 					assert.Zero(t, calls.Load(), "configuration validation must run without API calls")
 				})
 			}
@@ -145,7 +145,7 @@ func TestAgentMemoryPartialModelBlockRemovalPreservesStore(t *testing.T) {
 				}
 				return resource.TestCheckResourceAttr("rediscloud_agent_memory.example", "id", "store-1")(state)
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{
 					ConfigFile: config.StaticFile("testdata/lifecycle/models/model_blocks_paired.tf"),
 					Check:      check,

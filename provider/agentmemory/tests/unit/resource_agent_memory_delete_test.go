@@ -196,7 +196,7 @@ func TestAgentMemoryDeleteTerraformRetry(t *testing.T) {
 			f := newDeletionFixture(2)
 			f.goneOnReadError = goneBeforeRetry
 			testingresource.UnitTest(t, testingresource.TestCase{
-				ProtoV5ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, f.api), agentmemory.NewAgentMemoryResource),
+				ProtoV6ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, f.api), agentmemory.NewAgentMemoryResource),
 				Steps: []testingresource.TestStep{
 					{ConfigFile: config.StaticFile("testdata/delete_confirmation.tf")},
 					{

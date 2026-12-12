@@ -47,7 +47,7 @@ func TestAgentMemoryRequiredModelFields(t *testing.T) {
 						t.Fatalf("fixture did not alter %s.%s", block, field)
 					}
 					config = config[:start] + changed + config[end:]
-					resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{{Config: testProviderConfig(t, server.URL) + config, PlanOnly: true, ExpectError: regexp.MustCompile("Invalid Attribute Combination")}}})
+					resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{{Config: testProviderConfig(t, server.URL) + config, PlanOnly: true, ExpectError: regexp.MustCompile("Invalid Attribute Combination")}}})
 					if calls.Load() != 0 {
 						t.Fatalf("invalid configuration reached API: %d calls", calls.Load())
 					}
@@ -140,7 +140,7 @@ func TestAgentMemoryExistingModelsWithoutCredentials(t *testing.T) {
 			return resource.TestCheckResourceAttr("rediscloud_agent_memory.example", "id", "store-1")(state)
 		}
 	}
-	resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 		{
 			ConfigFile: config.StaticFile("testdata/store_models.tf"),
 			ConfigVariables: config.Variables{
@@ -190,7 +190,7 @@ func TestAgentMemoryExistingModelsWithoutCredentials(t *testing.T) {
 	exists = true
 	expectedDeletes = 1
 	mu.Unlock()
-	resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 
 		{
 			ConfigFile: config.StaticFile("testdata/store_models_without_credentials.tf"),
@@ -268,7 +268,7 @@ func TestAgentMemoryRequiredModelFieldsWithUnknownSibling(t *testing.T) {
 							}
 							part = regexp.MustCompile(`(?m)^`+unknown+`=[^\n]*\n`).ReplaceAllString(part, unknown+"="+expression+"\n")
 							config = `resource "terraform_data" "sibling" { input="1" }` + config[:start] + part + config[end:]
-							resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{{Config: testProviderConfig(t, server.URL) + config, PlanOnly: true, ExpectError: regexp.MustCompile("Invalid Attribute Combination")}}})
+							resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{{Config: testProviderConfig(t, server.URL) + config, PlanOnly: true, ExpectError: regexp.MustCompile("Invalid Attribute Combination")}}})
 							if calls.Load() != 0 {
 								t.Fatal("invalid configuration reached API")
 							}

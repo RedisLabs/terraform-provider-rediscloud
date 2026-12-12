@@ -310,7 +310,7 @@ func TestAgentMemoryReadinessTerraformLifecycle(t *testing.T) {
 	f.failure, f.failureCount = http.StatusNotFound, 1
 	f.registerDependentKey()
 	testingresource.UnitTest(t, testingresource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, f.api), agentmemory.NewAgentMemoryResource, agentmemory.NewAgentMemoryAPIKeyResource),
+		ProtoV6ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, f.api), agentmemory.NewAgentMemoryResource, agentmemory.NewAgentMemoryAPIKeyResource),
 		Steps: []testingresource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/readiness.tf"),
@@ -345,7 +345,7 @@ func TestAgentMemoryReadinessCreateErrorKeepsTaintedIdentity(t *testing.T) {
 	f := newReadinessFixture(t, api.StatusUnavailable)
 	f.registerDependentKey()
 	testingresource.UnitTest(t, testingresource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, f.api), agentmemory.NewAgentMemoryResource, agentmemory.NewAgentMemoryAPIKeyResource),
+		ProtoV6ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, f.api), agentmemory.NewAgentMemoryResource, agentmemory.NewAgentMemoryAPIKeyResource),
 		Steps: []testingresource.TestStep{
 			{
 				ConfigFile:  config.StaticFile("testdata/readiness.tf"),

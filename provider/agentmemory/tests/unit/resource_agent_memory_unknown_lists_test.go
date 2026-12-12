@@ -76,7 +76,7 @@ func TestAgentMemoryUnknownListsLifecycle(t *testing.T) {
 				return resource.TestCheckResourceAttr("rediscloud_agent_memory.example", attr, count)
 			}
 			resource.UnitTest(t, resource.TestCase{
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+				ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 				Steps: []resource.TestStep{
 					{
 						ConfigFile:      config.StaticFile("testdata/unknown_lists.tf"),
@@ -146,7 +146,7 @@ func TestAgentMemoryUnknownListsResolveInvalid(t *testing.T) {
 			defer server.Close()
 			testProviderConfig(t, server.URL)
 			resource.UnitTest(t, resource.TestCase{
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+				ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 				Steps: []resource.TestStep{
 					{
 						ConfigFile:      config.StaticFile("testdata/unknown_lists.tf"),

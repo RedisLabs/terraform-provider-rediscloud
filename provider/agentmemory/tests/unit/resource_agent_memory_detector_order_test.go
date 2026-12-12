@@ -120,7 +120,7 @@ func TestAgentMemoryDetectorOrderLifecycle(t *testing.T) {
 			reordered := []string{names[2], names[0], names[1]}
 			var importedOrder []string
 			var importStore map[string]any
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{
 					ConfigFile: config.StaticFile(fixture),
 					ConfigVariables: config.Variables{
@@ -213,7 +213,7 @@ func TestAgentMemoryDetectorOrderLifecycle(t *testing.T) {
 			store = importStore
 			expectedDeletes = 1
 			mu.Unlock()
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 
 				{
 					ConfigFile: config.StaticFile(fixture),

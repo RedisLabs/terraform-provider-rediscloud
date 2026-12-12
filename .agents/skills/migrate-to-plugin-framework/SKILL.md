@@ -3,7 +3,7 @@ name: migrate-to-plugin-framework
 description: >-
   Migrate Redis Cloud Terraform provider data sources and resources from
   terraform-plugin-sdk/v2 to terraform-plugin-framework while preserving the
-  protocol-v5 schema and existing behaviour. Use for SDKv2-to-Framework
+  public schema and existing behaviour. Use for SDKv2-to-Framework
   migrations, new Framework resources or data sources, mux registration,
   Framework schemas and models, CRUD or state conversion, API-to-Framework
   mapping helpers including legacy flatten helpers, provider custom types,
@@ -58,10 +58,11 @@ and changelog, and add regression coverage.
    disappearance and allowing Terraform to plan recreation. Retry absence first
    where backend reads may be eventually consistent.
 
-## Preserve the protocol-v5 schema
+## Preserve the SDKv2 schema shape
 
-The provider mux speaks protocol v5. Translate SDKv2 collection shapes according
-to whether each field is computed-only or configurable:
+The provider mux speaks protocol v6, so the Framework can serve nested attributes,
+but a migration must not change the public shape of a field. Translate SDKv2
+collection shapes according to whether each field is computed-only or configurable:
 
 - Convert computed-only `TypeList` or `TypeSet` with
   `Elem: &schema.Resource{}` to `schema.ListAttribute` or `schema.SetAttribute`
@@ -69,9 +70,10 @@ to whether each field is computed-only or configurable:
   `Computed: true` with neither `Required` nor `Optional` set.
 - Convert configurable object blocks to `schema.ListNestedBlock` or
   `schema.SetNestedBlock`. Optional-and-Computed collections are configurable.
-- Do not use `schema.ListNestedAttribute` or `schema.SetNestedAttribute`. Nested
-  attributes require protocol v6 and can panic when served through this mux.
-  Plain list and set attributes with object elements are supported by protocol v5.
+- Do not use `schema.ListNestedAttribute` or `schema.SetNestedAttribute` for a
+  migrated field. A nested attribute changes the field's configuration syntax and
+  exported schema. Use plain list and set attributes with object elements. A new
+  resource with no SDKv2 predecessor may use nested attributes.
 - Convert primitive lists and sets to `schema.ListAttribute` and
   `schema.SetAttribute` with an `ElementType`.
 - Convert primitive maps to `schema.MapAttribute`.
@@ -80,8 +82,7 @@ SDKv2 exposes computed-only object collections as attributes by default. A block
 declaration makes a deferred data-source read plan these collections as empty
 instead of unknown. List indexing can then fail, and `length(...)` can incorrectly
 return zero. Follow the
-[computed-block migration guidance](https://developer.hashicorp.com/terraform/plugin/framework/migrating/attributes-blocks/blocks-computed)
-for protocol v5.
+[computed-block migration guidance](https://developer.hashicorp.com/terraform/plugin/framework/migrating/attributes-blocks/blocks-computed).
 
 Preserve the public block and attribute names, nesting, collection kind, and
 configuration semantics exactly. Check the exported SDKv2 schema when `ConfigMode`
@@ -171,7 +172,7 @@ helpers touched by the migration rather than sweeping unrelated legacy code.
 
 Choose ordinary Framework values or reusable custom types by inspecting every
 resource and data source that uses the shape. Choose attribute versus block
-separately for each field using the protocol-v5 rules above. A shared custom type
+separately for each field using the schema-shape rules above. A shared custom type
 may back a computed attribute in a data source and a configurable block in a
 resource.
 
@@ -401,7 +402,7 @@ Run checks in increasing order of cost:
 2. Run unit tests for the migrated package and every shared helper or custom-type
    package changed by the migration.
 3. Run `go build ./...`, `go vet ./...`, and `golangci-lint fmt --diff`.
-4. Compare the resulting protocol-v5 schema with the SDKv2 schema, especially
+4. Compare the resulting provider schema with the SDKv2 schema, especially
    attribute versus block declarations, list versus set kinds, and Required,
    Optional, and Computed flags.
 5. Run the relevant acceptance tests when credentials and a live test account

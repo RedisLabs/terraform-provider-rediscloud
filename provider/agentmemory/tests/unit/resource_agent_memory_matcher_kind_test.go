@@ -54,7 +54,7 @@ func TestAgentMemoryMatcherKindValidation(t *testing.T) {
 			if c.errorPattern != "" {
 				step.ExpectError = regexp.MustCompile(c.errorPattern)
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{step}})
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{step}})
 		})
 	}
 }
@@ -76,7 +76,7 @@ func TestAgentMemoryMatcherKindResolvedInvalid(t *testing.T) {
 			prefix := testProviderConfig(t, server.URL)
 			config := prefix + matcherKindConfig("tostring(terraform_data.kind.output.value)", dependency, false)
 			restored := prefix + matcherKindConfig(`"regex"`, dependency, true)
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{Config: config, PlanOnly: true, ExpectNonEmptyPlan: true},
 				{Config: config, ExpectError: regexp.MustCompile(c.errorPattern)},
 				{Config: restored, PlanOnly: true, ExpectNonEmptyPlan: true},
@@ -174,7 +174,7 @@ func TestAgentMemoryMatcherKindByAPI(t *testing.T) {
 					return resource.ComposeTestCheckFunc(checks...)(state)
 				}
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{
 					ConfigFile:      config.StaticFile("testdata/lifecycle/detectors/matcher_kind" + suffix),
 					ConfigVariables: config.Variables{"kind": config.StringVariable("future-kind")},
@@ -245,7 +245,7 @@ func TestAgentMemoryMatcherKindCreateRejectedByAPI(t *testing.T) {
 		_, _ = w.Write([]byte(`{"message":"matcher kind rejected by API"}`))
 	}))
 	defer server.Close()
-	resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{{Config: testProviderConfig(t, server.URL) + matcherKindConfig(`"rejected-kind"`, "", false), ExpectError: regexp.MustCompile("Failed to create Agent Memory service")}}})
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{{Config: testProviderConfig(t, server.URL) + matcherKindConfig(`"rejected-kind"`, "", false), ExpectError: regexp.MustCompile("Failed to create Agent Memory service")}}})
 	mu.Lock()
 	defer mu.Unlock()
 	assert.Equal(t, 1, calls)
@@ -273,7 +273,7 @@ func TestAgentMemoryMatcherRegexPatternPresence(t *testing.T) {
 			if c.dependency != "" {
 				steps = []resource.TestStep{{Config: prefix + config, PlanOnly: true, ExpectNonEmptyPlan: true}, {Config: prefix + config, ExpectError: regexp.MustCompile("Invalid Attribute Combination")}, {Config: prefix + matcherKindConfig(`"regex"`, c.dependency, true), PlanOnly: true, ExpectNonEmptyPlan: true}}
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: steps})
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: steps})
 		})
 	}
 }

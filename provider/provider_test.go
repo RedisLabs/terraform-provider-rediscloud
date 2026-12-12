@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 
 	provider "github.com/RedisLabs/terraform-provider-rediscloud/provider"
 )
@@ -17,7 +17,7 @@ func TestProvider(t *testing.T) {
 }
 
 func TestFrameworkProvider(t *testing.T) {
-	server := providerserver.NewProtocol5(provider.NewFrameworkProvider("99.99.99")())()
+	server := providerserver.NewProtocol6(provider.NewFrameworkProvider("99.99.99")())()
 	assertProviderSchema(t, server)
 }
 
@@ -32,14 +32,14 @@ func TestMuxServer(t *testing.T) {
 	assertProviderSchema(t, muxServer())
 }
 
-func assertProviderSchema(t *testing.T, server tfprotov5.ProviderServer) {
+func assertProviderSchema(t *testing.T, server tfprotov6.ProviderServer) {
 	t.Helper()
-	resp, err := server.GetProviderSchema(context.Background(), &tfprotov5.GetProviderSchemaRequest{})
+	resp, err := server.GetProviderSchema(context.Background(), &tfprotov6.GetProviderSchemaRequest{})
 	if err != nil {
 		t.Fatalf("GetProviderSchema failed: %s", err)
 	}
 	for _, d := range resp.Diagnostics {
-		if d.Severity == tfprotov5.DiagnosticSeverityError {
+		if d.Severity == tfprotov6.DiagnosticSeverityError {
 			t.Fatalf("provider schema error: %s: %s", d.Summary, d.Detail)
 		}
 	}

@@ -135,7 +135,7 @@ func TestAgentMemoryDescriptionLengthByAPI(t *testing.T) {
 					return resource.ComposeTestCheckFunc(checks...)(state)
 				}
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{
 					ConfigFile:      config.StaticFile(fixture + "_1.tf"),
 					ConfigVariables: config.Variables{"values": config.ListVariable(config.StringVariable(descriptions[0]))},
@@ -223,7 +223,7 @@ func TestAgentMemoryDescriptionCreateRejectedByAPI(t *testing.T) {
 		_, _ = w.Write([]byte(`{"message":"description rejected by API"}`))
 	}))
 	defer server.Close()
-	resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{{Config: testProviderConfig(t, server.URL) + descriptionLengthConfig([]string{description}, false), ExpectError: regexp.MustCompile("Failed to create Agent Memory service")}}})
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{{Config: testProviderConfig(t, server.URL) + descriptionLengthConfig([]string{description}, false), ExpectError: regexp.MustCompile("Failed to create Agent Memory service")}}})
 	mu.Lock()
 	defer mu.Unlock()
 	assert.Equal(t, 1, calls)
@@ -244,7 +244,7 @@ func TestAgentMemoryDescriptionRequired(t *testing.T) {
 				if expression == "null" {
 					step.ExpectError = regexp.MustCompile("Missing Configuration for Required Attribute|Missing required argument")
 				}
-				resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{step}})
+				resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{step}})
 			})
 		}
 	}

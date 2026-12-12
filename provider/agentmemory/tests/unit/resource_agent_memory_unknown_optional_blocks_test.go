@@ -60,7 +60,7 @@ func TestAgentMemoryUnknownOptionalBlockPresence(t *testing.T) {
 				}
 				steps = append(steps, resource.TestStep{ConfigFile: config.StaticFile("testdata/unknown_optional_blocks.tf"), ConfigVariables: variables(finalPresent, 1), PlanOnly: true})
 				resource.UnitTest(t, resource.TestCase{
-					ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: steps,
+					ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: steps,
 				})
 			})
 		}

@@ -86,7 +86,7 @@ func TestAgentMemoryDetectorNameValidationByAPI(t *testing.T) {
 			if c.errorPattern != "" {
 				step.ExpectError = regexp.MustCompile(c.errorPattern)
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{step}})
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{step}})
 		})
 	}
 }
@@ -156,7 +156,7 @@ func TestAgentMemoryDetectorNameLifecycleByAPI(t *testing.T) {
 				}
 			}()
 			testProviderConfig(t, server.URL)
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{
 					ConfigFile:      config.StaticFile("testdata/lifecycle/detectors/detector_deferred_name.tf"),
 					ConfigVariables: config.Variables{"name": config.StringVariable(name)},
@@ -195,7 +195,7 @@ func TestAgentMemoryDetectorNameDisabledByAPI(t *testing.T) {
 				t.Fatal("disabled fixture target not found")
 			}
 			config = strings.Replace(config, c.from, c.to, 1)
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{Config: config, PlanOnly: true, ExpectNonEmptyPlan: true},
 			}})
 		})
