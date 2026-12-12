@@ -22,6 +22,7 @@
 - Upgraded `rediscloud-go-api` from 0.53.0 to 0.54.0. GET requests to the API are now retried on connection resets and Cloudflare 520-524 responses, which made acceptance tests flaky.
 - Migrated `rediscloud_acl_role` data source from Terraform SDK v2 to the Terraform Plugin Framework with no schema changes.
 - Migrated `rediscloud_acl_rule` to the Terraform Plugin Framework. Previously, a missing rule was removed from state and the next plan could recreate it. Refresh now retries a missing rule to allow for stale API results. If it remains missing, Terraform reports an error and retains the ID so that a rule deleted outside Terraform is not silently recreated.
+- Migrated `rediscloud_acl_user` resource from Terraform SDK v2 to the Terraform Plugin Framework with no schema changes. Create retains the user ID if a subsequent readiness check fails. SDKv2 removed a missing user from state, allowing the next plan to recreate it. Refresh now retries a missing user and fails while retaining the ID if the user remains absent, so an out-of-band deletion does not silently lead to recreation.
 
 ## 2.20.0 (4th November 2026)
 
