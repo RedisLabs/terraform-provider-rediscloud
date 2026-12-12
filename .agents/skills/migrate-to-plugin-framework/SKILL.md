@@ -38,6 +38,23 @@ and manual-provider setup.
    match the implementation being migrated. Preserve existing behavior
    everywhere else.
 
+For a filtered lookup, compare the legacy outcomes for no match, one match
+and ambiguous matches. Include a selector that does not match and assert the
+values returned from the selected API object. A positive fixture alone can
+pass when the filter is ignored.
+
+For helpers shared across resource families or regions, use distinct IDs and
+scopes so a request to the wrong endpoint is observable. When a change touches
+field ownership, compare the serialized payload on the targeted edit and again
+after an unrelated edit. Check that the latter preserves independently managed
+or create-only settings.
+
+Trace operation-specific timeouts through to the API or waiter. Reuse prior
+state for an unknown value only if that operation preserves the value. When a
+schema version or replacement rule changes, verify the state upgrade path,
+import identity, affected dependants and rollback limits against the released
+implementation.
+
 ## Migration exceptions
 
 The exceptions below intentionally change SDKv2 behavior during migration.
@@ -283,9 +300,24 @@ comment for that.
 
 ## Preserve Framework resource lifecycle behaviour
 
-Framework request and response types prevent `Create` or `Update` from directly
-delegating to `Read`. Factor shared API-to-model logic into an internal helper
-that all three operations can call.
+After a successful mutation, save the confirmed identity and known planned
+values. Leave the full API refresh to `Read` when the write response and plan
+are sufficient. Fetch computed values that can change and remain unknown,
+using a targeted read if the write response omits them. Reuse prior state for
+an unknown computed field only when the operation preserves that value.
+
+A readiness check establishes whether the remote operation has finished.
+If a read is also needed to fill missing computed fields, merge only those
+fields into response state. A stale read must preserve known planned values.
+
+An SDKv2 resource may have refreshed inside Create or Update and silently
+accepted an API value that differed from configuration. Removing that refresh
+can expose the discrepancy on the next plan. Reproduce it with the affected
+field and decide case by case whether the API or provider needs a correction.
+
+For partial updates, start with an empty request and populate each changed
+field independently. Check the endpoint contract for required companion
+fields. Test the serialized payload for an update that changes one field.
 
 Apply these resource rules:
 
@@ -366,6 +398,13 @@ Drive HCL through `config.StaticFile` or `config.StaticDirectory`. Put the HCL i
 `testdata/*.tf` and declare variables there. Pass values with
 `config.Variables`; do not interpolate a Go string with `fmt.Sprintf`.
 
+For an automated provider upgrade check, use two `resource.TestStep`s. Apply
+the first step with the pinned registry release that owns the type through
+SDKv2. In the second, keep the provider source, configuration inputs and state
+unchanged, select the candidate with step-scoped `ProtoV5ProviderFactories`,
+and assert `plancheck.ExpectEmptyPlan()` in `ConfigPlanChecks.PreApply`.
+Inspect the state values relevant to the migration as well.
+
 For every acceptance test touched by a migration, define `ConfigVariables`
 inline in each `resource.TestStep`:
 
@@ -408,10 +447,23 @@ Run checks in increasing order of cost:
    are available. Report missing credentials as a skipped verification rather
    than treating them as a passing test.
 
-For manual checks, build the provider and use the development override described
-in `AGENTS.md`. Keep resource and data-source configurations in separate
-`playground/` directories. Apply the resource first, then plan the data source so
-its values are known during planning rather than deferred until apply.
+Verify migration parity locally against the live service with direct Terraform
+configurations in gitignored `playground/`. Apply with the released SDKv2
+implementation, then switch to the Framework build. Keep the provider source,
+configuration, inputs, managed objects and Terraform state unchanged.
+Both implementations must accept the configuration. Compare the actual
+Terraform-visible state, including identity, values, relevant outputs, null
+versus empty and meaningful ordering. The first unchanged-config plan must
+also be empty. Treat any state difference as a compatibility failure unless
+the rare exception has explicit approval and is documented under
+[migration exceptions](#migration-exceptions).
+
+Keep resource and data-source configurations in separate playground directories
+when testing both. Apply the resource first so the data source can read it at
+plan time. Authors and reviewers follow the shared
+[testing responsibilities](../terraform-provider-testing/SKILL.md#author-and-reviewer-responsibilities)
+and [comparison mechanics](../terraform-provider-testing/references/differential-testing.md)
+for their respective live checks.
 
 Before handing off, inspect the complete branch diff against its actual parent.
 Confirm that registration moved exactly once, no SDKv2 callers were stranded,

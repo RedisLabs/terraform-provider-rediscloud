@@ -167,6 +167,11 @@ threads and resolution controls provided by line comments. Separate threads let
 several conversations proceed in parallel and make it clear which requests are
 pending and which have been resolved.
 
+Address each distinct review request in a separate commit. Reply in the original
+thread with a link to that commit and a brief explanation of how it resolves the
+concern. If you disagree, explain the trade-off in the thread so the reviewer
+can evaluate it before resolution.
+
 ## System ownership
 
 The provider calls the public Redis Cloud API through
@@ -205,6 +210,9 @@ Recurring workflows live as Agent Skills:
 | Skill | Use it for |
 | --- | --- |
 | `migrate-to-plugin-framework` | Migrating an SDKv2 resource or data source, or adding a new Framework implementation. |
+| [terraform-provider-release](.agents/skills/terraform-provider-release/SKILL.md) | Answer release questions, verify readiness, or carry out a stable provider release. |
+| [terraform-provider-migration-reviewer](.agents/skills/terraform-provider-migration-reviewer/SKILL.md) | Review migration compatibility and CI coverage, or walk through a migration step by step. |
+| [terraform-provider-testing](.agents/skills/terraform-provider-testing/SKILL.md) | Select and verify automated and manual tests for provider features, fixes and migrations. |
 | [write-terraform-unit-tests](.agents/skills/write-terraform-unit-tests/SKILL.md) | Read before writing or refactoring fake-API-backed Terraform resource or data-source unit tests, including during migrations. |
 
 Skills are stored at `.agents/skills/<skill-name>/SKILL.md`. When adding or
