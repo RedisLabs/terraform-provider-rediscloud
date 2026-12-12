@@ -69,7 +69,7 @@ func TestAgentMemoryAPIKeyMalformedNameLifecycle(t *testing.T) {
 				return nil
 			}
 			resource.UnitTest(t, resource.TestCase{
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+				ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 				Steps: []resource.TestStep{
 					{
 						ConfigFile: config.StaticFile("testdata/api_key_runtime.tf"),

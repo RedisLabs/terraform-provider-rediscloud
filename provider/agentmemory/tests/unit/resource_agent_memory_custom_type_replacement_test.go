@@ -365,7 +365,7 @@ func TestAgentMemoryCustomTypeReplacementLifecycle(t *testing.T) {
 					PlanOnly:        true,
 				})
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: steps})
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: steps})
 			mu.Lock()
 			defer mu.Unlock()
 			expectedCreates, expectedPatches := 1, 0

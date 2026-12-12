@@ -169,7 +169,7 @@ func TestAgentMemoryCustomNameRulesByAPI(t *testing.T) {
 					return resource.ComposeTestCheckFunc(checks...)(state)
 				}
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{
 					ConfigFile:      config.StaticFile(fixture + "_1.tf"),
 					ConfigVariables: config.Variables{"values": config.ListVariable(config.StringVariable(names[0]))},
@@ -233,7 +233,7 @@ func TestAgentMemoryCustomNameCreateRejectedByAPI(t *testing.T) {
 		_, _ = w.Write([]byte(`{"message":"name rejected by API"}`))
 	}))
 	defer server.Close()
-	resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{{Config: testProviderConfig(t, server.URL) + customNamesConfig([]string{name}, false), ExpectError: regexp.MustCompile("Failed to create Agent Memory service")}}})
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{{Config: testProviderConfig(t, server.URL) + customNamesConfig([]string{name}, false), ExpectError: regexp.MustCompile("Failed to create Agent Memory service")}}})
 	mu.Lock()
 	defer mu.Unlock()
 	assert.Equal(t, 1, calls)
@@ -248,7 +248,7 @@ func TestAgentMemoryCustomFieldNameRequired(t *testing.T) {
 			if expression == "null" {
 				step.ExpectError = regexp.MustCompile("Missing Configuration for Required Attribute|Missing required argument")
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{step}})
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{step}})
 		})
 	}
 }

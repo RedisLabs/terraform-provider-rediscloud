@@ -118,7 +118,7 @@ func testAgentMemoryTimeoutUpdatesStayLocal(t *testing.T, fixture string) {
 		}
 	}
 	steps = append(steps, resource.TestStep{ConfigFile: config.StaticFile("testdata/" + fixture), ConfigVariables: config.Variables{"name": config.StringVariable("local-timeouts")}, PlanOnly: true})
-	resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: steps})
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: steps})
 	mu.Lock()
 	defer mu.Unlock()
 	require.Equal(t, 1, creates)

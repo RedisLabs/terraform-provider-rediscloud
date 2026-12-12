@@ -93,7 +93,7 @@ func TestAgentMemoryCustomDetectorNameUniqueness(t *testing.T) {
 			if c.invalid {
 				step.ExpectError = regexp.MustCompile("Duplicate Agent Memory custom detector name")
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{step}})
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{step}})
 		})
 	}
 }
@@ -122,7 +122,7 @@ func TestAgentMemoryCustomDetectorNameUnknownDuplicate(t *testing.T) {
 			prefix := testProviderConfig(t, server.URL)
 			config := prefix + duplicateDetectorConfig(detectors, dependency, "", true, true)
 			restored := prefix + duplicateDetectorConfig(first, dependency, "", true, true)
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{Config: config, PlanOnly: true, ExpectNonEmptyPlan: true},
 				{Config: config, ExpectError: regexp.MustCompile("Duplicate Agent Memory custom detector name")},
 				{Config: restored, PlanOnly: true, ExpectNonEmptyPlan: true},
@@ -226,7 +226,7 @@ func TestAgentMemoryCustomDetectorNameLifecycle(t *testing.T) {
 	}()
 	testProviderConfig(t, server.URL)
 	check := resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr("rediscloud_agent_memory.example", "id", "store-1"), resource.TestCheckResourceAttr("rediscloud_agent_memory.example", "long_term_memory_exclusions.0.custom_detectors.0.detectors.1.name", "account"))
-	resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 		{
 			ConfigFile:      config.StaticFile("testdata/lifecycle/detectors/detector_deferred_duplicate_name.tf"),
 			ConfigVariables: config.Variables{"input": config.StringVariable("account:before")},

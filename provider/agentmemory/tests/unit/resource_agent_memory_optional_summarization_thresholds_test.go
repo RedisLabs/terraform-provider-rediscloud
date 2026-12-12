@@ -78,7 +78,7 @@ func TestAgentMemoryOptionalSummarizationThresholdsLifecycle(t *testing.T) {
 			return resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr("rediscloud_agent_memory.example", "id", "store-1"), thresholdCheck)(state)
 		}
 	}
-	resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 		{
 			ConfigFile: config.StaticFile("testdata/lifecycle/summarization/summarization_without_thresholds.tf"),
 			Check:      check("0"),
