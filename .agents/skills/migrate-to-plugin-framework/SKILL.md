@@ -283,9 +283,20 @@ comment for that.
 
 ## Preserve Framework resource lifecycle behaviour
 
-Framework request and response types prevent `Create` or `Update` from directly
-delegating to `Read`. Factor shared API-to-model logic into an internal helper
-that all three operations can call.
+After a successful mutation, save the confirmed identity and known planned
+values. Leave the full API refresh to `Read` when the write response and plan
+are sufficient. Fetch computed values that can change and remain unknown,
+using a targeted read if the write response omits them. Reuse prior state for
+an unknown computed field only when the operation preserves that value.
+
+An SDKv2 resource may have refreshed inside Create or Update and silently
+accepted an API value that differed from configuration. Removing that refresh
+can expose the discrepancy on the next plan. Reproduce it with the affected
+field and decide case by case whether the API or provider needs a correction.
+
+For partial updates, start with an empty request and populate each changed
+field independently. Check the endpoint contract for required companion
+fields. Test the serialized payload for an update that changes one field.
 
 Apply these resource rules:
 
@@ -355,6 +366,13 @@ more:
 - `utils.RandomWithPrefix()` or the package equivalent for test names.
 - `envchecks.ComposePreChecks` with `envchecks.RedisCloudCheck` and every
   additional provider or environment check the scenario needs.
+
+For a migrated resource, apply a fixture pinned to the last released provider
+that implemented that resource with SDKv2. Keep the state, provider source
+(`RedisLabs/rediscloud`) and resource inputs identical for the next step. Use
+the candidate protocol-v5 factories only on that step and require an empty
+plan. See `TestAccResourceRedisCloudAclRule_sdkStateCompatibility` for the
+registry namespace and step-scoped factory setup.
 
 End each migrated resource's acceptance test with an explicit deletion step.
 Use a configuration that removes the managed resource while retaining any parent
