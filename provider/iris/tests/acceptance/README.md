@@ -23,6 +23,10 @@ TF_ACC=1 nix develop --command go test ./provider/iris/tests/acceptance \
   -run '^TestAccResourceIris' -parallel=1 -count=1 -v -timeout=45m
 ```
 
+To reuse a database that already exists, for example in an account that holds a subscription, set
+`REDISCLOUD_IRIS_DATABASE_ID` to its ID. The tests then create only their own stores on it, skip the
+check for an existing Essentials subscription, and leave the database and its subscription alone.
+
 The pull-request workflow runs these tests as the `testacc-iris` job. Like the other
 acceptance jobs, it provisions a throwaway QA account, and that account's credentials
 carry the Iris gateway URL. The customer-model case is skipped in CI because the job has

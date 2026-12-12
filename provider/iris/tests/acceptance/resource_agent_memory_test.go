@@ -12,8 +12,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/client"
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/envchecks"
@@ -31,6 +33,9 @@ type fixture struct {
 	// infrastructureDirectory holds the shared subscription and database without the scenario
 	// file, so a step can destroy the scenario's resources while their parents remain.
 	infrastructureDirectory string
+	// externalDatabase is the ID of an existing database that the test uses instead of provisioning
+	// a subscription and database, and leaves in place. It is empty when the test provisions them.
+	externalDatabase string
 }
 
 // assemble copies only the named checked-in files into a fresh directory, so local Terraform
@@ -67,8 +72,16 @@ func newFixture(t *testing.T, storeConfig string) *fixture {
 	// short random string the other acceptance tests use, so the database name derived from this one
 	// stays well inside the 40-character limit and never needs truncating.
 	f := &fixture{api: api, name: utils.TestResourcePrefix() + "-iris-acc-" + acctest.RandString(6)}
-	f.directory = assemble(t, "infrastructure/database.tf", storeConfig)
-	f.infrastructureDirectory = assemble(t, "infrastructure/database.tf", "infrastructure/name.tf")
+	infrastructure := "infrastructure/database.tf"
+	if id := os.Getenv("REDISCLOUD_IRIS_DATABASE_ID"); id != "" {
+		// Reusing a database for local runs avoids a subscription per test, which an account that
+		// already has one cannot have. Terraform reads the variable of external_database.tf from here.
+		t.Setenv("TF_VAR_database_id", id)
+		f.externalDatabase = id
+		infrastructure = "infrastructure/external_database.tf"
+	}
+	f.directory = assemble(t, infrastructure, storeConfig)
+	f.infrastructureDirectory = assemble(t, infrastructure, "infrastructure/name.tf")
 	t.Cleanup(func() {
 		if f.id != "" {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -138,22 +151,34 @@ func (f *fixture) destroy(state *terraform.State) error {
 // enough, because it runs after the database and subscription are destroyed, so parent cleanup
 // could hide a store that was never deleted. f.id must already hold the store's ID.
 func (f *fixture) removeStore() resource.TestStep {
+	// The database is still there when the store is gone, unless it was never ours to provision.
+	check := resource.ComposeTestCheckFunc(
+		resource.TestCheckResourceAttrSet("rediscloud_essentials_database.test", "db_id"),
+		f.destroy,
+	)
+	if f.externalDatabase != "" {
+		check = f.destroy
+	}
 	return resource.TestStep{
 		ConfigDirectory:  config.StaticDirectory(f.infrastructureDirectory),
 		ConfigVariables:  config.Variables{"name": config.StringVariable(f.name)},
 		ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(address, plancheck.ResourceActionDestroy)}},
-		Check: resource.ComposeTestCheckFunc(
-			resource.TestCheckResourceAttrSet("rediscloud_essentials_database.test", "db_id"),
-			f.destroy,
-		),
+		Check:            check,
 	}
 }
 func (f *fixture) testCase(t *testing.T, steps []resource.TestStep) resource.TestCase {
 	t.Helper()
+	preCheck := envchecks.ComposePreChecks(t, testhelpers.PreCheckNoEssentialsSubscription)
+	checkDestroy := resource.ComposeTestCheckFunc(f.destroy, testhelpers.CheckEssentialsSubscriptionDestroy)
+	if f.externalDatabase != "" {
+		// An account that already holds a subscription is the point, and nothing here provisions
+		// or removes one.
+		preCheck, checkDestroy = envchecks.ComposePreChecks(t), f.destroy
+	}
 	return resource.TestCase{
-		PreCheck:                 envchecks.ComposePreChecks(t, testhelpers.PreCheckNoEssentialsSubscription),
+		PreCheck:                 preCheck,
 		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
-		CheckDestroy:             resource.ComposeTestCheckFunc(f.destroy, testhelpers.CheckEssentialsSubscriptionDestroy),
+		CheckDestroy:             checkDestroy,
 		Steps:                    steps,
 	}
 }
@@ -162,6 +187,16 @@ func TestAccResourceIrisAgentMemory_CRUDI(t *testing.T) {
 	f := newFixture(t, "store.tf")
 	resource.Test(t, f.testCase(t, []resource.TestStep{
 		{ConfigDirectory: config.StaticDirectory(f.directory), ConfigVariables: config.Variables{"name": config.StringVariable(f.name)}, Check: f.remote(86400)},
+		// Iris leaves every setting it computes alone on a rename, so renaming a store must plan them as
+		// they are and not as "known after apply". The apply then proves that Iris returns the same values.
+		{ConfigDirectory: config.StaticDirectory(f.directory), ConfigVariables: config.Variables{"name": config.StringVariable(f.name), "store_name": config.StringVariable(f.name + "-renamed")}, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+			plancheck.ExpectResourceAction(address, plancheck.ResourceActionUpdate),
+			plancheck.ExpectKnownValue(address, tfjsonpath.New("state"), knownvalue.StringExact("READY")),
+			plancheck.ExpectKnownValue(address, tfjsonpath.New("failure_message"), knownvalue.Null()),
+			plancheck.ExpectKnownValue(address, tfjsonpath.New("endpoints"), knownvalue.NotNull()),
+			plancheck.ExpectKnownValue(address, tfjsonpath.New("ownership_source"), knownvalue.NotNull()),
+			plancheck.ExpectKnownValue(address, tfjsonpath.New("summarization_enabled"), knownvalue.NotNull()),
+		}}, Check: f.remote(86400)},
 		{ConfigDirectory: config.StaticDirectory(f.directory), ConfigVariables: config.Variables{"name": config.StringVariable(f.name), "store_name": config.StringVariable(f.name + "-updated"), "short_ttl": config.IntegerVariable(172800)}, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(address, plancheck.ResourceActionUpdate)}}, Check: f.remote(172800)},
 		{ConfigDirectory: config.StaticDirectory(f.directory), ConfigVariables: config.Variables{"name": config.StringVariable(f.name), "store_name": config.StringVariable(f.name + "-updated"), "short_ttl": config.IntegerVariable(172800)}, PlanOnly: true},
 		{ConfigDirectory: config.StaticDirectory(f.directory), ConfigVariables: config.Variables{"name": config.StringVariable(f.name), "store_name": config.StringVariable(f.name + "-updated"), "short_ttl": config.IntegerVariable(0)}, ExpectError: regexp.MustCompile("Invalid Attribute Value")},
