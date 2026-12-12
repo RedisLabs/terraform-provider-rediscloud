@@ -80,7 +80,7 @@ func TestAgentMemoryOptionalExclusionGroupsLifecycle(t *testing.T) {
 		return resource.TestCheckResourceAttr("rediscloud_agent_memory.example", "id", "store-1")(state)
 	}
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/lifecycle/exclusions/exclusion_groups_all.tf"),

@@ -62,7 +62,7 @@ func TestAgentMemoryAPIKeyIdentityPlans(t *testing.T) {
 			}
 			const address = "test_agent_memory_api_key.runtime"
 			resource.UnitTest(t, resource.TestCase{
-				ProtoV5ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, fake), agentmemory.NewAgentMemoryAPIKeyResource),
+				ProtoV6ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, fake), agentmemory.NewAgentMemoryAPIKeyResource),
 				Steps: []resource.TestStep{
 					{
 						ConfigFile: config.StaticFile("testdata/api_key_identity.tf"),

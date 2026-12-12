@@ -45,7 +45,7 @@ func TestActiveActiveSubscriptionResourceTags_OnCreate_CRUDI(t *testing.T) {
 
 	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 envchecks.ComposePreChecks(t, byocResourceTagsCheck, envchecks.RedisCloudCheck),
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		CheckDestroy:             testhelpers.CheckActiveActiveSubscriptionDestroy,
 		Steps: []resource.TestStep{
 			// Step 1: Create subscription with resource tags
@@ -131,7 +131,7 @@ func TestActiveActiveSubscriptionResourceTags_CRUDI(t *testing.T) {
 
 	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 envchecks.ComposePreChecks(t, byocResourceTagsCheck, envchecks.RedisCloudCheck),
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		CheckDestroy:             testhelpers.CheckActiveActiveSubscriptionDestroy,
 		Steps: []resource.TestStep{
 			// Step 1: Create subscription with resource tags

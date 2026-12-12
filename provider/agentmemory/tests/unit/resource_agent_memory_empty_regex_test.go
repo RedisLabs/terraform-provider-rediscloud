@@ -90,7 +90,7 @@ func TestAgentMemoryEmptyRegexValidation(t *testing.T) {
 			if c.nullable {
 				step.ExpectError = regexp.MustCompile("Regex matches empty text")
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{step}})
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{step}})
 		})
 	}
 }
@@ -125,7 +125,7 @@ func TestAgentMemoryEmptyRegexBoundaries(t *testing.T) {
 			if c.errorPattern != "" {
 				step.ExpectError = regexp.MustCompile(c.errorPattern)
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{step}})
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{step}})
 		})
 	}
 }
@@ -148,7 +148,7 @@ func TestAgentMemoryEmptyRegexUnknown(t *testing.T) {
 			dependency := fmt.Sprintf(`resource "terraform_data" "pattern" { input=%q }`, pattern)
 			config := prefix + emptyRegexConfig("tostring(terraform_data.pattern.output)", dependency, true)
 			restored := prefix + emptyRegexConfig(`"ticket-[0-9]+"`, dependency, true)
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{Config: config, PlanOnly: true, ExpectNonEmptyPlan: true},
 				{Config: config, ExpectError: regexp.MustCompile("Regex matches empty text")},
 				{Config: restored, PlanOnly: true, ExpectNonEmptyPlan: true},
@@ -236,7 +236,7 @@ func TestAgentMemoryEmptyRegexLifecycle(t *testing.T) {
 		}
 	}()
 	testProviderConfig(t, server.URL)
-	resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 		{
 			ConfigFile:      config.StaticFile("testdata/lifecycle/detectors/detector_deferred_pattern.tf"),
 			ConfigVariables: config.Variables{"pattern": config.StringVariable("ticket-[0-9]+")},

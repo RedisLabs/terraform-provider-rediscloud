@@ -51,7 +51,7 @@ resource "rediscloud_agent_memory" "example" {
 				if tc.pattern != "" {
 					step.ExpectError = regexp.MustCompile(tc.pattern)
 				}
-				resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{step}})
+				resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{step}})
 				assert.Zero(t, calls.Load(), "schema validation must not reach the API")
 			})
 		}

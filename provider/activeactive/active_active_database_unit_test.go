@@ -12,7 +12,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
@@ -33,7 +33,7 @@ func (f planCheckFunc) CheckPlan(ctx context.Context, req plancheck.CheckPlanReq
 }
 
 // newAAFixture returns the Active-Active fixture and the provider factories wired to it
-func newAAFixture(t *testing.T) (*aaAPI, map[string]func() (tfprotov5.ProviderServer, error)) {
+func newAAFixture(t *testing.T) (*aaAPI, map[string]func() (tfprotov6.ProviderServer, error)) {
 	t.Helper()
 
 	api := newAAAPI()
@@ -56,7 +56,7 @@ func TestUnitActiveActiveDatabaseVersion_DefaultsWhenOmitted(t *testing.T) {
 	api, factories := newAAFixture(t)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: factories,
+		ProtoV6ProviderFactories: factories,
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile(aaDatabaseNoVersionConfig),
@@ -93,7 +93,7 @@ func TestUnitActiveActiveDatabaseVersion_SatisfiedRequestIsNoOp(t *testing.T) {
 	api, factories := newAAFixture(t)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: factories,
+		ProtoV6ProviderFactories: factories,
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile(aaDatabaseConfig),
@@ -156,7 +156,7 @@ func TestUnitActiveActiveDatabaseVersion_GenuineUpgrade(t *testing.T) {
 	api, factories := newAAFixture(t)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: factories,
+		ProtoV6ProviderFactories: factories,
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile(aaDatabaseConfig),
@@ -200,7 +200,7 @@ func TestUnitActiveActiveDatabaseVersion_BackgroundUpgradeThenLowerRequestIsNoOp
 	api, factories := newAAFixture(t)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: factories,
+		ProtoV6ProviderFactories: factories,
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile(aaDatabaseConfig),
@@ -262,7 +262,7 @@ func TestUnitActiveActiveDatabaseVersion_UnrelatedChangeDoesNotUpgrade(t *testin
 	api, factories := newAAFixture(t)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: factories,
+		ProtoV6ProviderFactories: factories,
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile(aaDatabaseConfig),
@@ -314,7 +314,7 @@ func TestUnitActiveActiveDatabaseVersion_BackgroundUpgradeAfterPlanConverges(t *
 	api, factories := newAAFixture(t)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: factories,
+		ProtoV6ProviderFactories: factories,
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile(aaDatabaseConfig),
@@ -392,7 +392,7 @@ func TestUnitActiveActiveDatabase_GlobalPasswordLeftToAPIIsPlannedUnknown(t *tes
 	api, factories := newAAFixture(t)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: factories,
+		ProtoV6ProviderFactories: factories,
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile(aaDatabaseNoPasswordConfig),

@@ -99,7 +99,7 @@ func TestAgentMemoryAPIKeyTimeoutLifecycle(t *testing.T) {
 				return nil
 			}
 			resource.UnitTest(t, resource.TestCase{
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+				ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 				Steps: []resource.TestStep{
 					{
 						ConfigFile: config.StaticFile(scenario.initial),

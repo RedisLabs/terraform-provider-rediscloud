@@ -291,7 +291,7 @@ func TestAgentMemoryWriteOnlyCredentialsLifecycle(t *testing.T) {
 					Check:            check(firstCount+2, firstCount+1, modelTestSecrets[1], modelTestSecrets[3]),
 				},
 			)
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: steps})
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: steps})
 			mu.Lock()
 			if creates != expectedCreates || deletes != expectedCreates || exists {
 				t.Error("initial lifecycle did not clean up its store")
@@ -300,7 +300,7 @@ func TestAgentMemoryWriteOnlyCredentialsLifecycle(t *testing.T) {
 			exists = true
 			expectedDeletes = expectedCreates
 			mu.Unlock()
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{
 					ConfigFile: config.StaticFile("testdata/store_write_only.tf"),
 					ConfigVariables: config.Variables{
@@ -408,7 +408,7 @@ func TestAgentMemoryWriteOnlyCredentialsValidation(t *testing.T) {
 				prefix := testProviderConfig(t, "http://127.0.0.1:1")
 				cfg := unknownKeyConfig(block, "REPLACE_ME", "")
 				cfg = strings.Replace(cfg, "api_key=REPLACE_ME\n   api_key_version = 1", tc.attributes, 1)
-				resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{{Config: prefix + cfg, PlanOnly: true, ExpectError: regexp.MustCompile(tc.pattern)}}})
+				resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{{Config: prefix + cfg, PlanOnly: true, ExpectError: regexp.MustCompile(tc.pattern)}}})
 			})
 		}
 	}
@@ -430,7 +430,7 @@ func TestAgentMemoryWriteOnlyVersionUnknownInvalid(t *testing.T) {
 				cfg := unknownKeyConfig(block, `"FAKE-KNOWN"`, fmt.Sprintf(`resource "terraform_data" "version" { input = %s }`, tc.input))
 				cfg = strings.Replace(cfg, "api_key=\"FAKE-KNOWN\"\n   api_key_version = 1", "api_key=\"FAKE-KNOWN\"\n   api_key_version = "+tc.expression, 1)
 				resource.UnitTest(t, resource.TestCase{
-					ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+					ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 					Steps:                    []resource.TestStep{{Config: testProviderConfig(t, server.URL) + cfg, ExpectError: regexp.MustCompile("Invalid Attribute Combination|at least\\s+1")}},
 				})
 				if requests.Load() != 0 {

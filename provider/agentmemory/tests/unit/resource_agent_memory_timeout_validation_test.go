@@ -40,7 +40,7 @@ resource %q "example" {
 }
 `, resourceType, arguments, operation)
 				resource.UnitTest(t, resource.TestCase{
-					ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+					ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 					Steps:                    []resource.TestStep{{Config: config, PlanOnly: true, ExpectError: regexp.MustCompile(expected)}},
 				})
 				if requests.Load() != 0 {

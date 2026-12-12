@@ -64,7 +64,7 @@ func TestAgentMemoryDetectorCatalogueValidation(t *testing.T) {
 			if tc.wantError != "" {
 				step.ExpectError = regexp.MustCompile(tc.wantError)
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{step}})
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{step}})
 			if calls.Load() != 0 {
 				t.Fatal("planning reached API")
 			}
@@ -150,7 +150,7 @@ func TestAgentMemoryDetectorCatalogueLifecycle(t *testing.T) {
 					initial = "email"
 					updated = "phone"
 				}
-				resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+				resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 					{
 						ConfigFile:      config.StaticFile(fixture),
 						ConfigVariables: config.Variables{"value": config.StringVariable(initial)},
@@ -228,7 +228,7 @@ func TestAgentMemoryDetectorCatalogueCreateRejected(t *testing.T) {
 					expression = "tostring(terraform_data.value.output)"
 					dependency = `resource "terraform_data" "value" { input="rejected-detector" }`
 				}
-				resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{{Config: testProviderConfig(t, server.URL) + catalogueConfig(field, expression, dependency), ExpectError: regexp.MustCompile("Failed to create Agent Memory service")}}})
+				resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{{Config: testProviderConfig(t, server.URL) + catalogueConfig(field, expression, dependency), ExpectError: regexp.MustCompile("Failed to create Agent Memory service")}}})
 				if calls.Load() != 1 {
 					t.Fatalf("expected only the rejected create, got %d requests", calls.Load())
 				}

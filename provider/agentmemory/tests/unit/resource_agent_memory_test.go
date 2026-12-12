@@ -79,7 +79,7 @@ func TestAgentMemoryResource_mockedCreateReadDelete(t *testing.T) {
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/store_basic.tf"),
@@ -171,7 +171,7 @@ func TestAgentMemoryResource_mockedCreateWithAPIDefaults(t *testing.T) {
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/store_basic.tf"),
@@ -271,7 +271,7 @@ func TestAgentMemoryResource_mockedCreateWithAdvancedConfig(t *testing.T) {
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/store_advanced.tf"),
@@ -352,7 +352,7 @@ func TestAgentMemoryResource_mockedCreateWithModelConfig(t *testing.T) {
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/store_models.tf"),
@@ -446,7 +446,7 @@ func TestAgentMemoryResource_mockedUpdateAdvancedConfig(t *testing.T) {
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/store_advanced.tf"),
@@ -532,7 +532,7 @@ func TestAgentMemoryResource_mockedUpdateCustomMemoryTypeStrategy(t *testing.T) 
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/store_advanced.tf"),
@@ -619,7 +619,7 @@ func TestAgentMemoryResource_mockedAddCustomMemoryType(t *testing.T) {
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/store_advanced.tf"),
@@ -682,7 +682,7 @@ func TestAgentMemoryResource_plansCustomMemoryTypeRedefinition(t *testing.T) {
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/store_advanced.tf"),
@@ -740,7 +740,7 @@ func TestAgentMemoryResource_plansCustomMemoryTypeRemoval(t *testing.T) {
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/store_advanced.tf"),
@@ -828,7 +828,7 @@ func TestAgentMemoryResource_mockedUpdateDisablesAdvancedConfigWithStaleAPIChild
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/store_advanced.tf"),
@@ -921,7 +921,7 @@ func TestAgentMemoryResource_mockedUpdate(t *testing.T) {
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/store_basic.tf"),
@@ -1014,7 +1014,7 @@ func TestAgentMemoryResource_mockedUpdateModelConfig(t *testing.T) {
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/store_models.tf"),
@@ -1113,7 +1113,7 @@ func TestAgentMemoryResource_updateDoesNotReplaceDependentAPIKey(t *testing.T) {
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/store_with_api_key.tf"),
@@ -1172,7 +1172,7 @@ func TestAgentMemoryResource_mockedImport(t *testing.T) {
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/store_basic.tf"),
@@ -1215,7 +1215,7 @@ func TestAgentMemoryResource_mockedImportWithModelConfig(t *testing.T) {
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/store_models_without_credentials.tf"),
@@ -1267,7 +1267,7 @@ func TestAgentMemoryResource_mockedImportWithAdvancedConfig(t *testing.T) {
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/store_basic.tf"),
@@ -1318,7 +1318,7 @@ func TestAgentMemoryResource_rejectsIncompleteModelConfig(t *testing.T) {
 	testProviderConfig(t, "https://example.invalid")
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile:  config.StaticFile("testdata/store_llm_only.tf"),
@@ -1332,7 +1332,7 @@ func TestAgentMemoryResource_rejectsModelConfigWithoutLongTermTTL(t *testing.T) 
 	testProviderConfig(t, "https://example.invalid")
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile:  config.StaticFile("testdata/store_models_missing_ttl.tf"),
@@ -1346,7 +1346,7 @@ func TestAgentMemoryResource_rejectsBlankName(t *testing.T) {
 	testProviderConfig(t, "http://127.0.0.1:1")
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/store_basic.tf"),
@@ -1363,7 +1363,7 @@ func TestAgentMemoryResource_rejectsInvalidSummarizationThreshold(t *testing.T) 
 	testProviderConfig(t, "http://127.0.0.1:1")
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile:  config.StaticFile("testdata/invalid_summarization.tf"),
@@ -1377,7 +1377,7 @@ func TestAgentMemoryResource_rejectsInvalidDetectorConfiguration(t *testing.T) {
 	testProviderConfig(t, "http://127.0.0.1:1")
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile:         config.StaticFile("testdata/detector_empty_action.tf"),
@@ -1396,7 +1396,7 @@ func TestAgentMemoryResource_rejectsDuplicateCustomMemoryTypeNames(t *testing.T)
 	testProviderConfig(t, "http://127.0.0.1:1")
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile:  config.StaticFile("testdata/store_duplicate_types.tf"),
@@ -1442,7 +1442,7 @@ func TestAgentMemoryResource_deleteSucceedsWhenStoreAlreadyMissing(t *testing.T)
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/store_basic.tf"),
@@ -1502,7 +1502,7 @@ func TestAgentMemoryResource_removesStateWhenStoreNotFound(t *testing.T) {
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/store_basic.tf"),
@@ -1555,7 +1555,7 @@ func TestAgentMemoryAPIKeyResource_mockedCreateReadDelete(t *testing.T) {
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/api_key.tf"),
@@ -1603,7 +1603,7 @@ func TestAgentMemoryAPIKeyResource_mockedImport(t *testing.T) {
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/api_key.tf"),
@@ -1632,7 +1632,7 @@ func TestAgentMemoryAPIKeyResource_rejectsInvalidImportID(t *testing.T) {
 	testProviderConfig(t, "http://127.0.0.1:1")
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/api_key.tf"),
@@ -1653,7 +1653,7 @@ func TestAgentMemoryAPIKeyResource_rejectsInvalidStoreIDAndName(t *testing.T) {
 	testProviderConfig(t, "http://127.0.0.1:1")
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/api_key.tf"),
@@ -1699,7 +1699,7 @@ func TestAgentMemoryAPIKeyResource_deleteSucceedsWhenKeyAlreadyMissing(t *testin
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/api_key.tf"),
@@ -1751,7 +1751,7 @@ func TestAgentMemoryAPIKeyResource_removesStateWhenKeyNotFound(t *testing.T) {
 	testProviderConfig(t, server.URL)
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/api_key.tf"),

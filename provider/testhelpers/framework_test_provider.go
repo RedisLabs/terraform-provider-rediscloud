@@ -8,7 +8,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 )
 
 // FrameworkTestProviderTypeName is the provider type name for the throwaway plugin-framework
@@ -46,15 +46,15 @@ func (p *frameworkTestProvider) DataSources(_ context.Context) []func() datasour
 	return nil
 }
 
-// FrameworkProviderFactories builds a ProtoV5ProviderFactories map serving a throwaway plugin-framework
+// FrameworkProviderFactories builds a ProtoV6ProviderFactories map serving a throwaway plugin-framework
 // provider (type name "test") that exposes only the given resources, each handed providerData in its
 // Configure. Use it to unit-test resource behaviour — plan modifiers, CRUD, guards — via
 // resource.UnitTest, with no real provider wiring: pass a *client.ApiClient built by NewAPIClient to
 // drive real resources against an in-memory API. A fresh map is returned on each call to avoid cross-test
 // mutation.
-func FrameworkProviderFactories(providerData any, resources ...func() resource.Resource) map[string]func() (tfprotov5.ProviderServer, error) {
-	return map[string]func() (tfprotov5.ProviderServer, error){
-		FrameworkTestProviderTypeName: providerserver.NewProtocol5WithError(&frameworkTestProvider{
+func FrameworkProviderFactories(providerData any, resources ...func() resource.Resource) map[string]func() (tfprotov6.ProviderServer, error) {
+	return map[string]func() (tfprotov6.ProviderServer, error){
+		FrameworkTestProviderTypeName: providerserver.NewProtocol6WithError(&frameworkTestProvider{
 			resources:    resources,
 			providerData: providerData,
 		}),

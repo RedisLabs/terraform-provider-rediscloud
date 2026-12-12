@@ -30,7 +30,7 @@ func TestDataSourceRedisCloudAclRole_emptyName(t *testing.T) {
 
 	const dataSourceName = "data.rediscloud_acl_role.test"
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				Config: `

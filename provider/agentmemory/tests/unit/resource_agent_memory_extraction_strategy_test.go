@@ -69,7 +69,7 @@ func TestAgentMemoryExtractionStrategyLifecycle(t *testing.T) {
 	testProviderConfig(t, server.URL)
 	const address = "rediscloud_agent_memory.example"
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("testdata/lifecycle/stores/store_extraction_strategy.tf"),
@@ -150,7 +150,7 @@ func TestAgentMemoryExtractionStrategyEmptyStringReachesAPI(t *testing.T) {
 	}))
 	defer server.Close()
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{{
 			Config: testProviderConfig(t, server.URL) + `
 resource "rediscloud_agent_memory" "example" {

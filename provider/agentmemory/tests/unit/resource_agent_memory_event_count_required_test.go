@@ -73,7 +73,7 @@ func TestAgentMemoryEventCountRequiredFields(t *testing.T) {
 			if c.errorPattern != "" {
 				step.ExpectError = regexp.MustCompile(c.errorPattern)
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{step}})
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{step}})
 		})
 	}
 }
@@ -260,7 +260,7 @@ func TestAgentMemoryEventCountRequiredLifecycle(t *testing.T) {
 					PlanOnly: true,
 				})
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: steps})
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: steps})
 		})
 	}
 }

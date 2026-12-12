@@ -4,7 +4,7 @@ import (
 	"flag"
 	"log"
 
-	"github.com/hashicorp/terraform-plugin-go/tfprotov5/tf5server"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6/tf6server"
 
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider"
 )
@@ -30,16 +30,16 @@ func main() {
 		log.Fatal(err)
 	}
 
-	var serveOpts []tf5server.ServeOpt
+	var serveOpts []tf6server.ServeOpt
 
 	// Prevent logger from prepending date/time to logs, which breaks log-level parsing/filtering
 	log.SetFlags(0)
 
 	if debugMode {
-		serveOpts = append(serveOpts, tf5server.WithManagedDebug())
+		serveOpts = append(serveOpts, tf6server.WithManagedDebug())
 	}
 
-	err = tf5server.Serve("RedisLabs/rediscloud", muxServer, serveOpts...)
+	err = tf6server.Serve("RedisLabs/rediscloud", muxServer, serveOpts...)
 	if err != nil {
 		log.Fatal(err)
 	}

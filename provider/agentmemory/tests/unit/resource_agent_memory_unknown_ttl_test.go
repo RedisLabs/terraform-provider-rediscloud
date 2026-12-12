@@ -76,7 +76,7 @@ func TestAgentMemoryUnknownLongTermTTLValidation(t *testing.T) {
 				if pattern != "" {
 					step.ExpectError = regexp.MustCompile(pattern)
 				}
-				resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{step}})
+				resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{step}})
 			})
 		}
 	}
@@ -125,7 +125,7 @@ func TestAgentMemoryUnknownLongTermTTLResolvesInvalid(t *testing.T) {
 				}
 			}()
 			config := testProviderConfig(t, server.URL) + unknownTTLConfig(c.expression, fmt.Sprintf(`resource "terraform_data" "ttl" { input=%s }`, c.input), true)
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{Config: config, PlanOnly: true, ExpectNonEmptyPlan: true},
 				{Config: config, ExpectError: regexp.MustCompile(c.errorPattern)},
 			}})
@@ -215,7 +215,7 @@ func TestAgentMemoryUnknownLongTermTTLLifecycle(t *testing.T) {
 	testProviderConfig(t, server.URL)
 	// On update, omission must retain the known TTL rather than become a missing-create error.
 
-	resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 		{
 			ConfigFile:      config.StaticFile("testdata/lifecycle/stores/store_deferred_long_ttl.tf"),
 			ConfigVariables: config.Variables{"ttl": config.IntegerVariable(86400)},

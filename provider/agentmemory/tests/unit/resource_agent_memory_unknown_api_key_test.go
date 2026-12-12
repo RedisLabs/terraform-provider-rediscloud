@@ -85,7 +85,7 @@ func TestAgentMemoryModelAPIKeyValidation(t *testing.T) {
 				if test.invalid {
 					step.ExpectError = regexp.MustCompile("Missing Agent Memory (model|write-only) API key|Invalid Attribute Combination")
 				}
-				resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{step}})
+				resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{step}})
 			})
 		}
 	}
@@ -113,7 +113,7 @@ func TestAgentMemoryModelAPIKeyUnknownResolvesInvalid(t *testing.T) {
 				}()
 				prefix := testProviderConfig(t, server.URL)
 				config := prefix + unknownKeyConfig(block, test.expression, fmt.Sprintf(`resource "terraform_data" "key" { input=%s }`, test.input))
-				resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+				resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 					{Config: config, PlanOnly: true, ExpectNonEmptyPlan: true},
 					{Config: config, ExpectError: regexp.MustCompile("Missing Agent Memory (model|write-only) API key|Invalid Attribute Combination")},
 				}})
@@ -212,7 +212,7 @@ func TestAgentMemoryModelAPIKeyUnknownCreateAndUpdate(t *testing.T) {
 				}
 			}()
 			testProviderConfig(t, server.URL)
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{
 					ConfigFile: config.StaticFile("testdata/lifecycle/models/model_deferred_key_" + block + ".tf"),
 					ConfigVariables: config.Variables{

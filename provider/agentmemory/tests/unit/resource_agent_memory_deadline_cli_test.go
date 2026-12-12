@@ -75,7 +75,7 @@ func TestAgentMemoryTerraformLifecycleBoundsRequests(t *testing.T) {
 				check = resource.ComposeTestCheckFunc(check, resource.TestCheckResourceAttr("rediscloud_agent_memory.example", "timeouts.0.create", "7m"))
 			}
 			resource.UnitTest(t, resource.TestCase{
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+				ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 				Steps: []resource.TestStep{
 					{
 						ConfigFile: config.StaticFile("testdata/store_timeouts.tf"),

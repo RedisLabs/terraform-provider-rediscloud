@@ -36,7 +36,7 @@ func TestAccRedisCloudProSubscription_CMK(t *testing.T) {
 			{
 				// Step 1: Create subscription with CMK enabled (enters encryption_key_pending state)
 				// Also creates GCP KMS key and grants IAM permissions to the Redis service account
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+				ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 				ConfigFile:               config.StaticFile("./testdata/cmk_step1.tf"),
 				ConfigVariables: config.Variables{
 					"team":           config.StringVariable(resourceTags.Team),
@@ -70,7 +70,7 @@ func TestAccRedisCloudProSubscription_CMK(t *testing.T) {
 			{
 				// Step 2: Add CMK blocks to activate encryption
 				// This triggers the UpdateCmk code path which should also clean up creation plan databases
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+				ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 				ConfigFile:               config.StaticFile("./testdata/cmk_step2.tf"),
 				ConfigVariables: config.Variables{
 					"team":           config.StringVariable(resourceTags.Team),
@@ -115,7 +115,7 @@ func TestAccRedisCloudProSubscription_CMK(t *testing.T) {
 			},
 			{
 				// Step 3: change only the grace period, retaining the configured keys.
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+				ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 				ConfigFile:               config.StaticFile("./testdata/cmk_step2.tf"),
 				ConfigVariables: config.Variables{
 					"team":           config.StringVariable(resourceTags.Team),
