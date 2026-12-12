@@ -8,6 +8,8 @@
 - After a delete task completes, both PrivateLink resources now verify absence through the PrivateLink API before clearing Terraform state. If verification fails or times out, the resource remains in state so `terraform destroy` can be retried instead of losing track of an incomplete deletion.
 - The `rediscloud_active_active_private_link` data source now populates `principals` and retains the configured subscription and region IDs when reading API responses, including responses that omit those IDs.
 - `rediscloud_subscription`: changing `multiple_availability_zones` or the deployment `region` after provisioning now requires subscription replacement because the API cannot apply these changes in place. Review the replacement plan before applying it, since dependent database resources may also be replaced and lose their data. Make sure `creation_plan` is present to create the replacement subscription.
+- `rediscloud_subscription_database` selects a compatible hashing mode when creating a database with `hashing_policy`, preventing `DATABASE_SHARDING_TYPE_IS_IMMUTABLE` when the account defaults to Redis OSS hashing. Explicitly configured built-in regex rules are retained in state to prevent recurring differences.
+- `rediscloud_subscription_database` omits hashing rules from unrelated updates so that cached policy state is not reapplied when another database setting changes. Hashing policy updates use Terraform's planned rules, preserving individual rules excluded through `lifecycle.ignore_changes`.
 - `rediscloud_essentials_database` now waits through the `active-upgrade-pending` and `bdb-update-pending` statuses, as `rediscloud_subscription_database` already does. Changing `redis_version` no longer fails with `unexpected state 'active-upgrade-pending', wanted target 'active'`.
 - `rediscloud_active_active_transit_gateway_attachment` and `rediscloud_active_active_transit_gateway_route` reads now wait for their configured Transit Gateway attachment to appear. All resources are expected to be managed exclusively through Terraform, so a missing attachment is treated as a read failure rather than an out-of-band deletion that removes the resource from Terraform state. Temporarily empty or incomplete API responses continue polling; if the attachment remains absent, the read returns an error after the configured read timeout.
 
@@ -19,7 +21,7 @@
 - Added agent guidance for readable fake API tests, deletion verification, explicit dependencies for verification data sources in Terraform tests, and AA PrivateLink region/AZ selection.
 - Raised the Go toolchain to 1.26.12 and `golang.org/x/net` to 0.64.0 to fix GO-2026-7037, GO-2026-7039, GO-2026-7049, GO-2026-7051, and GO-2026-7052 in HTTP and multipart handling.
 - Raised the Go toolchain to 1.26.11 to pick up the fix for GO-2026-6859 in `net/http`.
-- Upgraded `rediscloud-go-api` from 0.53.0 to 0.54.0. GET requests to the API are now retried on connection resets and Cloudflare 520-524 responses, which made acceptance tests flaky.
+- Upgraded `rediscloud-go-api` from 0.53.0 to 0.56.0. GET requests to the API are now retried on connection resets and Cloudflare 520-524 responses, which made acceptance tests flaky.
 - Migrated `rediscloud_acl_role` data source from Terraform SDK v2 to the Terraform Plugin Framework with no schema changes.
 
 ## 2.20.0 (4th November 2026)
