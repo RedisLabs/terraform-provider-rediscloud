@@ -40,11 +40,14 @@ func TestRemovingLastDetectorsPreservesConfiguredToggle(t *testing.T) {
 				current["state"] = ready
 				assert.NoError(t, json.NewEncoder(w).Encode(current))
 			})
-			values := map[string]attr.Value{"id": types.StringValue(id), "name": types.StringValue(name), "database_id": types.StringValue("db-1"), "exclusions_enabled": types.BoolValue(true)}
+			// Both detector lists are configured as empty, which clears the stored selection.
+			builtInEnabled, customEnabled := types.BoolNull(), types.BoolNull()
 			if !configuredToggle {
-				values["built_in_detectors_enabled"] = types.BoolValue(false)
-				values["custom_detectors_enabled"] = types.BoolValue(false)
+				builtInEnabled, customEnabled = types.BoolValue(false), types.BoolValue(false)
 			}
+			values := map[string]attr.Value{"id": types.StringValue(id), "name": types.StringValue(name), "database_id": types.StringValue("db-1"),
+				"exclusions": exclusionsObject(types.BoolValue(true), types.ObjectNull(semanticAttrTypes),
+					builtInDetectorsObject(builtInEnabled, types.SetValueMust(builtInDetectorElementType, nil)), customDetectorsObject(customEnabled, types.SetValueMust(customDetectorElementType, nil)))}
 			config, plan := objects(t, r, values)
 			state := modelState(t, r, &previous)
 			response := resource.UpdateResponse{State: state}

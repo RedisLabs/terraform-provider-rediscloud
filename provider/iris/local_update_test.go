@@ -16,7 +16,7 @@ import (
 func TestStoreLocalUpdatesDoNotCallAPI(t *testing.T) {
 	ctx := context.Background()
 	r := testResource(t, "iris_agent_memory", func(http.ResponseWriter, *http.Request) { t.Error("local update called the API") })
-	previous := AgentMemoryModel{Timeouts: nullTimeouts(), Summarization: types.ObjectNull(summarizationAttrTypes), Ownership: types.ObjectNull(ownershipAttrTypes), Name: types.StringValue("store"), DatabaseID: types.StringValue("db-1"), ID: types.StringValue("store-1"), FlushOnDelete: types.BoolValue(false), Endpoints: types.SetNull(endpointElementType), CustomMemoryTypes: types.SetNull(customMemoryTypeElementType), BuiltInDetectors: types.SetNull(builtInDetectorElementType), CustomDetectors: types.SetNull(customDetectorElementType)}
+	previous := AgentMemoryModel{Timeouts: nullTimeouts(), Summarization: types.ObjectNull(summarizationAttrTypes), Ownership: types.ObjectNull(ownershipAttrTypes), Name: types.StringValue("store"), DatabaseID: types.StringValue("db-1"), ID: types.StringValue("store-1"), FlushOnDelete: types.BoolValue(false), Endpoints: types.SetNull(endpointElementType), CustomMemoryTypes: types.SetNull(customMemoryTypeElementType), Exclusions: types.ObjectNull(exclusionsAttrTypes)}
 	for _, flush := range []bool{false, true} {
 		config, plan := objects(t, r, map[string]attr.Value{"name": previous.Name, "database_id": previous.DatabaseID, "flush_on_delete": types.BoolValue(flush)})
 		state := modelState(t, r, &previous)

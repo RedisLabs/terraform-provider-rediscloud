@@ -87,41 +87,8 @@ func (m *AgentMemoryModel) setModelSelectionsFromAPI(long *longTermMemoryConfig)
 }
 
 func (m *AgentMemoryModel) setExclusionsFromAPI(ctx context.Context, exclusions *memoryExclusions) diag.Diagnostics {
-	if exclusions == nil {
-		exclusions = &memoryExclusions{}
-	}
-	semantic := exclusions.Semantic
-	if semantic == nil {
-		semantic = &memorySemanticExclusions{}
-	}
-	builtIn := exclusions.BuiltInDetectors
-	if builtIn == nil {
-		builtIn = &memoryBuiltInDetectors{}
-	}
-	custom := exclusions.CustomDetectors
-	if custom == nil {
-		custom = &memoryCustomDetectors{}
-	}
-	m.ExclusionsEnabled = types.BoolPointerValue(exclusions.Enabled)
-	m.SemanticExclusionsEnabled = types.BoolPointerValue(semantic.Enabled)
-	m.SemanticExclusionsPrompt = types.StringPointerValue(semantic.Prompt)
-	m.BuiltInDetectorsEnabled = types.BoolPointerValue(builtIn.Enabled)
-	m.CustomDetectorsEnabled = types.BoolPointerValue(custom.Enabled)
 	var diagnostics diag.Diagnostics
-	builtModels := make([]BuiltInDetectorModel, 0, len(builtIn.Detectors))
-	for _, v := range builtIn.Detectors {
-		builtModels = append(builtModels, BuiltInDetectorModel{ID: types.StringValue(v.ID), Enabled: types.BoolValue(v.Enabled), Action: types.StringPointerValue(v.Action)})
-	}
-	builtValue, d := types.SetValueFrom(ctx, builtInDetectorElementType, builtModels)
-	diagnostics.Append(d...)
-	m.BuiltInDetectors = builtValue
-	customModels := make([]CustomDetectorModel, 0, len(custom.Detectors))
-	for _, v := range custom.Detectors {
-		customModels = append(customModels, CustomDetectorModel{Name: types.StringValue(v.Name), Enabled: types.BoolValue(v.Enabled), Action: types.StringPointerValue(v.Action), Pattern: types.StringValue(v.Matcher.Regex.Pattern)})
-	}
-	customValue, d := types.SetValueFrom(ctx, customDetectorElementType, customModels)
-	diagnostics.Append(d...)
-	m.CustomDetectors = customValue
+	m.Exclusions, diagnostics = exclusionsFromAPI(ctx, exclusions)
 	return diagnostics
 }
 

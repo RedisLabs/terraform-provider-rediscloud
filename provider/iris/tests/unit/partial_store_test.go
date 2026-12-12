@@ -38,24 +38,24 @@ func TestIrisStorePartialSettingsPreserveOmittedValues(t *testing.T) {
 		{"summary_threshold", "summarization.event_count.threshold", "200"},
 		{"summary_retain", "summarization.event_count.retain_count", "0"},
 		{"summary_trigger", "summarization.trigger_strategy", "EVENT_COUNT"},
-		{"semantic_enabled", "semantic_exclusions_enabled", "false"},
-		{"semantic_prompt", "semantic_exclusions_prompt", "new prompt"},
-		{"built_in_enabled", "built_in_detectors_enabled", "false"},
-		{"custom_enabled", "custom_detectors_enabled", "false"},
-		{"detector_action", "built_in_detector.0.action", "REDACT"},
+		{"semantic_enabled", "exclusions.semantic.enabled", "false"},
+		{"semantic_prompt", "exclusions.semantic.prompt", "new prompt"},
+		{"built_in_enabled", "exclusions.built_in_detectors.enabled", "false"},
+		{"custom_enabled", "exclusions.custom_detectors.enabled", "false"},
+		{"detector_action", "exclusions.built_in_detectors.detectors.*.action", "REDACT"},
 	} {
 		t.Run(tc.edit, func(t *testing.T) {
 			f, server := newFixture(t)
 			const address = "rediscloud_iris_agent_memory.store"
 			expected := map[string]string{
-				"exclusions_enabled": "true", "summarization.enabled": "true", "summarization.trigger_strategy": "EVENT_COUNT",
+				"exclusions.enabled": "true", "summarization.enabled": "true", "summarization.trigger_strategy": "EVENT_COUNT",
 				"summarization.event_count.threshold": "100", "summarization.event_count.retain_count": "10",
-				"semantic_exclusions_enabled": "true", "semantic_exclusions_prompt": "private data",
-				"built_in_detectors_enabled": "true", "custom_detectors_enabled": "true",
+				"exclusions.semantic.enabled": "true", "exclusions.semantic.prompt": "private data",
+				"exclusions.built_in_detectors.enabled": "true", "exclusions.custom_detectors.enabled": "true",
 			}
 			var checks []resource.TestCheckFunc
 			if tc.edit == "detector_action" {
-				checks = append(checks, resource.TestCheckTypeSetElemNestedAttrs(address, "built_in_detector.*", map[string]string{"id": "email", "action": tc.value}))
+				checks = append(checks, resource.TestCheckTypeSetElemNestedAttrs(address, "exclusions.built_in_detectors.detectors.*", map[string]string{"id": "email", "action": tc.value}))
 			} else {
 				expected[tc.attribute] = tc.value
 			}

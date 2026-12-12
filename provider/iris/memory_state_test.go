@@ -28,7 +28,7 @@ func TestFailedMemoryMutationReadPreservesPlannedDetectors(t *testing.T) {
 			})
 			detectors, d := types.SetValueFrom(ctx, builtInDetectorElementType, []BuiltInDetectorModel{{ID: types.StringValue("email"), Enabled: types.BoolValue(true)}})
 			require.False(t, d.HasError())
-			config, plan := objects(t, r, map[string]attr.Value{"name": types.StringValue("after"), "database_id": types.StringValue("db-1"), "built_in_detector": detectors})
+			config, plan := objects(t, r, map[string]attr.Value{"name": types.StringValue("after"), "database_id": types.StringValue("db-1"), "exclusions": exclusionsObject(types.BoolValue(true), types.ObjectNull(semanticAttrTypes), builtInDetectorsObject(types.BoolValue(true), detectors), types.ObjectNull(customDetectorsAttrTypes))})
 			var state tfsdk.State
 			if operation == "create" {
 				resp := resource.CreateResponse{State: tfsdk.State{Schema: resourceSchema(r)}}
@@ -52,7 +52,7 @@ func TestFailedMemoryMutationReadPreservesPlannedDetectors(t *testing.T) {
 			require.False(t, state.Get(ctx, &saved).HasError())
 			require.Equal(t, "store-1", saved.ID.ValueString())
 			require.Equal(t, "after", saved.Name.ValueString())
-			require.True(t, saved.BuiltInDetectors.Equal(detectors), saved.BuiltInDetectors)
+			require.True(t, exclusionsValuesOf(saved.Exclusions).BuiltIn.Equal(detectors), saved.Exclusions)
 		})
 	}
 }
@@ -68,9 +68,10 @@ func TestMemoryStateFullReadClearsMissingSettingsAndPreservesLocalState(t *testi
 	m := AgentMemoryModel{Timeouts: nullTimeouts(),
 		ID: types.StringValue("store-1"), Name: types.StringValue("store"), DatabaseID: types.StringValue("db-1"),
 		LLMProvider: types.StringValue("openai"), LLMModel: types.StringValue("gpt-4o-mini"), LLMAPIKeyVersion: types.Int64Value(2),
-		Summarization:            summarizationObject(types.BoolValue(true), types.StringNull(), eventCountObject(types.Int64Value(100), types.Int64Null())),
-		SemanticExclusionsPrompt: types.StringValue("private data"), FailureMessage: types.StringValue("old failure"),
-		FlushOnDelete: types.BoolValue(true), CustomMemoryTypes: inline, BuiltInDetectors: detectors,
+		Summarization:  summarizationObject(types.BoolValue(true), types.StringNull(), eventCountObject(types.Int64Value(100), types.Int64Null())),
+		Exclusions:     exclusionsObject(types.BoolNull(), semanticObject(types.BoolNull(), types.StringValue("private data")), builtInDetectorsObject(types.BoolNull(), detectors), types.ObjectNull(customDetectorsAttrTypes)),
+		FailureMessage: types.StringValue("old failure"),
+		FlushOnDelete:  types.BoolValue(true), CustomMemoryTypes: inline,
 	}
 	status := "READY"
 	d = m.setFromAPI(ctx, &agentMemoryResponse{State: &status})
@@ -81,10 +82,8 @@ func TestMemoryStateFullReadClearsMissingSettingsAndPreservesLocalState(t *testi
 	require.True(t, m.LLMProvider.IsNull())
 	require.True(t, m.LLMModel.IsNull())
 	require.True(t, m.Summarization.IsNull())
-	require.True(t, m.SemanticExclusionsPrompt.IsNull())
+	require.True(t, m.Exclusions.IsNull())
 	require.True(t, m.FailureMessage.IsNull())
-	require.Empty(t, m.BuiltInDetectors.Elements())
-	require.Empty(t, m.CustomDetectors.Elements())
 	require.Empty(t, m.Endpoints.Elements())
 	require.True(t, inline.Equal(m.CustomMemoryTypes), "GET cannot recover inline create-only types")
 	require.Equal(t, types.Int64Value(2), m.LLMAPIKeyVersion)

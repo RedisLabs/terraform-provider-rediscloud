@@ -22,27 +22,27 @@ resource "rediscloud_iris_identity_api_key" "key" {
   }
 }
 resource "rediscloud_iris_agent_memory" "store" {
-  count                      = var.kind == "store" ? 1 : 0
-  name                       = "set-store"
-  database_id                = "db-1"
-  exclusions_enabled         = true
-  built_in_detectors_enabled = true
-  custom_detectors_enabled   = true
-  dynamic "built_in_detector" {
-    for_each = var.items
-    content {
-      id      = built_in_detector.value
+  count       = var.kind == "store" ? 1 : 0
+  name        = "set-store"
+  database_id = "db-1"
+  exclusions = {
+    enabled = true
+    built_in_detectors = {
       enabled = true
-      action  = built_in_detector.value == "first" && var.detector_action != "" ? var.detector_action : null
+      detectors = [for item in var.items : {
+        id      = item
+        enabled = true
+        action  = item == "first" && var.detector_action != "" ? var.detector_action : null
+      }]
     }
-  }
-  dynamic "custom_detector" {
-    for_each = var.items
-    content {
-      name    = custom_detector.value
+    custom_detectors = {
       enabled = true
-      action  = custom_detector.value == "first" && var.detector_action != "" ? var.detector_action : null
-      pattern = "secret[0-9]+"
+      detectors = [for item in var.items : {
+        name    = item
+        enabled = true
+        action  = item == "first" && var.detector_action != "" ? var.detector_action : null
+        pattern = "secret[0-9]+"
+      }]
     }
   }
 }

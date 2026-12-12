@@ -11,10 +11,10 @@ import (
 
 func TestMemoryPatchPreservesUnconfiguredGroupSettings(t *testing.T) {
 	previous := AgentMemoryModel{Timeouts: nullTimeouts(),
-		Name:              types.StringValue("store"),
-		Summarization:     summarizationObject(types.BoolValue(true), types.StringValue("EVENT_COUNT"), eventCountObject(types.Int64Value(100), types.Int64Value(10))),
-		ExclusionsEnabled: types.BoolValue(true), SemanticExclusionsEnabled: types.BoolValue(true), SemanticExclusionsPrompt: types.StringValue("old prompt"),
-		BuiltInDetectors: types.SetValueMust(builtInDetectorElementType, nil), CustomDetectors: types.SetValueMust(customDetectorElementType, nil),
+		Name:          types.StringValue("store"),
+		Summarization: summarizationObject(types.BoolValue(true), types.StringValue("EVENT_COUNT"), eventCountObject(types.Int64Value(100), types.Int64Value(10))),
+		Exclusions: exclusionsObject(types.BoolValue(true), semanticObject(types.BoolValue(true), types.StringValue("old prompt")),
+			builtInDetectorsObject(types.BoolNull(), types.SetValueMust(builtInDetectorElementType, nil)), customDetectorsObject(types.BoolNull(), types.SetValueMust(customDetectorElementType, nil))),
 	}
 	for _, tc := range []struct {
 		name string
@@ -28,17 +28,19 @@ func TestMemoryPatchPreservesUnconfiguredGroupSettings(t *testing.T) {
 		{"zero retained count", func(m *AgentMemoryModel) {
 			m.Summarization = summarizationObject(types.BoolUnknown(), types.StringUnknown(), eventCountObject(types.Int64Unknown(), types.Int64Value(0)))
 		}, `{"summarization":{"enabled":true,"triggerStrategy":"EVENT_COUNT","eventCount":{"threshold":100,"retainCount":0}}}`},
-		{"semantic prompt", func(m *AgentMemoryModel) { m.SemanticExclusionsPrompt = types.StringValue("new prompt") }, `{"longTermMemoryExclusions":{"enabled":true,"semantic":{"enabled":true,"prompt":"new prompt"}}}`},
-		{"disable exclusions", func(m *AgentMemoryModel) { m.ExclusionsEnabled = types.BoolValue(false) }, `{"longTermMemoryExclusions":{"enabled":false}}`},
+		{"semantic prompt", func(m *AgentMemoryModel) {
+			m.Exclusions = exclusionsObject(types.BoolUnknown(), semanticObject(types.BoolUnknown(), types.StringValue("new prompt")), types.ObjectUnknown(builtInDetectorsAttrTypes), types.ObjectUnknown(customDetectorsAttrTypes))
+		}, `{"longTermMemoryExclusions":{"enabled":true,"semantic":{"enabled":true,"prompt":"new prompt"}}}`},
+		{"disable exclusions", func(m *AgentMemoryModel) {
+			m.Exclusions = exclusionsObject(types.BoolValue(false), types.ObjectUnknown(semanticAttrTypes), types.ObjectUnknown(builtInDetectorsAttrTypes), types.ObjectUnknown(customDetectorsAttrTypes))
+		}, `{"longTermMemoryExclusions":{"enabled":false}}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			plan := previous
 			// Optional+Computed settings omitted from HCL can be unknown during
 			// an update. They must neither trigger writes nor reset sibling fields.
 			plan.Summarization = types.ObjectUnknown(summarizationAttrTypes)
-			plan.ExclusionsEnabled = types.BoolUnknown()
-			plan.SemanticExclusionsEnabled = types.BoolUnknown()
-			plan.SemanticExclusionsPrompt = types.StringUnknown()
+			plan.Exclusions = types.ObjectUnknown(exclusionsAttrTypes)
 			tc.edit(&plan)
 			body, d := plan.apiPatch(context.Background(), AgentMemoryModel{Timeouts: nullTimeouts()}, previous)
 			require.False(t, d.HasError(), d)

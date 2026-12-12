@@ -26,10 +26,10 @@ func TestStoreGroupsRequireExplicitCreationFlags(t *testing.T) {
 		{"summary_threshold", map[string]attr.Value{"summarization": summarizationObject(types.BoolNull(), types.StringNull(), eventCountObject(types.Int64Value(100), types.Int64Null()))}},
 		{"summary_trigger", map[string]attr.Value{"summarization": summarizationObject(types.BoolNull(), types.StringValue("EVENT_COUNT"), types.ObjectNull(eventCountAttrTypes))}},
 		{"summary_incomplete", map[string]attr.Value{"summarization": summarizationObject(types.BoolValue(true), types.StringNull(), types.ObjectNull(eventCountAttrTypes))}},
-		{"semantic_prompt", map[string]attr.Value{"semantic_exclusions_prompt": types.StringValue("private data")}},
-		{"built_in_detectors", map[string]attr.Value{"built_in_detector": builtIn}},
-		{"custom_detectors", map[string]attr.Value{"custom_detector": custom}},
-		{"child_group", map[string]attr.Value{"custom_detectors_enabled": types.BoolValue(false)}},
+		{"semantic_prompt", map[string]attr.Value{"exclusions": exclusionsObject(types.BoolNull(), semanticObject(types.BoolNull(), types.StringValue("private data")), types.ObjectNull(builtInDetectorsAttrTypes), types.ObjectNull(customDetectorsAttrTypes))}},
+		{"built_in_detectors", map[string]attr.Value{"exclusions": exclusionsObject(types.BoolNull(), types.ObjectNull(semanticAttrTypes), builtInDetectorsObject(types.BoolNull(), builtIn), types.ObjectNull(customDetectorsAttrTypes))}},
+		{"custom_detectors", map[string]attr.Value{"exclusions": exclusionsObject(types.BoolNull(), types.ObjectNull(semanticAttrTypes), types.ObjectNull(builtInDetectorsAttrTypes), customDetectorsObject(types.BoolNull(), custom))}},
+		{"child_group", map[string]attr.Value{"exclusions": exclusionsObject(types.BoolNull(), types.ObjectNull(semanticAttrTypes), types.ObjectNull(builtInDetectorsAttrTypes), customDetectorsObject(types.BoolValue(false), types.SetNull(customDetectorElementType)))}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			config, plan := objects(t, r, tc.values)
@@ -39,8 +39,9 @@ func TestStoreGroupsRequireExplicitCreationFlags(t *testing.T) {
 			require.True(t, resp.Diagnostics.HasError(), "missing creation flags must fail during planning")
 			for _, enabled := range []bool{true, false} {
 				previous, _ := objects(t, r, map[string]attr.Value{
-					"summarization":      summarizationObject(types.BoolValue(enabled), types.StringValue("EVENT_COUNT"), eventCountObject(types.Int64Value(100), types.Int64Null())),
-					"exclusions_enabled": types.BoolValue(enabled), "semantic_exclusions_enabled": types.BoolValue(enabled), "built_in_detectors_enabled": types.BoolValue(enabled), "custom_detectors_enabled": types.BoolValue(enabled),
+					"summarization": summarizationObject(types.BoolValue(enabled), types.StringValue("EVENT_COUNT"), eventCountObject(types.Int64Value(100), types.Int64Null())),
+					"exclusions": exclusionsObject(types.BoolValue(enabled), semanticObject(types.BoolValue(enabled), types.StringNull()),
+						builtInDetectorsObject(types.BoolValue(enabled), types.SetNull(builtInDetectorElementType)), customDetectorsObject(types.BoolValue(enabled), types.SetNull(customDetectorElementType))),
 				})
 				resp = resource.ModifyPlanResponse{Plan: plan}
 				r.ModifyPlan(ctx, resource.ModifyPlanRequest{Config: config, Plan: plan, State: tfsdk.State(previous)}, &resp)
@@ -56,7 +57,7 @@ func TestStoreGroupsRequireExplicitCreationFlags(t *testing.T) {
 	require.False(t, resp.Diagnostics.HasError(), resp.Diagnostics)
 	// Explicitly configuring inactive groups is legitimate, as are unknown flags.
 	for _, flag := range []types.Bool{types.BoolValue(false), types.BoolUnknown()} {
-		config, plan := objects(t, r, map[string]attr.Value{"built_in_detector": builtIn, "built_in_detectors_enabled": flag, "exclusions_enabled": flag})
+		config, plan := objects(t, r, map[string]attr.Value{"exclusions": exclusionsObject(flag, types.ObjectNull(semanticAttrTypes), builtInDetectorsObject(flag, builtIn), types.ObjectNull(customDetectorsAttrTypes))})
 		resp := resource.ModifyPlanResponse{Plan: plan}
 		r.ModifyPlan(ctx, resource.ModifyPlanRequest{Config: config, Plan: plan, State: tfsdk.State{Raw: tftypes.NewValue(config.Schema.Type().TerraformType(ctx), nil), Schema: config.Schema}}, &resp)
 		require.False(t, resp.Diagnostics.HasError(), resp.Diagnostics)

@@ -21,15 +21,16 @@ resource "rediscloud_iris_agent_memory" "store" {
       type        = "FUTURE_FIELD_TYPE"
     }
   }
-  exclusions_enabled       = true
-  custom_detectors_enabled = true
-  dynamic "custom_detector" {
-    for_each = range(40)
-    content {
-      name    = "detector_${custom_detector.key}"
+  exclusions = {
+    enabled = true
+    custom_detectors = {
       enabled = true
-      action  = "FUTURE_ACTION"
-      pattern = "pattern[0-9]+"
+      detectors = [for key in range(40) : {
+        name    = "detector_${key}"
+        enabled = true
+        action  = "FUTURE_ACTION"
+        pattern = "pattern[0-9]+"
+      }]
     }
   }
 }

@@ -23,11 +23,7 @@ type AgentMemoryModel struct {
 	SessionSummaryEnabled       types.Bool     `tfsdk:"session_summary_enabled"`
 	ExtractionIntervalSeconds   types.Int64    `tfsdk:"extraction_interval_seconds"`
 	Summarization               types.Object   `tfsdk:"summarization"`
-	ExclusionsEnabled           types.Bool     `tfsdk:"exclusions_enabled"`
-	SemanticExclusionsEnabled   types.Bool     `tfsdk:"semantic_exclusions_enabled"`
-	BuiltInDetectorsEnabled     types.Bool     `tfsdk:"built_in_detectors_enabled"`
-	CustomDetectorsEnabled      types.Bool     `tfsdk:"custom_detectors_enabled"`
-	SemanticExclusionsPrompt    types.String   `tfsdk:"semantic_exclusions_prompt"`
+	Exclusions                  types.Object   `tfsdk:"exclusions"`
 	LLMProvider                 types.String   `tfsdk:"llm_provider"`
 	LLMModel                    types.String   `tfsdk:"llm_model"`
 	LLMAPIKey                   types.String   `tfsdk:"llm_api_key"`
@@ -42,6 +38,4 @@ type AgentMemoryModel struct {
 	ClassificationAPIKeyVersion types.Int64    `tfsdk:"classification_api_key_version"`
 	Endpoints                   types.Set      `tfsdk:"endpoints"`
 	CustomMemoryTypes           types.Set      `tfsdk:"custom_memory_type"`
-	BuiltInDetectors            types.Set      `tfsdk:"built_in_detector"`
-	CustomDetectors             types.Set      `tfsdk:"custom_detector"`
 }

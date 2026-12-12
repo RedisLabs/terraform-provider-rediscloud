@@ -58,13 +58,15 @@ func (m AgentMemoryModel) validateGroups(previous AgentMemoryModel, diagnostics 
 	requireStoreSettingAt(summarization.AtName("enabled"), summary.Enabled, earlier.Enabled, counts || optionalString(summary.TriggerStrategy) != nil, diagnostics)
 	enabled := summary.Enabled.ValueBool() || (summary.Enabled.IsNull() && earlier.Enabled.ValueBool())
 	requireStoreSettingAt(summarization.AtName("event_count").AtName("threshold"), summary.Threshold, earlier.Threshold, enabled, diagnostics)
-	semantic := optionalBool(m.SemanticExclusionsEnabled) != nil || optionalString(m.SemanticExclusionsPrompt) != nil
-	builtIn := optionalBool(m.BuiltInDetectorsEnabled) != nil || len(m.BuiltInDetectors.Elements()) > 0
-	custom := optionalBool(m.CustomDetectorsEnabled) != nil || len(m.CustomDetectors.Elements()) > 0
-	requireStoreSetting("exclusions_enabled", m.ExclusionsEnabled, previous.ExclusionsEnabled, semantic || builtIn || custom, diagnostics)
-	requireStoreSetting("semantic_exclusions_enabled", m.SemanticExclusionsEnabled, previous.SemanticExclusionsEnabled, optionalString(m.SemanticExclusionsPrompt) != nil, diagnostics)
-	requireStoreSetting("built_in_detectors_enabled", m.BuiltInDetectorsEnabled, previous.BuiltInDetectorsEnabled, len(m.BuiltInDetectors.Elements()) > 0, diagnostics)
-	requireStoreSetting("custom_detectors_enabled", m.CustomDetectorsEnabled, previous.CustomDetectorsEnabled, len(m.CustomDetectors.Elements()) > 0, diagnostics)
+	exclusions, before := exclusionsValuesOf(m.Exclusions), exclusionsValuesOf(previous.Exclusions)
+	semantic := optionalBool(exclusions.SemanticEnabled) != nil || optionalString(exclusions.SemanticPrompt) != nil
+	builtIn := optionalBool(exclusions.BuiltInEnabled) != nil || len(exclusions.BuiltIn.Elements()) > 0
+	custom := optionalBool(exclusions.CustomEnabled) != nil || len(exclusions.Custom.Elements()) > 0
+	group := path.Root("exclusions")
+	requireStoreSettingAt(group.AtName("enabled"), exclusions.Enabled, before.Enabled, semantic || builtIn || custom, diagnostics)
+	requireStoreSettingAt(group.AtName("semantic").AtName("enabled"), exclusions.SemanticEnabled, before.SemanticEnabled, optionalString(exclusions.SemanticPrompt) != nil, diagnostics)
+	requireStoreSettingAt(group.AtName("built_in_detectors").AtName("enabled"), exclusions.BuiltInEnabled, before.BuiltInEnabled, len(exclusions.BuiltIn.Elements()) > 0, diagnostics)
+	requireStoreSettingAt(group.AtName("custom_detectors").AtName("enabled"), exclusions.CustomEnabled, before.CustomEnabled, len(exclusions.Custom.Elements()) > 0, diagnostics)
 }
 
 // Omitted settings can be inherited on update. Unknown configured values defer

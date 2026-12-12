@@ -22,7 +22,7 @@ var (
 	derivedOwnership = []string{"ownership.enabled", "ownership.source"}
 	// Iris replaces these as a group and fills in the settings of a group that has none yet.
 	summarizationSettings = []string{"summarization"}
-	exclusionSettings     = []string{"exclusions_enabled", "semantic_exclusions_enabled", "semantic_exclusions_prompt", "built_in_detectors_enabled", "custom_detectors_enabled"}
+	exclusionSettings     = []string{"exclusions"}
 	// Only the configuration changes these.
 	independentSettings = []string{"session_summary_enabled", "extraction_interval_seconds"}
 )

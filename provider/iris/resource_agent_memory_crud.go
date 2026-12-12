@@ -29,8 +29,6 @@ func (r *agentMemoryResource) Create(ctx context.Context, req resource.CreateReq
 		return
 	}
 
-	data.BuiltInDetectors = config.BuiltInDetectors
-	data.CustomDetectors = config.CustomDetectors
 	settings, d := data.apiPatch(ctx, config, AgentMemoryModel{})
 	resp.Diagnostics.Append(d...)
 	customTypes, d := memoryTypesToAPI(ctx, config.CustomMemoryTypes)
@@ -89,8 +87,6 @@ func (r *agentMemoryResource) Update(ctx context.Context, req resource.UpdateReq
 		return
 	}
 
-	data.BuiltInDetectors = config.BuiltInDetectors
-	data.CustomDetectors = config.CustomDetectors
 	body, d := data.apiPatch(ctx, config, previous)
 	resp.Diagnostics.Append(d...)
 	if resp.Diagnostics.HasError() {

@@ -19,20 +19,27 @@ resource "rediscloud_iris_agent_memory" "store" {
       retain_count = var.partial ? (var.edit == "summary_retain" ? 0 : null) : 10
     }
   }
-  exclusions_enabled          = var.partial ? null : true
-  semantic_exclusions_enabled = var.partial ? (var.edit == "semantic_enabled" ? false : null) : true
-  semantic_exclusions_prompt  = var.partial ? (var.edit == "semantic_prompt" ? "new prompt" : null) : "private data"
-  built_in_detectors_enabled  = var.partial ? (var.edit == "built_in_enabled" ? false : null) : true
-  custom_detectors_enabled    = var.partial ? (var.edit == "custom_enabled" ? false : null) : true
-
-  built_in_detector {
-    id      = "email"
-    enabled = true
-    action  = var.partial && var.edit == "detector_action" ? "REDACT" : "DROP"
-  }
-  custom_detector {
-    name    = "private"
-    enabled = true
-    pattern = "secret[0-9]+"
+  exclusions = {
+    enabled = var.partial ? null : true
+    semantic = {
+      enabled = var.partial ? (var.edit == "semantic_enabled" ? false : null) : true
+      prompt  = var.partial ? (var.edit == "semantic_prompt" ? "new prompt" : null) : "private data"
+    }
+    built_in_detectors = {
+      enabled = var.partial ? (var.edit == "built_in_enabled" ? false : null) : true
+      detectors = [{
+        id      = "email"
+        enabled = true
+        action  = var.partial && var.edit == "detector_action" ? "REDACT" : "DROP"
+      }]
+    }
+    custom_detectors = {
+      enabled = var.partial ? (var.edit == "custom_enabled" ? false : null) : true
+      detectors = [{
+        name    = "private"
+        enabled = true
+        pattern = "secret[0-9]+"
+      }]
+    }
   }
 }

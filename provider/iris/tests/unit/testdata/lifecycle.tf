@@ -20,19 +20,16 @@ resource "rediscloud_iris_agent_memory" "store" {
   embedding_model              = var.embedding_model
   embedding_api_key            = "fake-${var.name}${var.model_key_suffix}"
   embedding_api_key_version    = var.name == "initial" ? 1 : 2
-  exclusions_enabled           = true
-  built_in_detectors_enabled   = true
-  custom_detectors_enabled     = true
-  built_in_detector {
-    id      = "email"
+  exclusions = {
     enabled = true
-
-  }
-  custom_detector {
-    name    = "private"
-    enabled = true
-
-    pattern = "secret[0-9]+"
+    built_in_detectors = {
+      enabled   = true
+      detectors = [{ id = "email", enabled = true }]
+    }
+    custom_detectors = {
+      enabled   = true
+      detectors = [{ name = "private", enabled = true, pattern = "secret[0-9]+" }]
+    }
   }
   custom_memory_type {
     name               = "preference"

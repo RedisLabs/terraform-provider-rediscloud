@@ -184,35 +184,61 @@ func AgentMemoryResourceSchema(ctx context.Context) schema.Schema {
 					},
 				},
 			},
-			"exclusions_enabled": schema.BoolAttribute{
+			"exclusions": schema.SingleNestedAttribute{
 				Optional:      true,
 				Computed:      true,
-				Description:   "Enable sensitive-data exclusions.",
-				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
-			},
-			"semantic_exclusions_enabled": schema.BoolAttribute{
-				Optional:      true,
-				Computed:      true,
-				Description:   "Enable semantic sensitive-data exclusions.",
-				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
-			},
-			"built_in_detectors_enabled": schema.BoolAttribute{
-				Optional:      true,
-				Computed:      true,
-				Description:   "Enable the built-in detector group.",
-				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
-			},
-			"custom_detectors_enabled": schema.BoolAttribute{
-				Optional:      true,
-				Computed:      true,
-				Description:   "Enable the custom detector group.",
-				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
-			},
-			"semantic_exclusions_prompt": schema.StringAttribute{
-				Optional:      true,
-				Computed:      true,
-				Description:   "Instructions describing what semantic exclusion should remove.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+				Description:   "Sensitive-data exclusions. Iris stores them together, so a part that you leave out keeps its current value.",
+				PlanModifiers: []planmodifier.Object{keepNested()},
+				Attributes: map[string]schema.Attribute{
+					"enabled": schema.BoolAttribute{
+						Optional:    true,
+						Computed:    true,
+						Description: "Enable sensitive-data exclusions.",
+					},
+					"semantic": schema.SingleNestedAttribute{
+						Optional:    true,
+						Computed:    true,
+						Description: "Semantic sensitive-data exclusions.",
+						Attributes: map[string]schema.Attribute{
+							"enabled": schema.BoolAttribute{
+								Optional:    true,
+								Computed:    true,
+								Description: "Enable semantic sensitive-data exclusions.",
+							},
+							"prompt": schema.StringAttribute{
+								Optional:    true,
+								Computed:    true,
+								Description: "Instructions describing what semantic exclusion should remove.",
+							},
+						},
+					},
+					"built_in_detectors": schema.SingleNestedAttribute{
+						Optional:    true,
+						Computed:    true,
+						Description: "The built-in detector group.",
+						Attributes: map[string]schema.Attribute{
+							"enabled": schema.BoolAttribute{
+								Optional:    true,
+								Computed:    true,
+								Description: "Enable the built-in detector group.",
+							},
+							"detectors": builtInDetectorsAttribute(),
+						},
+					},
+					"custom_detectors": schema.SingleNestedAttribute{
+						Optional:    true,
+						Computed:    true,
+						Description: "The custom detector group.",
+						Attributes: map[string]schema.Attribute{
+							"enabled": schema.BoolAttribute{
+								Optional:    true,
+								Computed:    true,
+								Description: "Enable the custom detector group.",
+							},
+							"detectors": customDetectorsAttribute(),
+						},
+					},
+				},
 			},
 			"llm_provider": schema.StringAttribute{
 				Optional:      true,
@@ -283,8 +309,6 @@ func AgentMemoryResourceSchema(ctx context.Context) schema.Schema {
 			"endpoints":                      schema.SetAttribute{Computed: true, ElementType: endpointElementType, PlanModifiers: []planmodifier.Set{keepWhileReady()}, Description: "API endpoints for accessing the store. Each has a `url`, the cloud `provider` and `region` it runs in, its `egress_ips`, and `accessible`, whether it can reach the database given those egress IPs and the database CIDR allow-list."}}, Blocks: map[string]schema.Block{
 			"timeouts":           timeouts.BlockAll(ctx),
 			"custom_memory_type": customMemoryTypeBlock(),
-			"built_in_detector":  builtInDetectorBlock(),
-			"custom_detector":    customDetectorBlock(),
 		}}
 }
 

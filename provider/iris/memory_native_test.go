@@ -20,11 +20,19 @@ func TestMemoryCollectionSchemaTypes(t *testing.T) {
 	}{
 		{memoryFieldElementType, memoryFieldBlock(), NewMemoryFieldSetType()},
 		{customMemoryTypeElementType, customMemoryTypeBlock(), types.SetType{ElemType: customMemoryTypeElementType}},
-		{builtInDetectorElementType, builtInDetectorBlock(), types.SetType{ElemType: builtInDetectorElementType}},
-		{customDetectorElementType, customDetectorBlock(), types.SetType{ElemType: customDetectorElementType}},
 	} {
 		require.True(t, tc.block.Type().Equal(tc.setType))
 		require.True(t, tc.element.Equal(tc.block.NestedObject.Type()))
+	}
+	for _, tc := range []struct {
+		element   types.ObjectType
+		attribute schema.SetNestedAttribute
+	}{
+		{builtInDetectorElementType, builtInDetectorsAttribute()},
+		{customDetectorElementType, customDetectorsAttribute()},
+	} {
+		require.True(t, tc.attribute.GetType().Equal(types.SetType{ElemType: tc.element}))
+		require.True(t, tc.element.Equal(tc.attribute.NestedObject.Type()))
 	}
 	// The inline and the standalone memory type declare their fields with one shared type.
 	nested := customMemoryTypeBlock().NestedObject.Blocks["field"].(schema.SetNestedBlock)
@@ -109,11 +117,11 @@ func TestDetectorAndEndpointMapping(t *testing.T) {
 	d := m.setFromAPI(ctx, current)
 	require.False(t, d.HasError())
 	var builtin []BuiltInDetectorModel
-	d = m.BuiltInDetectors.ElementsAs(ctx, &builtin, false)
+	d = exclusionsValuesOf(m.Exclusions).BuiltIn.ElementsAs(ctx, &builtin, false)
 	require.False(t, d.HasError())
 	require.Equal(t, "email", builtin[0].ID.ValueString())
 	var custom []CustomDetectorModel
-	d = m.CustomDetectors.ElementsAs(ctx, &custom, false)
+	d = exclusionsValuesOf(m.Exclusions).Custom.ElementsAs(ctx, &custom, false)
 	require.False(t, d.HasError())
 	require.Equal(t, "secret[0-9]+", custom[0].Pattern.ValueString())
 	var endpoints []EndpointModel

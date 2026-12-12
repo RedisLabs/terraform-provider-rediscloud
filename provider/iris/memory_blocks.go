@@ -64,10 +64,12 @@ func customMemoryTypeBlock() schema.SetNestedBlock {
 		}, Blocks: map[string]schema.Block{"field": memoryFieldBlock()}},
 	}
 }
-func builtInDetectorBlock() schema.SetNestedBlock {
-	return schema.SetNestedBlock{
-		Description: "A selected built-in sensitive-data detector.",
-		NestedObject: schema.NestedBlockObject{Attributes: map[string]schema.Attribute{
+func builtInDetectorsAttribute() schema.SetNestedAttribute {
+	return schema.SetNestedAttribute{
+		Optional:    true,
+		Computed:    true,
+		Description: "Selected built-in sensitive-data detectors. Leave it out to keep the current selection. An empty list clears it.",
+		NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Required:    true,
 				Description: "Built-in detector ID.",
@@ -84,10 +86,12 @@ func builtInDetectorBlock() schema.SetNestedBlock {
 		}},
 	}
 }
-func customDetectorBlock() schema.SetNestedBlock {
-	return schema.SetNestedBlock{
-		Description: "A custom regular-expression sensitive-data detector.",
-		NestedObject: schema.NestedBlockObject{Attributes: map[string]schema.Attribute{
+func customDetectorsAttribute() schema.SetNestedAttribute {
+	return schema.SetNestedAttribute{
+		Optional:    true,
+		Computed:    true,
+		Description: "Custom regular-expression sensitive-data detectors. Leave it out to keep the current selection. An empty list clears it.",
+		NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
 			"name": schema.StringAttribute{
 				Required:    true,
 				Description: "Unique detector name.",

@@ -33,20 +33,16 @@ resource "rediscloud_iris_agent_memory" "example" {
 
 > **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
 
-- `built_in_detector` (Block Set) A selected built-in sensitive-data detector. (see [below for nested schema](#nestedblock--built_in_detector))
-- `built_in_detectors_enabled` (Boolean) Enable the built-in detector group.
 - `classification_api_key` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Classification API key. Write-only; omitted from plan and state. Increment classification_api_key_version to rotate. Omit the key and its version for providers that require no credentials.
 - `classification_api_key_version` (Number) Positive credential rotation version. Increment whenever classification_api_key changes.
 - `classification_model` (String) Classification model.
 - `classification_provider` (String) Classification provider. Changing it replaces the store, so an existing store's provider must be known during planning.
-- `custom_detector` (Block Set) A custom regular-expression sensitive-data detector. (see [below for nested schema](#nestedblock--custom_detector))
-- `custom_detectors_enabled` (Boolean) Enable the custom detector group.
 - `custom_memory_type` (Block Set) Initial custom memory types. Retained from configuration because the store API does not return them; changes replace the store. Use the memory-type resource for ongoing CRUD. (see [below for nested schema](#nestedblock--custom_memory_type))
 - `embedding_api_key` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Embedding API key. Write-only; omitted from plan and state. Increment embedding_api_key_version to rotate. Omit the key and its version for providers that require no credentials.
 - `embedding_api_key_version` (Number) Positive credential rotation version. Increment whenever embedding_api_key changes.
 - `embedding_model` (String) Embedding model. Changing it replaces the store.
 - `embedding_provider` (String) Embedding provider. Changing it replaces the store.
-- `exclusions_enabled` (Boolean) Enable sensitive-data exclusions.
+- `exclusions` (Attributes) Sensitive-data exclusions. Iris stores them together, so a part that you leave out keeps its current value. (see [below for nested schema](#nestedatt--exclusions))
 - `extraction_interval_seconds` (Number) Interval between extraction runs in seconds.
 - `extraction_strategy` (String) Memory extraction strategy. Changing it replaces the store.
 - `flush_on_delete` (Boolean) Delete short-term sessions on destroy. Long-term memories are retained.
@@ -56,8 +52,6 @@ resource "rediscloud_iris_agent_memory" "example" {
 - `llm_provider` (String) LLM provider. Changing it replaces the store.
 - `long_term_memory_ttl_seconds` (Number) Long-term memory TTL in seconds.
 - `ownership` (Attributes) Ownership policy of the store. Only the mode is set; Iris reports the policy that follows from it. (see [below for nested schema](#nestedatt--ownership))
-- `semantic_exclusions_enabled` (Boolean) Enable semantic sensitive-data exclusions.
-- `semantic_exclusions_prompt` (String) Instructions describing what semantic exclusion should remove.
 - `session_summary_enabled` (Boolean) Extract session summaries into long-term memory.
 - `short_memory_ttl_seconds` (Number) Short-term memory TTL in seconds.
 - `summarization` (Attributes) Session summarization. Iris stores these settings together, so a setting that you leave out keeps its current value. (see [below for nested schema](#nestedatt--summarization))
@@ -72,33 +66,6 @@ resource "rediscloud_iris_agent_memory" "example" {
 - `id` (String) Resource identifier used for import.
 - `state` (String) Provisioning state; READY means the store is usable.
 - `subscription_id` (String) Database subscription ID.
-
-<a id="nestedblock--built_in_detector"></a>
-### Nested Schema for `built_in_detector`
-
-Required:
-
-- `enabled` (Boolean) Whether this detector is active.
-- `id` (String) Built-in detector ID.
-
-Optional:
-
-- `action` (String) Action on a match. Defaults to REDACT.
-
-
-<a id="nestedblock--custom_detector"></a>
-### Nested Schema for `custom_detector`
-
-Required:
-
-- `enabled` (Boolean) Whether this detector is active.
-- `name` (String) Unique detector name.
-- `pattern` (String) RE2 regular expression. It must not match empty text.
-
-Optional:
-
-- `action` (String) Action on a match. Defaults to REDACT.
-
 
 <a id="nestedblock--custom_memory_type"></a>
 ### Nested Schema for `custom_memory_type`
@@ -122,6 +89,71 @@ Required:
 - `description` (String) Description of the field.
 - `name` (String) Field name.
 - `type` (String) Value type.
+
+
+
+<a id="nestedatt--exclusions"></a>
+### Nested Schema for `exclusions`
+
+Optional:
+
+- `built_in_detectors` (Attributes) The built-in detector group. (see [below for nested schema](#nestedatt--exclusions--built_in_detectors))
+- `custom_detectors` (Attributes) The custom detector group. (see [below for nested schema](#nestedatt--exclusions--custom_detectors))
+- `enabled` (Boolean) Enable sensitive-data exclusions.
+- `semantic` (Attributes) Semantic sensitive-data exclusions. (see [below for nested schema](#nestedatt--exclusions--semantic))
+
+<a id="nestedatt--exclusions--built_in_detectors"></a>
+### Nested Schema for `exclusions.built_in_detectors`
+
+Optional:
+
+- `detectors` (Attributes Set) Selected built-in sensitive-data detectors. Leave it out to keep the current selection. An empty list clears it. (see [below for nested schema](#nestedatt--exclusions--built_in_detectors--detectors))
+- `enabled` (Boolean) Enable the built-in detector group.
+
+<a id="nestedatt--exclusions--built_in_detectors--detectors"></a>
+### Nested Schema for `exclusions.built_in_detectors.detectors`
+
+Required:
+
+- `enabled` (Boolean) Whether this detector is active.
+- `id` (String) Built-in detector ID.
+
+Optional:
+
+- `action` (String) Action on a match. Defaults to REDACT.
+
+
+
+<a id="nestedatt--exclusions--custom_detectors"></a>
+### Nested Schema for `exclusions.custom_detectors`
+
+Optional:
+
+- `detectors` (Attributes Set) Custom regular-expression sensitive-data detectors. Leave it out to keep the current selection. An empty list clears it. (see [below for nested schema](#nestedatt--exclusions--custom_detectors--detectors))
+- `enabled` (Boolean) Enable the custom detector group.
+
+<a id="nestedatt--exclusions--custom_detectors--detectors"></a>
+### Nested Schema for `exclusions.custom_detectors.detectors`
+
+Required:
+
+- `enabled` (Boolean) Whether this detector is active.
+- `name` (String) Unique detector name.
+- `pattern` (String) RE2 regular expression. It must not match empty text.
+
+Optional:
+
+- `action` (String) Action on a match. Defaults to REDACT.
+
+
+
+<a id="nestedatt--exclusions--semantic"></a>
+### Nested Schema for `exclusions.semantic`
+
+Optional:
+
+- `enabled` (Boolean) Enable semantic sensitive-data exclusions.
+- `prompt` (String) Instructions describing what semantic exclusion should remove.
 
 
 

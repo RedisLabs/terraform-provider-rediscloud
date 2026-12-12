@@ -83,26 +83,27 @@ func (m *AgentMemoryModel) summarizationPatch(previous AgentMemoryModel) *memory
 
 func (m *AgentMemoryModel) exclusionsPatch(ctx context.Context, previous AgentMemoryModel) (*memoryExclusions, diag.Diagnostics) {
 	var diagnostics diag.Diagnostics
-	result := memoryExclusions{Enabled: changedBool(m.ExclusionsEnabled, previous.ExclusionsEnabled)}
-	if changedBool(m.SemanticExclusionsEnabled, previous.SemanticExclusionsEnabled) != nil || changedString(m.SemanticExclusionsPrompt, previous.SemanticExclusionsPrompt) != nil {
+	next, prior := exclusionsValuesOf(m.Exclusions), exclusionsValuesOf(previous.Exclusions)
+	result := memoryExclusions{Enabled: changedBool(next.Enabled, prior.Enabled)}
+	if changedBool(next.SemanticEnabled, prior.SemanticEnabled) != nil || changedString(next.SemanticPrompt, prior.SemanticPrompt) != nil {
 		result.Semantic = &memorySemanticExclusions{
-			Enabled: cmp.Or(optionalBool(m.SemanticExclusionsEnabled), optionalBool(previous.SemanticExclusionsEnabled)),
-			Prompt:  cmp.Or(optionalString(m.SemanticExclusionsPrompt), optionalString(previous.SemanticExclusionsPrompt)),
+			Enabled: cmp.Or(optionalBool(next.SemanticEnabled), optionalBool(prior.SemanticEnabled)),
+			Prompt:  cmp.Or(optionalString(next.SemanticPrompt), optionalString(prior.SemanticPrompt)),
 		}
 	}
-	if changedBool(m.BuiltInDetectorsEnabled, previous.BuiltInDetectorsEnabled) != nil || detectorSelectionsChanged(m.BuiltInDetectors, previous.BuiltInDetectors) {
-		detectors, d := builtInDetectorsToAPI(ctx, m.BuiltInDetectors)
+	if changedBool(next.BuiltInEnabled, prior.BuiltInEnabled) != nil || detectorSelectionsChanged(next.BuiltIn, prior.BuiltIn) {
+		detectors, d := builtInDetectorsToAPI(ctx, selectedDetectors(next.BuiltIn, prior.BuiltIn))
 		diagnostics.Append(d...)
 		result.BuiltInDetectors = &memoryBuiltInDetectors{
-			Enabled:   cmp.Or(optionalBool(m.BuiltInDetectorsEnabled), optionalBool(previous.BuiltInDetectorsEnabled)),
+			Enabled:   cmp.Or(optionalBool(next.BuiltInEnabled), optionalBool(prior.BuiltInEnabled)),
 			Detectors: detectors,
 		}
 	}
-	if changedBool(m.CustomDetectorsEnabled, previous.CustomDetectorsEnabled) != nil || detectorSelectionsChanged(m.CustomDetectors, previous.CustomDetectors) {
-		detectors, d := customDetectorsToAPI(ctx, m.CustomDetectors)
+	if changedBool(next.CustomEnabled, prior.CustomEnabled) != nil || detectorSelectionsChanged(next.Custom, prior.Custom) {
+		detectors, d := customDetectorsToAPI(ctx, selectedDetectors(next.Custom, prior.Custom))
 		diagnostics.Append(d...)
 		result.CustomDetectors = &memoryCustomDetectors{
-			Enabled:   cmp.Or(optionalBool(m.CustomDetectorsEnabled), optionalBool(previous.CustomDetectorsEnabled)),
+			Enabled:   cmp.Or(optionalBool(next.CustomEnabled), optionalBool(prior.CustomEnabled)),
 			Detectors: detectors,
 		}
 	}
@@ -111,13 +112,26 @@ func (m *AgentMemoryModel) exclusionsPatch(ctx context.Context, previous AgentMe
 	}
 	// Nested groups carry their required enabled flag. Omission would disable
 	// exclusions on Iris even when only a detector or semantic prompt changed.
-	result.Enabled = cmp.Or(optionalBool(m.ExclusionsEnabled), optionalBool(previous.ExclusionsEnabled))
+	result.Enabled = cmp.Or(optionalBool(next.Enabled), optionalBool(prior.Enabled))
 	return &result, diagnostics
 }
 
-// Both null and empty repeated blocks mean no detector selections.
+// detectorSelectionsChanged reports whether the configuration replaces the detectors a store has. Detectors
+// that are left out keep what the store has, and a list that is configured, empty included, replaces it.
 func detectorSelectionsChanged(next, previous types.Set) bool {
-	return (len(next.Elements()) > 0 || len(previous.Elements()) > 0) && !next.Equal(previous)
+	if next.IsNull() || next.IsUnknown() {
+		return false
+	}
+	return !next.Equal(previous) && (len(next.Elements()) > 0 || len(previous.Elements()) > 0)
+}
+
+// selectedDetectors are the detectors to send with a group: the configured ones, or else what the store has,
+// since Iris reads an empty list as clearing the selection.
+func selectedDetectors(next, previous types.Set) types.Set {
+	if next.IsNull() || next.IsUnknown() {
+		return previous
+	}
+	return next
 }
 
 func builtInDetectorsToAPI(ctx context.Context, value types.Set) ([]memoryBuiltInDetector, diag.Diagnostics) {
