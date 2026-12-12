@@ -17,7 +17,7 @@
 - PR and main CI workflows now run the Pro and Active-Active PrivateLink acceptance tests, covering creation, data-source reads, import, and deletion. The AA fixtures use `eu-west-3` and `eu-central-1`, and verification data sources explicitly depend on the resources they query.
 - Added PrivateLink regression tests for principal membership and status, delayed API visibility, deletion verification, and AA data-source outputs. The shared fake API now supports asynchronous resource-read tasks and uses individual task handlers instead of a task-result map and separate task mutex.
 - Added agent guidance for readable fake API tests, deletion verification, explicit dependencies for verification data sources in Terraform tests, and AA PrivateLink region/AZ selection.
-- Raised the Go toolchain to 1.26.11 to pick up the fix for GO-2026-6859 in `net/http`.
+- Raised the Go toolchain to 1.26.12 to pick up the fixes for GO-2026-6859, GO-2026-7037, GO-2026-7039, GO-2026-7049 and GO-2026-7051 in `net/http` and `mime/multipart`, and upgraded `golang.org/x/net` from 0.61.0 to 0.64.0, with the `x/crypto`, `x/sync`, `x/sys`, `x/term` and `x/text` modules it requires, for GO-2026-7051 and GO-2026-7052.
 - Upgraded `rediscloud-go-api` from 0.53.0 to 0.54.0. GET requests to the API are now retried on connection resets and Cloudflare 520-524 responses, which made acceptance tests flaky.
 - Migrated `rediscloud_acl_role` data source from Terraform SDK v2 to the Terraform Plugin Framework with no schema changes.
 
