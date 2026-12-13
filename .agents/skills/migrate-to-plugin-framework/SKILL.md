@@ -88,6 +88,12 @@ configuration semantics exactly. Check the exported SDKv2 schema when `ConfigMod
 is set explicitly. Similar subscription types do not necessarily give a field
 the same Required, Optional, or Computed flags, so verify each schema independently.
 
+Declare each symmetric `ExactlyOneOf` or `ConflictsWith` rule once so a single
+configuration error produces one diagnostic. When a field is deprecated, put
+the validator and the `DeprecationMessage` on that field so removing it also
+removes the rule. Use schema validators for conflicts involving configured
+blocks and check that an omitted block passes validation.
+
 Keep descriptions meaningful in code you touch. Update generated or published
 documentation only when the schema or its wording actually changes.
 

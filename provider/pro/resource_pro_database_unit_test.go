@@ -3,13 +3,11 @@ package pro
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/RedisLabs/rediscloud-go-api/redis"
 	"github.com/RedisLabs/rediscloud-go-api/service/databases"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -22,6 +20,7 @@ import (
 
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/client"
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/customtypes"
+	"github.com/RedisLabs/terraform-provider-rediscloud/provider/customvalidators"
 )
 
 func TestProDatabaseSchemaMatchesModel(t *testing.T) {
@@ -48,16 +47,16 @@ func TestProDatabaseSchemaMatchesModel(t *testing.T) {
 	assert.Equal(t, modelType, response.Schema.Type())
 
 	alertBlock := response.Schema.Blocks["alert"].(schema.SetNestedBlock)
-	assert.True(t, alertBlock.CustomType.(AlertSetType).ElementType().Equal(alertBlock.NestedObject.Type()))
+	assert.True(t, alertBlock.CustomType.(customtypes.DatabaseAlertSetType).ElementType().Equal(alertBlock.NestedObject.Type()))
 	assert.Empty(t, alertBlock.NestedObject.Blocks)
 
 	modulesAttribute := response.Schema.Attributes["modules"].(schema.SetAttribute)
-	assert.True(t, modulesAttribute.CustomType.(ModuleSetType).ElementType().Equal(moduleElementType))
+	assert.True(t, modulesAttribute.CustomType.(customtypes.DatabaseModuleSetType).ElementType().Equal(modulesAttribute.ElementType))
 	_, modulesIsBlock := response.Schema.Blocks["modules"]
 	assert.False(t, modulesIsBlock)
 
 	backupBlock := response.Schema.Blocks["remote_backup"].(schema.ListNestedBlock)
-	assert.True(t, backupBlock.CustomType.(RemoteBackupListType).ElementType().Equal(backupBlock.NestedObject.Type()))
+	assert.True(t, backupBlock.CustomType.(customtypes.RemoteBackupListType).ElementType().Equal(backupBlock.NestedObject.Type()))
 	assert.Empty(t, backupBlock.NestedObject.Blocks)
 
 	protocol := response.Schema.Attributes["protocol"].(schema.StringAttribute)
@@ -69,73 +68,73 @@ func TestProDatabaseSchemaMatchesModel(t *testing.T) {
 func TestAlertAndModuleAndBackupTypes(t *testing.T) {
 	ctx := context.Background()
 
-	alerts, diags := NewAlertSet(ctx, []AlertModel{{
+	alerts, diags := customtypes.NewDatabaseAlertSet(ctx, []customtypes.DatabaseAlertModel{{
 		Name:  types.StringValue("dataset-size"),
 		Value: types.Int64Value(80),
 	}})
 	require.False(t, diags.HasError())
-	assert.True(t, NewAlertSetType().Equal(NewAlertSetType()))
-	assert.False(t, NewAlertSetType().Equal(types.StringType))
+	assert.True(t, customtypes.NewDatabaseAlertSetType().Equal(customtypes.NewDatabaseAlertSetType()))
+	assert.False(t, customtypes.NewDatabaseAlertSetType().Equal(types.StringType))
 	assert.True(t, alerts.Equal(alerts))
 	assert.False(t, alerts.Equal(types.StringValue("nope")))
 
 	tfValue, err := alerts.ToTerraformValue(ctx)
 	require.NoError(t, err)
-	converted, err := NewAlertSetType().ValueFromTerraform(ctx, tfValue)
+	converted, err := customtypes.NewDatabaseAlertSetType().ValueFromTerraform(ctx, tfValue)
 	require.NoError(t, err)
-	roundTrip := converted.(AlertSetValue)
+	roundTrip := converted.(customtypes.DatabaseAlertSetValue)
 	models, modelDiags := roundTrip.AsModels(ctx)
 	require.False(t, modelDiags.HasError())
 	require.Len(t, models, 1)
 	assert.Equal(t, "dataset-size", models[0].Name.ValueString())
 	assert.EqualValues(t, 80, models[0].Value.ValueInt64())
 
-	nullAlerts := nullAlertSet()
+	nullAlerts := customtypes.DatabaseAlertSetNull()
 	assert.True(t, nullAlerts.IsNull())
 	nullTF, err := nullAlerts.ToTerraformValue(ctx)
 	require.NoError(t, err)
 	assert.True(t, nullTF.IsNull())
-	unknownAlerts := AlertSetValue{SetValue: types.SetUnknown(alertElementType)}
+	unknownAlerts := customtypes.DatabaseAlertSetValue{SetValue: types.SetUnknown(customtypes.NewDatabaseAlertSetType().ElementType())}
 	assert.True(t, unknownAlerts.IsUnknown())
-	_, err = NewAlertSetType().ValueFromTerraform(ctx, tftypes.NewValue(tftypes.String, "bad"))
+	_, err = customtypes.NewDatabaseAlertSetType().ValueFromTerraform(ctx, tftypes.NewValue(tftypes.String, "bad"))
 	require.Error(t, err)
 
-	emptyAlerts, diags := NewAlertSet(ctx, nil)
+	emptyAlerts, diags := customtypes.NewDatabaseAlertSet(ctx, []customtypes.DatabaseAlertModel{})
 	require.False(t, diags.HasError())
 	assert.False(t, emptyAlerts.IsNull())
 	assert.Zero(t, len(emptyAlerts.Elements()))
 
-	modules, diags := NewModuleSet(ctx, nil)
+	modules, diags := customtypes.NewDatabaseModuleSet(ctx, []customtypes.DatabaseModuleModel{})
 	require.False(t, diags.HasError())
-	assert.True(t, NewModuleSetType().Equal(modules.Type(ctx)))
-	assert.False(t, NewModuleSetType().Equal(types.StringType))
-	nullModules := nullModuleSet()
+	assert.True(t, customtypes.NewDatabaseModuleSetType().Equal(modules.Type(ctx)))
+	assert.False(t, customtypes.NewDatabaseModuleSetType().Equal(types.StringType))
+	nullModules := customtypes.DatabaseModuleSetNull()
 	nullModuleTF, err := nullModules.ToTerraformValue(ctx)
 	require.NoError(t, err)
 	assert.True(t, nullModuleTF.IsNull())
-	_, err = NewModuleSetType().ValueFromTerraform(ctx, tftypes.NewValue(tftypes.String, "bad"))
+	_, err = customtypes.NewDatabaseModuleSetType().ValueFromTerraform(ctx, tftypes.NewValue(tftypes.String, "bad"))
 	require.Error(t, err)
 
-	backups, diags := NewRemoteBackupList(ctx, []RemoteBackupModel{{
+	backups, diags := customtypes.NewRemoteBackupList(ctx, []customtypes.RemoteBackupModel{{
 		Interval:    types.StringValue("every-24-hours"),
 		TimeUTC:     types.StringValue(""),
 		StorageType: types.StringValue("s3"),
 		StoragePath: types.StringValue("s3://bucket"),
 	}})
 	require.False(t, diags.HasError())
-	assert.True(t, NewRemoteBackupListType().Equal(backups.Type(ctx)))
+	assert.True(t, customtypes.NewRemoteBackupListType().Equal(backups.Type(ctx)))
 	assert.False(t, backups.Equal(types.StringNull()))
 	backupModels, backupDiags := backups.AsModels(ctx)
 	require.False(t, backupDiags.HasError())
 	require.Len(t, backupModels, 1)
 	assert.Equal(t, "", backupModels[0].TimeUTC.ValueString())
-	nullBackups := nullRemoteBackupList()
+	nullBackups := customtypes.RemoteBackupListNull()
 	nullBackupTF, err := nullBackups.ToTerraformValue(ctx)
 	require.NoError(t, err)
 	assert.True(t, nullBackupTF.IsNull())
-	_, err = NewRemoteBackupListType().ValueFromTerraform(ctx, tftypes.NewValue(tftypes.String, "bad"))
+	_, err = customtypes.NewRemoteBackupListType().ValueFromTerraform(ctx, tftypes.NewValue(tftypes.String, "bad"))
 	require.Error(t, err)
-	emptyBackups, diags := emptyRemoteBackupList(ctx)
+	emptyBackups, diags := customtypes.NewRemoteBackupList(ctx, nil)
 	require.False(t, diags.HasError())
 	assert.Zero(t, len(emptyBackups.Elements()))
 }
@@ -177,9 +176,9 @@ func TestSourceIPDefaults(t *testing.T) {
 
 func TestBackupAndHashingAndCertificates(t *testing.T) {
 	ctx := context.Background()
-	assert.True(t, backupTimesEquivalent("every-12-hours", "02:15", "14:15"))
-	assert.False(t, backupTimesEquivalent("every-24-hours", "02:15", "14:15"))
-	assert.False(t, backupTimesEquivalent("every-12-hours", "bad", "14:15"))
+	assert.True(t, customtypes.BackupTimesEquivalent("every-12-hours", "02:15", "14:15"))
+	assert.False(t, customtypes.BackupTimesEquivalent("every-24-hours", "02:15", "14:15"))
+	assert.False(t, customtypes.BackupTimesEquivalent("every-12-hours", "bad", "14:15"))
 	assert.Contains(t, remoteBackupIntervalError(), "unexpected value at remote_backup.0.time_utc")
 
 	hashing, diags := HashingPolicyFromAPI(ctx, []*databases.RegexRule{
@@ -195,18 +194,18 @@ func TestBackupAndHashingAndCertificates(t *testing.T) {
 	require.False(t, custom.ElementsAs(ctx, &patterns, false).HasError())
 	assert.Equal(t, []string{"custom"}, patterns)
 
-	absent, diags := RemoteBackupFromAPI(ctx, nil, "", nullRemoteBackupList())
+	absent, diags := customtypes.RemoteBackupFromAPI(ctx, nil, "", customtypes.RemoteBackupListNull())
 	require.False(t, diags.HasError())
 	assert.True(t, absent.IsNull())
 
-	prior, diags := NewRemoteBackupList(ctx, []RemoteBackupModel{{
+	prior, diags := customtypes.NewRemoteBackupList(ctx, []customtypes.RemoteBackupModel{{
 		Interval:    types.StringValue("every-12-hours"),
 		TimeUTC:     types.StringValue("14:00"),
 		StorageType: types.StringValue("s3"),
 		StoragePath: types.StringValue("s3://bucket"),
 	}})
 	require.False(t, diags.HasError())
-	shifted, diags := RemoteBackupFromAPI(ctx, &databases.Backup{
+	shifted, diags := customtypes.RemoteBackupFromAPI(ctx, &databases.Backup{
 		Enabled:     redis.Bool(true),
 		Interval:    redis.String("every-12-hours"),
 		TimeUTC:     redis.String("02:00"),
@@ -218,14 +217,14 @@ func TestBackupAndHashingAndCertificates(t *testing.T) {
 	assert.Equal(t, "14:00", shiftedModels[0].TimeUTC.ValueString())
 	assert.Equal(t, "s3", shiftedModels[0].StorageType.ValueString())
 
-	disabled, diags := RemoteBackupFromAPI(ctx, &databases.Backup{Enabled: redis.Bool(false)}, "", prior)
+	disabled, diags := customtypes.RemoteBackupFromAPI(ctx, &databases.Backup{Enabled: redis.Bool(false)}, "", prior)
 	require.False(t, diags.HasError())
 	assert.Zero(t, len(disabled.Elements()))
 
-	config, diags := backupConfigForRequest(ctx, nullRemoteBackupList(), types.StringValue(""))
+	config, diags := backupConfigForRequest(ctx, customtypes.RemoteBackupListNull(), types.StringValue(""))
 	require.False(t, diags.HasError())
 	assert.Nil(t, config)
-	config, diags = backupConfigForRequest(ctx, nullRemoteBackupList(), types.StringNull())
+	config, diags = backupConfigForRequest(ctx, customtypes.RemoteBackupListNull(), types.StringNull())
 	require.False(t, diags.HasError())
 	require.NotNil(t, config)
 	assert.False(t, redis.BoolValue(config.Active))
@@ -245,62 +244,83 @@ func TestBackupAndHashingAndCertificates(t *testing.T) {
 	assert.Zero(t, len(cleared.tlsCertificates.Elements()))
 }
 
-func TestAdjustProDatabasePlan(t *testing.T) {
+func TestProDatabaseImportRejectsIncompleteIDs(t *testing.T) {
+	schema := databaseSchema(t)
+	for _, id := range []string{"42", "/42", "10/", "", "10/42/7", "bad/42", "10/bad"} {
+		resp := resource.ImportStateResponse{State: emptyState(schema)}
+		(&proDatabaseResource{}).ImportState(t.Context(), resource.ImportStateRequest{ID: id}, &resp)
+		require.True(t, resp.Diagnostics.HasError(), "import %q", id)
+		require.True(t, resp.State.Raw.Equal(emptyState(schema).Raw))
+	}
+}
+
+func modifyDatabasePlan(t *testing.T, config, plan, state ProDatabaseModel) (ProDatabaseModel, resource.ModifyPlanResponse) {
+	t.Helper()
+	schema := databaseSchema(t)
+	req := resource.ModifyPlanRequest{
+		Config: tfsdk.Config{Schema: schema, Raw: mustPlan(t, schema, config).Raw},
+		Plan:   mustPlan(t, schema, plan),
+		State:  tfsdk.State{Schema: schema, Raw: mustPlan(t, schema, state).Raw},
+	}
+	resp := resource.ModifyPlanResponse{Plan: req.Plan}
+	(&proDatabaseResource{}).ModifyPlan(t.Context(), req, &resp)
+	var result ProDatabaseModel
+	diags := resp.Plan.Get(t.Context(), &result)
+	require.False(t, diags.HasError(), diags)
+	return result, resp
+}
+
+func TestProDatabaseModifyPlan(t *testing.T) {
 	ctx := context.Background()
-	stateModules, diags := NewModuleSet(ctx, []ModuleModel{{Name: types.StringValue("RedisBloom")}})
+	stateModules, diags := customtypes.NewDatabaseModuleSet(ctx, []customtypes.DatabaseModuleModel{{Name: types.StringValue("RedisBloom")}})
 	require.False(t, diags.HasError())
-	configModules, diags := NewModuleSet(ctx, []ModuleModel{{Name: types.StringValue("RedisJSON")}})
+	configModules, diags := customtypes.NewDatabaseModuleSet(ctx, []customtypes.DatabaseModuleModel{{Name: types.StringValue("RedisJSON")}})
 	require.False(t, diags.HasError())
 
-	state := ProDatabaseModel{
-		RedisVersion:           types.StringValue("8.4"),
-		RedisVersionActual:     types.StringValue("8.6"),
-		Modules:                stateModules,
-		QueryPerformanceFactor: types.StringValue("Standard"),
-		Password:               types.StringValue("secret"),
-		RemoteBackup:           nullRemoteBackupList(),
-	}
+	state := testDatabasePlan()
+	state.RedisVersion = types.StringValue("8.4")
+	state.RedisVersionActual = types.StringValue("8.6")
+	state.Modules = stateModules
+	state.Password = types.StringValue("secret")
 	config := state
 	config.RedisVersion = types.StringValue("8.2")
 	config.Modules = configModules
-	config.QueryPerformanceFactor = types.StringValue("standard")
 	plan := config
 
-	adjusted := adjustProDatabasePlan(ctx, config, plan, state, true)
+	result, adjusted := modifyDatabasePlan(t, config, plan, state)
 	require.False(t, adjusted.Diagnostics.HasError())
-	assert.Equal(t, "8.4", adjusted.Plan.RedisVersion.ValueString())
-	assert.True(t, adjusted.Plan.Modules.Equal(configModules))
+	assert.Equal(t, "8.4", result.RedisVersion.ValueString())
+	assert.True(t, result.Modules.Equal(configModules))
 	assert.Empty(t, adjusted.RequiresReplace)
-	assert.Equal(t, "Standard", adjusted.Plan.QueryPerformanceFactor.ValueString())
 
 	state.RedisVersion = types.StringValue("7.2")
 	state.RedisVersionActual = types.StringValue("7.2")
 	config.RedisVersion = types.StringValue("7.4")
 	plan = config
 	plan.Modules = configModules
-	adjusted = adjustProDatabasePlan(ctx, config, plan, state, true)
+	result, adjusted = modifyDatabasePlan(t, config, plan, state)
 	require.False(t, adjusted.Diagnostics.HasError())
-	assert.Equal(t, "7.4", adjusted.Plan.RedisVersion.ValueString())
+	assert.Equal(t, "7.4", result.RedisVersion.ValueString())
 	require.Len(t, adjusted.RequiresReplace, 1)
 	assert.True(t, adjusted.RequiresReplace[0].Equal(path.Root("modules")))
 
 	config.EnablePasswordless = types.BoolValue(true)
 	config.Password = types.StringValue("secret")
 	plan = config
-	adjusted = adjustProDatabasePlan(ctx, config, plan, state, true)
+	_, adjusted = modifyDatabasePlan(t, config, plan, state)
 	assert.True(t, adjusted.Diagnostics.HasError())
 
 	config.EnablePasswordless = types.BoolNull()
 	config.Password = types.StringValue("secret")
 	plan = config
 	plan.EnablePasswordless = types.BoolValue(true)
-	adjusted = adjustProDatabasePlan(ctx, config, plan, state, true)
+	_, adjusted = modifyDatabasePlan(t, config, plan, state)
 	require.True(t, adjusted.Diagnostics.HasError())
 	assert.Contains(t, adjusted.Diagnostics.Errors()[0].Detail(), "cannot be true when \"password\" is set")
 
 	config.Password = types.StringNull()
 	config.EnablePasswordless = types.BoolValue(false)
-	config.RemoteBackup, diags = NewRemoteBackupList(ctx, []RemoteBackupModel{{
+	config.RemoteBackup, diags = customtypes.NewRemoteBackupList(ctx, []customtypes.RemoteBackupModel{{
 		Interval:    types.StringValue("every-6-hours"),
 		TimeUTC:     types.StringValue("16:00"),
 		StorageType: types.StringValue("s3"),
@@ -308,7 +328,7 @@ func TestAdjustProDatabasePlan(t *testing.T) {
 	}})
 	require.False(t, diags.HasError())
 	plan = config
-	adjusted = adjustProDatabasePlan(ctx, config, plan, state, true)
+	_, adjusted = modifyDatabasePlan(t, config, plan, state)
 	assert.True(t, adjusted.Diagnostics.HasError())
 	assert.Contains(t, adjusted.Diagnostics.Errors()[0].Detail(), "remote_backup.0.time_utc")
 
@@ -320,7 +340,7 @@ func TestAdjustProDatabasePlan(t *testing.T) {
 
 func TestApplyProDatabaseReadPreservesContracts(t *testing.T) {
 	ctx := context.Background()
-	modules, diags := NewModuleSet(ctx, []ModuleModel{{Name: types.StringValue("RedisBloom")}})
+	modules, diags := customtypes.NewDatabaseModuleSet(ctx, []customtypes.DatabaseModuleModel{{Name: types.StringValue("RedisBloom")}})
 	require.False(t, diags.HasError())
 	prior := ProDatabaseModel{
 		RedisVersion:                     types.StringValue("8.2"),
@@ -330,12 +350,12 @@ func TestApplyProDatabaseReadPreservesContracts(t *testing.T) {
 		AverageItemSizeInBytes:           types.Int64Value(0),
 		ExternalEndpointForOSSClusterAPI: types.BoolValue(false),
 		Modules:                          modules,
-		Alert:                            nullAlertSet(),
+		Alert:                            customtypes.DatabaseAlertSetNull(),
 		SourceIPs:                        types.SetNull(types.StringType),
 		ClientSSLCertificate:             types.StringValue(""),
 		ClientTLSCertificates:            types.ListNull(types.StringType),
 		PeriodicBackupPath:               types.StringValue(""),
-		RemoteBackup:                     nullRemoteBackupList(),
+		RemoteBackup:                     customtypes.RemoteBackupListNull(),
 		Tags:                             types.MapNull(types.StringType),
 		ReplicaOf:                        types.SetNull(types.StringType),
 		QueryPerformanceFactor:           types.StringNull(),
@@ -391,7 +411,7 @@ func TestApplyProDatabaseReadPreservesContracts(t *testing.T) {
 	assert.Equal(t, "emea", mapValue(t, updated.Tags, "market"))
 
 	prior.RedisVersion = types.StringNull()
-	prior.Modules = nullModuleSet()
+	prior.Modules = customtypes.DatabaseModuleSetNull()
 	prior.DatasetSizeInGB = types.Float64Null()
 	db.RedisVersion = redis.String("7.4")
 	db.Modules = nil
@@ -404,95 +424,13 @@ func TestApplyProDatabaseReadPreservesContracts(t *testing.T) {
 	assert.True(t, updated.Modules.IsNull())
 }
 
-func TestProDatabaseCRUDWithFakeAPI(t *testing.T) {
-	ctx := context.Background()
-	fake := &fakeProDatabaseAPI{nextID: 42, publicAccess: redis.Bool(true)}
-	fake.db = &databases.Database{
-		ID:                    redis.Int(42),
-		Name:                  redis.String("example"),
-		Protocol:              redis.String("redis"),
-		RedisVersion:          redis.String("7.4"),
-		RespVersion:           redis.String("resp3"),
-		DataPersistence:       redis.String("none"),
-		DataEvictionPolicy:    redis.String("volatile-lru"),
-		Replication:           redis.Bool(true),
-		ThroughputMeasurement: &databases.Throughput{By: redis.String("operations-per-second"), Value: redis.Int(1000)},
-		DatasetSizeInGB:       redis.Float64(1),
-		Security: &databases.Security{
-			Password:          redis.String("generated"),
-			SourceIPs:         []*string{redis.String("0.0.0.0/0")},
-			EnableTls:         redis.Bool(false),
-			EnableDefaultUser: redis.Bool(true),
-		},
-		Status: redis.String("active"),
-	}
-	resourceUnderTest := &proDatabaseResource{
-		api:                       fake,
-		waitForSubscriptionActive: func(context.Context, int, time.Duration) error { return nil },
-		waitForDatabaseActive:     func(context.Context, int, int, time.Duration) error { return nil },
-	}
-	plan := testDatabasePlan()
-	var diags diag.Diagnostics
-	resourceUnderTest.createDatabase(ctx, &plan, &diags, time.Second)
-	require.False(t, diags.HasError(), diags)
-	assert.Equal(t, "10/42", plan.ID.ValueString())
-	assert.Equal(t, int64(42), plan.DbID.ValueInt64())
-	assert.Equal(t, "generated", plan.Password.ValueString())
-	require.NotNil(t, fake.updated.SourceIP)
-	assert.Equal(t, "0.0.0.0/0", redis.StringValue(fake.updated.SourceIP[0]))
-	assert.Equal(t, "example", redis.StringValue(fake.created.Name))
-	assert.Empty(t, *fake.updated.Alerts)
+func ProDatabaseTestModel() ProDatabaseModel {
+	return testDatabasePlan()
+}
 
-	fake.publicAccess = redis.Bool(false)
-	plan = testDatabasePlan()
-	plan.ID = types.StringValue("10/42")
-	plan.DbID = types.Int64Value(42)
-	prior := plan
-	prior.RedisVersion = types.StringValue("7.2")
-	prior.RedisVersionActual = types.StringValue("7.2")
-	plan.RedisVersion = types.StringValue("7.4")
-	diags = nil
-	resourceUnderTest.updateDatabase(ctx, &plan, &prior, &diags, time.Second)
-	require.False(t, diags.HasError(), diags)
-	assert.Equal(t, "7.4", fake.upgraded)
-	require.NotEmpty(t, fake.updated.SourceIP)
-	assert.Equal(t, "10.0.0.0/8", redis.StringValue(fake.updated.SourceIP[0]))
-
-	prior.EnablePasswordless = types.BoolValue(true)
-	plan.EnablePasswordless = types.BoolValue(false)
-	plan.Password = types.StringValue("")
-	diags = nil
-	resourceUnderTest.updateDatabase(ctx, &plan, &prior, &diags, time.Second)
-	assert.True(t, diags.HasError())
-	assert.Contains(t, diags.Errors()[0].Detail(), "when disabling passwordless mode")
-
-	missing := &fakeProDatabaseAPI{getErr: &databases.NotFound{}}
-	reader := &proDatabaseResource{api: missing, waitForSubscriptionActive: resourceUnderTest.waitForSubscriptionActive, waitForDatabaseActive: resourceUnderTest.waitForDatabaseActive}
-	state := testDatabasePlan()
-	state.ID = types.StringValue("10/42")
-	diags = nil
-	reader.client = &client.ApiClient{WaitPollIntervalOverride: time.Millisecond}
-	reader.readDatabase(ctx, &state, &diags, 5*time.Millisecond)
-	require.True(t, diags.HasError())
-	assert.Contains(t, diags.Errors()[0].Detail(), "10/42 was not found")
-
-	deleter := &proDatabaseResource{api: missing, waitForSubscriptionActive: resourceUnderTest.waitForSubscriptionActive, waitForDatabaseActive: resourceUnderTest.waitForDatabaseActive}
-	diags = nil
-	deleter.deleteDatabase(ctx, &state, &diags, time.Second)
-	assert.True(t, diags.HasError())
-
-	failWait := &fakeProDatabaseAPI{nextID: 7, db: &databases.Database{Status: redis.String("pending")}}
-	failing := &proDatabaseResource{
-		api:                       failWait,
-		waitForSubscriptionActive: func(context.Context, int, time.Duration) error { return nil },
-		waitForDatabaseActive:     func(context.Context, int, int, time.Duration) error { return assert.AnError },
-	}
-	failedPlan := testDatabasePlan()
-	diags = nil
-	failing.createDatabase(ctx, &failedPlan, &diags, time.Second)
-	assert.True(t, diags.HasError())
-	assert.Equal(t, "10/7", failedPlan.ID.ValueString())
-	assert.Contains(t, diags.Errors()[0].Detail(), "last observed status")
+func ProDatabaseTestPlan(t *testing.T, model ProDatabaseModel) tfsdk.Plan {
+	t.Helper()
+	return mustPlan(t, databaseSchema(t), model)
 }
 
 func testDatabasePlan() ProDatabaseModel {
@@ -519,11 +457,11 @@ func testDatabasePlan() ProDatabaseModel {
 		ClientTLSCertificates:            types.ListNull(types.StringType),
 		PeriodicBackupPath:               types.StringValue(""),
 		ReplicaOf:                        types.SetNull(types.StringType),
-		Alert:                            nullAlertSet(),
-		Modules:                          nullModuleSet(),
+		Alert:                            customtypes.DatabaseAlertSetNull(),
+		Modules:                          customtypes.DatabaseModuleSetNull(),
 		SourceIPs:                        types.SetNull(types.StringType),
 		HashingPolicy:                    types.ListNull(types.StringType),
-		RemoteBackup:                     nullRemoteBackupList(),
+		RemoteBackup:                     customtypes.RemoteBackupListNull(),
 		Tags:                             types.MapNull(types.StringType),
 		RedisVersion:                     types.StringValue("7.4"),
 		Port:                             types.Int64Null(),
@@ -540,87 +478,10 @@ func mapValue(t *testing.T, value types.Map, key string) string {
 	return tags[key]
 }
 
-type fakeProDatabaseAPI struct {
-	nextID       int
-	db           *databases.Database
-	publicAccess *bool
-	created      databases.CreateDatabase
-	updated      databases.UpdateDatabase
-	upgraded     string
-	deleted      bool
-	tags         map[string]string
-	getErr       error
-	updateErr    error
-	createErr    error
-	accessErr    error
-	tagsErr      error
-	putTagsErr   error
-	upgradeErr   error
-}
-
-func (f *fakeProDatabaseAPI) Create(_ context.Context, _ int, create databases.CreateDatabase) (int, error) {
-	f.created = create
-	if f.createErr != nil {
-		return 0, f.createErr
-	}
-	if f.db != nil {
-		f.db.ID = redis.Int(f.nextID)
-	}
-	return f.nextID, nil
-}
-
-func (f *fakeProDatabaseAPI) Get(context.Context, int, int) (*databases.Database, error) {
-	if f.getErr != nil {
-		return nil, f.getErr
-	}
-	if f.deleted {
-		return nil, &databases.NotFound{}
-	}
-	return f.db, nil
-}
-
-func (f *fakeProDatabaseAPI) Update(_ context.Context, _ int, _ int, update databases.UpdateDatabase) error {
-	f.updated = update
-	return f.updateErr
-}
-
-func (f *fakeProDatabaseAPI) Delete(context.Context, int, int) error {
-	f.deleted = true
-	return f.getErr
-}
-
-func (f *fakeProDatabaseAPI) UpgradeRedisVersion(_ context.Context, _ int, _ int, upgrade databases.UpgradeRedisVersion) error {
-	f.upgraded = redis.StringValue(upgrade.TargetRedisVersion)
-	return f.upgradeErr
-}
-
-func (f *fakeProDatabaseAPI) SubscriptionPublicEndpointAccess(context.Context, int) (*bool, error) {
-	if f.accessErr != nil {
-		return nil, f.accessErr
-	}
-	return f.publicAccess, nil
-}
-
-func (f *fakeProDatabaseAPI) GetTags(context.Context, int, int) (map[string]string, error) {
-	if f.tagsErr != nil {
-		return nil, f.tagsErr
-	}
-	if f.tags == nil {
-		return map[string]string{}, nil
-	}
-	return f.tags, nil
-}
-
-func (f *fakeProDatabaseAPI) PutTags(_ context.Context, _ int, _ int, tags map[string]string) error {
-	f.tags = tags
-	return f.putTagsErr
-}
-
 func TestProDatabaseResourceMethods(t *testing.T) {
 	ctx := context.Background()
 	schemaResponse := databaseSchema(t)
-	fake := &fakeProDatabaseAPI{nextID: 42, publicAccess: redis.Bool(true), db: readyDatabase(42)}
-	resourceUnderTest := readyResource(fake)
+	resourceUnderTest := &proDatabaseResource{}
 
 	var metadata resource.MetadataResponse
 	resourceUnderTest.Metadata(ctx, resource.MetadataRequest{ProviderTypeName: "rediscloud"}, &metadata)
@@ -638,25 +499,7 @@ func TestProDatabaseResourceMethods(t *testing.T) {
 	var goodConfigure resource.ConfigureResponse
 	configured.Configure(ctx, resource.ConfigureRequest{ProviderData: &client.ApiClient{}}, &goodConfigure)
 	require.False(t, goodConfigure.Diagnostics.HasError())
-	assert.NotNil(t, configured.api)
-
-	createResponse := resource.CreateResponse{State: tfsdk.State{Schema: schemaResponse}}
-	resourceUnderTest.Create(ctx, resource.CreateRequest{Plan: mustPlan(t, schemaResponse, testDatabasePlan())}, &createResponse)
-	require.False(t, createResponse.Diagnostics.HasError(), createResponse.Diagnostics)
-	var created ProDatabaseModel
-	require.False(t, createResponse.State.Get(ctx, &created).HasError())
-	assert.Equal(t, "10/42", created.ID.ValueString())
-
-	readResponse := resource.ReadResponse{State: createResponse.State}
-	resourceUnderTest.Read(ctx, resource.ReadRequest{State: createResponse.State}, &readResponse)
-	require.False(t, readResponse.Diagnostics.HasError(), readResponse.Diagnostics)
-
-	updateResponse := resource.UpdateResponse{State: tfsdk.State{Schema: schemaResponse}}
-	resourceUnderTest.Update(ctx, resource.UpdateRequest{
-		Plan:  mustPlan(t, schemaResponse, created),
-		State: createResponse.State,
-	}, &updateResponse)
-	require.False(t, updateResponse.Diagnostics.HasError(), updateResponse.Diagnostics)
+	assert.NotNil(t, configured.client)
 
 	plan := mustPlan(t, schemaResponse, testDatabasePlan())
 	modify := resource.ModifyPlanResponse{Plan: plan}
@@ -683,101 +526,9 @@ func TestProDatabaseResourceMethods(t *testing.T) {
 	resourceUnderTest.ImportState(ctx, resource.ImportStateRequest{ID: "nope"}, &rejected)
 	assert.True(t, rejected.Diagnostics.HasError())
 
-	deleted := resource.DeleteResponse{}
-	resourceUnderTest.Delete(ctx, resource.DeleteRequest{State: createResponse.State}, &deleted)
-	require.False(t, deleted.Diagnostics.HasError(), deleted.Diagnostics)
-	assert.True(t, fake.deleted)
-
-	missing := readyResource(&fakeProDatabaseAPI{getErr: &databases.NotFound{}})
-	readCtx, cancel := context.WithTimeout(ctx, 5*time.Millisecond)
-	defer cancel()
-	missingResponse := resource.ReadResponse{State: createResponse.State}
-	missing.Read(readCtx, resource.ReadRequest{State: createResponse.State}, &missingResponse)
-	require.True(t, missingResponse.Diagnostics.HasError(), missingResponse.Diagnostics)
-	assert.True(t, missingResponse.State.Raw.Equal(createResponse.State.Raw))
 }
 
-func TestProDatabaseCRUDErrors(t *testing.T) {
-	ctx := context.Background()
-	var diags diag.Diagnostics
-	plan := testDatabasePlan()
-	(&proDatabaseResource{}).createDatabase(ctx, &plan, &diags, time.Second)
-	assert.True(t, diags.HasError())
-
-	diags = nil
-	plan.SubscriptionID = types.Int64Null()
-	readyResource(&fakeProDatabaseAPI{}).createDatabase(ctx, &plan, &diags, time.Second)
-	assert.True(t, diags.HasError())
-
-	diags = nil
-	plan = testDatabasePlan()
-	creating := readyResource(&fakeProDatabaseAPI{createErr: assert.AnError, db: readyDatabase(1)})
-	creating.createDatabase(ctx, &plan, &diags, time.Second)
-	assert.True(t, diags.HasError())
-	assert.True(t, plan.ID.IsNull() || plan.ID.IsUnknown())
-
-	diags = nil
-	waiting := &proDatabaseResource{api: &fakeProDatabaseAPI{}, waitForSubscriptionActive: func(context.Context, int, time.Duration) error {
-		return assert.AnError
-	}}
-	waiting.createDatabase(ctx, &plan, &diags, time.Second)
-	assert.Contains(t, diags.Errors()[0].Summary(), "Subscription not active")
-
-	state := testDatabasePlan()
-	state.ID = types.StringValue("not-an-id")
-	diags = nil
-	readyResource(&fakeProDatabaseAPI{}).readDatabase(ctx, &state, &diags, time.Second)
-	assert.True(t, diags.HasError())
-
-	state.ID = types.StringValue("10/42")
-	diags = nil
-	readyResource(&fakeProDatabaseAPI{getErr: assert.AnError}).readDatabase(ctx, &state, &diags, time.Second)
-	assert.Contains(t, diags.Errors()[0].Summary(), "Failed to read database")
-
-	diags = nil
-	readyResource(&fakeProDatabaseAPI{db: readyDatabase(42), accessErr: assert.AnError}).readDatabase(ctx, &state, &diags, time.Second)
-	assert.Contains(t, diags.Errors()[0].Summary(), "Failed to read subscription")
-
-	diags = nil
-	readyResource(&fakeProDatabaseAPI{db: readyDatabase(42), tagsErr: assert.AnError, publicAccess: redis.Bool(true)}).readDatabase(ctx, &state, &diags, time.Second)
-	assert.Contains(t, diags.Errors()[0].Summary(), "Failed to read database tags")
-
-	plan = testDatabasePlan()
-	plan.ID = types.StringValue("bad")
-	diags = nil
-	readyResource(&fakeProDatabaseAPI{}).updateDatabase(ctx, &plan, nil, &diags, time.Second)
-	assert.True(t, diags.HasError())
-
-	plan.ID = types.StringValue("10/42")
-	prior := plan
-	prior.RedisVersion = types.StringValue("7.2")
-	prior.RedisVersionActual = types.StringValue("7.2")
-	plan.RedisVersion = types.StringValue("7.4")
-	diags = nil
-	readyResource(&fakeProDatabaseAPI{upgradeErr: assert.AnError, db: readyDatabase(42), publicAccess: redis.Bool(true)}).updateDatabase(ctx, &plan, &prior, &diags, time.Second)
-	assert.Contains(t, diags.Errors()[0].Summary(), "Failed to change Redis version")
-
-	diags = nil
-	readyResource(&fakeProDatabaseAPI{updateErr: assert.AnError, db: readyDatabase(42), publicAccess: redis.Bool(true)}).updateDatabase(ctx, &plan, nil, &diags, time.Second)
-	assert.Contains(t, diags.Errors()[0].Summary(), "Failed to update database")
-
-	diags = nil
-	readyResource(&fakeProDatabaseAPI{putTagsErr: assert.AnError, db: readyDatabase(42), publicAccess: redis.Bool(true)}).updateDatabase(ctx, &plan, nil, &diags, time.Second)
-	assert.Contains(t, diags.Errors()[0].Summary(), "Failed to write database tags")
-
-	state.SubscriptionID = types.Int64Null()
-	diags = nil
-	readyResource(&fakeProDatabaseAPI{}).deleteDatabase(ctx, &state, &diags, time.Second)
-	assert.Contains(t, diags.Errors()[0].Summary(), "Missing subscription_id")
-
-	state = testDatabasePlan()
-	state.ID = types.StringValue("10/42")
-	diags = nil
-	deleter := readyResource(&fakeProDatabaseAPI{db: readyDatabase(42)})
-	deleter.deleteDatabase(ctx, &state, &diags, time.Second)
-	require.False(t, diags.HasError(), diags)
-
-	assert.Equal(t, assert.AnError.Error(), (&proDatabaseResource{api: &fakeProDatabaseAPI{}}).statusDetail(ctx, 1, 1, assert.AnError))
+func TestProDatabaseUnknownVersion(t *testing.T) {
 	assert.Equal(t, "", configuredRedisVersion(ProDatabaseModel{}, ProDatabaseModel{}, false))
 	assert.False(t, ShouldSuppressModuleDiffsForRedis8(""))
 	assert.False(t, ShouldSuppressModuleDiffsForRedis8("latest"))
@@ -786,80 +537,75 @@ func TestProDatabaseCRUDErrors(t *testing.T) {
 
 func TestProDatabaseValidatorsAndRequests(t *testing.T) {
 	ctx := context.Background()
-	assert.Contains(t, timeValidator{}.Description(ctx), "HH:MM")
-	assert.Equal(t, timeValidator{}.Description(ctx), timeValidator{}.MarkdownDescription(ctx))
+	assert.Contains(t, customvalidators.Time{}.Description(ctx), "HH:MM")
+	assert.Equal(t, customvalidators.Time{}.Description(ctx), customvalidators.Time{}.MarkdownDescription(ctx))
 
 	valid := validator.StringResponse{}
-	timeValidator{}.ValidateString(ctx, validator.StringRequest{ConfigValue: types.StringValue("16:05")}, &valid)
+	customvalidators.Time{}.ValidateString(ctx, validator.StringRequest{ConfigValue: types.StringValue("16:05")}, &valid)
 	assert.False(t, valid.Diagnostics.HasError())
-	timeValidator{}.ValidateString(ctx, validator.StringRequest{ConfigValue: types.StringNull()}, &valid)
+	customvalidators.Time{}.ValidateString(ctx, validator.StringRequest{ConfigValue: types.StringNull()}, &valid)
 	invalid := validator.StringResponse{}
-	timeValidator{}.ValidateString(ctx, validator.StringRequest{Path: path.Root("time_utc"), ConfigValue: types.StringValue("25:99")}, &invalid)
+	customvalidators.Time{}.ValidateString(ctx, validator.StringRequest{Path: path.Root("time_utc"), ConfigValue: types.StringValue("25:99")}, &invalid)
 	assert.True(t, invalid.Diagnostics.HasError())
 
-	assert.Contains(t, cidrValidator{}.Description(ctx), "CIDR")
-	assert.Equal(t, cidrValidator{}.Description(ctx), cidrValidator{}.MarkdownDescription(ctx))
+	assert.Contains(t, customvalidators.CIDR{}.Description(ctx), "CIDR")
+	assert.Equal(t, customvalidators.CIDR{}.Description(ctx), customvalidators.CIDR{}.MarkdownDescription(ctx))
 	cidrOK := validator.StringResponse{}
-	cidrValidator{}.ValidateString(ctx, validator.StringRequest{ConfigValue: types.StringValue("203.0.113.0/24")}, &cidrOK)
+	customvalidators.CIDR{}.ValidateString(ctx, validator.StringRequest{ConfigValue: types.StringValue("203.0.113.0/24")}, &cidrOK)
 	assert.False(t, cidrOK.Diagnostics.HasError())
 	cidrBad := validator.StringResponse{}
-	cidrValidator{}.ValidateString(ctx, validator.StringRequest{ConfigValue: types.StringValue("not-a-cidr")}, &cidrBad)
+	customvalidators.CIDR{}.ValidateString(ctx, validator.StringRequest{ConfigValue: types.StringValue("not-a-cidr")}, &cidrBad)
 	assert.True(t, cidrBad.Diagnostics.HasError())
-	cidrValidator{}.ValidateString(ctx, validator.StringRequest{ConfigValue: types.StringUnknown()}, &cidrOK)
+	customvalidators.CIDR{}.ValidateString(ctx, validator.StringRequest{ConfigValue: types.StringUnknown()}, &cidrOK)
 
 	assert.Contains(t, redisURLValidator{}.Description(ctx), "redis://")
 	assert.Equal(t, redisURLValidator{}.Description(ctx), redisURLValidator{}.MarkdownDescription(ctx))
 	urlOK := validator.StringResponse{}
 	redisURLValidator{}.ValidateString(ctx, validator.StringRequest{ConfigValue: types.StringValue("redis://host:6379")}, &urlOK)
 	assert.False(t, urlOK.Diagnostics.HasError())
-	urlBad := validator.StringResponse{}
-	redisURLValidator{}.ValidateString(ctx, validator.StringRequest{ConfigValue: types.StringValue("https://example.com")}, &urlBad)
-	assert.True(t, urlBad.Diagnostics.HasError())
+	for _, invalid := range []string{"https://example.com", "redis:///missing-host", "redis:opaque"} {
+		var response validator.StringResponse
+		redisURLValidator{}.ValidateString(ctx, validator.StringRequest{ConfigValue: types.StringValue(invalid)}, &response)
+		assert.True(t, response.Diagnostics.HasError(), invalid)
+	}
 
-	emptyName, nameDiags := NewModuleSet(ctx, []ModuleModel{{Name: types.StringValue("")}})
-	require.False(t, nameDiags.HasError())
-	moduleResponse := validator.SetResponse{}
-	moduleSetValidator{}.ValidateSet(ctx, validator.SetRequest{Path: path.Root("modules"), ConfigValue: emptyName.SetValue}, &moduleResponse)
-	assert.True(t, moduleResponse.Diagnostics.HasError())
-	assert.Equal(t, moduleSetValidator{}.Description(ctx), moduleSetValidator{}.MarkdownDescription(ctx))
-
-	assert.Contains(t, lowercaseTagsValidator{}.Description(ctx), "lower case")
-	assert.Equal(t, lowercaseTagsValidator{}.Description(ctx), lowercaseTagsValidator{}.MarkdownDescription(ctx))
+	assert.Contains(t, customvalidators.LowercaseTags{}.Description(ctx), "lower case")
+	assert.Equal(t, customvalidators.LowercaseTags{}.Description(ctx), customvalidators.LowercaseTags{}.MarkdownDescription(ctx))
 	tags, diags := types.MapValueFrom(ctx, types.StringType, map[string]string{"Market": "EMEA"})
 	require.False(t, diags.HasError())
 	tagResponse := validator.MapResponse{}
-	lowercaseTagsValidator{}.ValidateMap(ctx, validator.MapRequest{Path: path.Root("tags"), ConfigValue: tags}, &tagResponse)
+	customvalidators.LowercaseTags{}.ValidateMap(ctx, validator.MapRequest{Path: path.Root("tags"), ConfigValue: tags}, &tagResponse)
 	assert.True(t, tagResponse.Diagnostics.HasError())
 	assert.Contains(t, tagResponse.Diagnostics.Errors()[0].Detail(), "tag keys and values must be lower case")
-	lowercaseTagsValidator{}.ValidateMap(ctx, validator.MapRequest{ConfigValue: types.MapNull(types.StringType)}, &validator.MapResponse{})
+	customvalidators.LowercaseTags{}.ValidateMap(ctx, validator.MapRequest{ConfigValue: types.MapNull(types.StringType)}, &validator.MapResponse{})
 
-	assert.Equal(t, "rediscloud.pro.AlertSetType", NewAlertSetType().String())
-	assert.Equal(t, "rediscloud.pro.ModuleSetType", NewModuleSetType().String())
-	assert.Equal(t, "rediscloud.pro.RemoteBackupListType", NewRemoteBackupListType().String())
-	assert.True(t, NewAlertSetType().ValueType(ctx).Type(ctx).Equal(NewAlertSetType()))
-	assert.True(t, NewModuleSetType().ValueType(ctx).Type(ctx).Equal(NewModuleSetType()))
-	assert.True(t, NewRemoteBackupListType().ValueType(ctx).Type(ctx).Equal(NewRemoteBackupListType()))
-	converted, convertDiags := NewAlertSetType().ValueFromSet(ctx, types.SetNull(alertElementType))
+	assert.Equal(t, "rediscloud.customtypes.DatabaseAlertSetType", customtypes.NewDatabaseAlertSetType().String())
+	assert.Equal(t, "rediscloud.customtypes.DatabaseModuleSetType", customtypes.NewDatabaseModuleSetType().String())
+	assert.Equal(t, "rediscloud.customtypes.RemoteBackupListType", customtypes.NewRemoteBackupListType().String())
+	assert.True(t, customtypes.NewDatabaseAlertSetType().ValueType(ctx).Type(ctx).Equal(customtypes.NewDatabaseAlertSetType()))
+	assert.True(t, customtypes.NewDatabaseModuleSetType().ValueType(ctx).Type(ctx).Equal(customtypes.NewDatabaseModuleSetType()))
+	assert.True(t, customtypes.NewRemoteBackupListType().ValueType(ctx).Type(ctx).Equal(customtypes.NewRemoteBackupListType()))
+	converted, convertDiags := customtypes.NewDatabaseAlertSetType().ValueFromSet(ctx, types.SetNull(customtypes.NewDatabaseAlertSetType().ElementType()))
 	require.False(t, convertDiags.HasError())
-	assert.True(t, converted.(AlertSetValue).IsNull())
-	moduleConverted, moduleDiags := NewModuleSetType().ValueFromSet(ctx, types.SetNull(moduleElementType))
+	assert.True(t, converted.(customtypes.DatabaseAlertSetValue).IsNull())
+	moduleConverted, moduleDiags := customtypes.NewDatabaseModuleSetType().ValueFromSet(ctx, types.SetNull(customtypes.NewDatabaseModuleSetType().ElementType()))
 	require.False(t, moduleDiags.HasError())
-	assert.True(t, moduleConverted.(ModuleSetValue).IsNull())
-	backupConverted, backupDiags := NewRemoteBackupListType().ValueFromList(ctx, types.ListNull(remoteBackupElementType))
+	assert.True(t, moduleConverted.(customtypes.DatabaseModuleSetValue).IsNull())
+	backupConverted, backupDiags := customtypes.NewRemoteBackupListType().ValueFromList(ctx, types.ListNull(customtypes.NewRemoteBackupListType().ElementType()))
 	require.False(t, backupDiags.HasError())
-	assert.True(t, backupConverted.(RemoteBackupListValue).IsNull())
-	unknownModules := ModuleSetValue{SetValue: types.SetUnknown(moduleElementType)}
+	assert.True(t, backupConverted.(customtypes.RemoteBackupListValue).IsNull())
+	unknownModules := customtypes.DatabaseModuleSetValue{SetValue: types.SetUnknown(customtypes.NewDatabaseModuleSetType().ElementType())}
 	unknownTF, err := unknownModules.ToTerraformValue(ctx)
 	require.NoError(t, err)
 	assert.False(t, unknownTF.IsKnown())
-	unknownBackups := RemoteBackupListValue{ListValue: types.ListUnknown(remoteBackupElementType)}
+	unknownBackups := customtypes.RemoteBackupListValue{ListValue: types.ListUnknown(customtypes.NewRemoteBackupListType().ElementType())}
 	unknownBackupTF, err := unknownBackups.ToTerraformValue(ctx)
 	require.NoError(t, err)
 	assert.False(t, unknownBackupTF.IsKnown())
 
-	alerts, diags := NewAlertSet(ctx, []AlertModel{{Name: types.StringValue("dataset-size"), Value: types.Int64Value(80)}})
+	alerts, diags := customtypes.NewDatabaseAlertSet(ctx, []customtypes.DatabaseAlertModel{{Name: types.StringValue("dataset-size"), Value: types.Int64Value(80)}})
 	require.False(t, diags.HasError())
-	modules, diags := NewModuleSet(ctx, []ModuleModel{{Name: types.StringValue("RedisBloom")}})
+	modules, diags := customtypes.NewDatabaseModuleSet(ctx, []customtypes.DatabaseModuleModel{{Name: types.StringValue("RedisBloom")}})
 	require.False(t, diags.HasError())
 	hashes, diags := types.ListValueFrom(ctx, types.StringType, []string{"custom"})
 	require.False(t, diags.HasError())
@@ -942,16 +688,7 @@ func emptyState(resourceSchema schema.Schema) tfsdk.State {
 	return tfsdk.State{Schema: resourceSchema, Raw: tftypes.NewValue(terraformType, values)}
 }
 
-func readyResource(api proDatabaseAPI) *proDatabaseResource {
-	return &proDatabaseResource{
-		client:                    &client.ApiClient{WaitPollIntervalOverride: time.Millisecond},
-		api:                       api,
-		waitForSubscriptionActive: func(context.Context, int, time.Duration) error { return nil },
-		waitForDatabaseActive:     func(context.Context, int, int, time.Duration) error { return nil },
-	}
-}
-
-func readyDatabase(id int) *databases.Database {
+func ReadyProDatabase(id int) *databases.Database {
 	return &databases.Database{
 		ID:                    redis.Int(id),
 		Name:                  redis.String("example"),

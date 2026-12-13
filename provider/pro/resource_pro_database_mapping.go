@@ -8,7 +8,6 @@ import (
 	"github.com/RedisLabs/rediscloud-go-api/redis"
 	"github.com/RedisLabs/rediscloud-go-api/service/databases"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
-	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
@@ -93,21 +92,6 @@ func mapFromStrings(ctx context.Context, values map[string]string) (types.Map, d
 	return types.MapValueFrom(ctx, types.StringType, values)
 }
 
-// AlertsFromAPI maps database alerts onto the alert set.
-func AlertsFromAPI(ctx context.Context, alerts []*databases.Alert) (AlertSetValue, diag.Diagnostics) {
-	set, diags := customtypes.DatabaseAlertsFromAPI(ctx, alerts)
-	return AlertSetValue{SetValue: set.SetValue}, diags
-}
-
-// ModulesFromAPI maps database modules onto the modules set.
-func ModulesFromAPI(ctx context.Context, modules []*databases.Module) (ModuleSetValue, diag.Diagnostics) {
-	if len(modules) == 0 {
-		return nullModuleSet(), nil
-	}
-	set, diags := customtypes.DatabaseModulesFromAPI(ctx, modules)
-	return ModuleSetValue{SetValue: set.SetValue}, diags
-}
-
 // HashingPolicyFromAPI maps clustering regex rules. The provider's default
 // pair is stored as an empty list, matching the SDKv2 helper.
 func HashingPolicyFromAPI(ctx context.Context, rules []*databases.RegexRule) (types.List, diag.Diagnostics) {
@@ -146,53 +130,6 @@ func (backupTimePlanModifier) PlanModifyString(_ context.Context, req planmodifi
 	}
 }
 
-// RemoteBackupFromAPI maps the backup response. storage_type is not returned
-// by the API, so the prior state value is kept. An absent backup stays null
-// when the prior block was null, and becomes an empty list when a block is
-// being cleared. An unconfigured time stays null even if the API supplies a default.
-func RemoteBackupFromAPI(ctx context.Context, backup *databases.Backup, periodicBackupPath string, prior RemoteBackupListValue) (RemoteBackupListValue, diag.Diagnostics) {
-	if periodicBackupPath != "" || backup == nil || !redis.BoolValue(backup.Enabled) {
-		if prior.IsNull() || prior.IsUnknown() {
-			return nullRemoteBackupList(), nil
-		}
-		return emptyRemoteBackupList(ctx)
-	}
-
-	storageType := backupStorageType(ctx, prior)
-	timeUTC := types.StringPointerValue(backup.TimeUTC)
-	if !prior.IsNull() && !prior.IsUnknown() {
-		priorModels, diags := prior.AsModels(ctx)
-		if diags.HasError() {
-			return nullRemoteBackupList(), diags
-		}
-		if len(priorModels) == 1 {
-			priorTime := priorModels[0].TimeUTC
-			if !priorTime.IsUnknown() && priorTime.ValueString() == "" ||
-				backupTimesEquivalent(redis.StringValue(backup.Interval), priorTime.ValueString(), timeUTC.ValueString()) {
-				timeUTC = priorTime
-			}
-		}
-	}
-
-	return NewRemoteBackupList(ctx, []RemoteBackupModel{{
-		Interval:    types.StringValue(redis.StringValue(backup.Interval)),
-		TimeUTC:     timeUTC,
-		StorageType: types.StringValue(storageType),
-		StoragePath: types.StringValue(redis.StringValue(backup.Destination)),
-	}})
-}
-
-func backupStorageType(ctx context.Context, prior RemoteBackupListValue) string {
-	if prior.IsNull() || prior.IsUnknown() || len(prior.Elements()) == 0 {
-		return ""
-	}
-	models, diags := prior.AsModels(ctx)
-	if diags.HasError() || len(models) == 0 || models[0].StorageType.IsNull() || models[0].StorageType.IsUnknown() {
-		return ""
-	}
-	return models[0].StorageType.ValueString()
-}
-
 // TagsFromAPI maps the tags response. No tags stay null so an omitted block
 // does not drift against an empty map.
 func TagsFromAPI(ctx context.Context, tags map[string]string, prior types.Map) (types.Map, diag.Diagnostics) {
@@ -205,7 +142,7 @@ func TagsFromAPI(ctx context.Context, tags map[string]string, prior types.Map) (
 	return mapFromStrings(ctx, tags)
 }
 
-func alertsForRequest(ctx context.Context, alerts AlertSetValue) ([]*databases.Alert, diag.Diagnostics) {
+func alertsForRequest(ctx context.Context, alerts customtypes.DatabaseAlertSetValue) ([]*databases.Alert, diag.Diagnostics) {
 	if alerts.IsNull() || alerts.IsUnknown() {
 		return []*databases.Alert{}, nil
 	}
@@ -223,7 +160,7 @@ func alertsForRequest(ctx context.Context, alerts AlertSetValue) ([]*databases.A
 	return result, nil
 }
 
-func modulesForRequest(ctx context.Context, modules ModuleSetValue) ([]*databases.Module, diag.Diagnostics) {
+func modulesForRequest(ctx context.Context, modules customtypes.DatabaseModuleSetValue) ([]*databases.Module, diag.Diagnostics) {
 	if modules.IsNull() || modules.IsUnknown() {
 		return []*databases.Module{}, nil
 	}
@@ -242,7 +179,7 @@ func modulesForRequest(ctx context.Context, modules ModuleSetValue) ([]*database
 // An absent remote_backup block omits the field when periodic_backup_path is
 // present as a string, matching BuildBackupPlan. A null periodic path with no
 // block disables the backup.
-func backupConfigForRequest(ctx context.Context, backups RemoteBackupListValue, periodicBackupPath types.String) (*databases.DatabaseBackupConfig, diag.Diagnostics) {
+func backupConfigForRequest(ctx context.Context, backups customtypes.RemoteBackupListValue, periodicBackupPath types.String) (*databases.DatabaseBackupConfig, diag.Diagnostics) {
 	if backups.IsUnknown() {
 		return nil, nil
 	}
@@ -275,118 +212,12 @@ func backupConfigForRequest(ctx context.Context, backups RemoteBackupListValue, 
 	return config, nil
 }
 
-func moduleCount(ctx context.Context, modules ModuleSetValue) (int, diag.Diagnostics) {
+func moduleCount(ctx context.Context, modules customtypes.DatabaseModuleSetValue) (int, diag.Diagnostics) {
 	if modules.IsNull() || modules.IsUnknown() {
 		return 0, nil
 	}
 	models, diags := modules.AsModels(ctx)
 	return len(models), diags
-}
-
-type proDatabasePlanAdjustment struct {
-	Plan            ProDatabaseModel
-	RequiresReplace path.Paths
-	Diagnostics     diag.Diagnostics
-}
-
-// adjustProDatabasePlan applies the SDKv2 CustomizeDiff and DiffSuppressFunc
-// rules that have no schema-validator equivalent.
-func adjustProDatabasePlan(ctx context.Context, config, plan, state ProDatabaseModel, hasState bool) proDatabasePlanAdjustment {
-	var result proDatabasePlanAdjustment
-	result.Plan = plan
-
-	// SDKv2 can persist omitted collections as empty after refresh.
-	if config.Tags.IsNull() {
-		result.Plan.Tags = config.Tags
-		if hasState && !state.Tags.IsUnknown() && len(state.Tags.Elements()) == 0 {
-			result.Plan.Tags = state.Tags
-		}
-	}
-	if config.ClientTLSCertificates.IsNull() {
-		result.Plan.ClientTLSCertificates = config.ClientTLSCertificates
-		if hasState && !state.ClientTLSCertificates.IsUnknown() && len(state.ClientTLSCertificates.Elements()) == 0 {
-			result.Plan.ClientTLSCertificates = state.ClientTLSCertificates
-		}
-	}
-
-	// Use the planned value. Config omits the schema default, so a null
-	// enable_passwordless is false there and true on the plan when state or
-	// the default says passwordless. The conflict check and the password
-	// clear have to see the same value.
-	if password, ok := knownString(config.Password); ok && result.Plan.EnablePasswordless.ValueBool() {
-		if err := ShouldRejectPasswordlessWithPassword(true, true, password); err != nil {
-			result.Diagnostics.AddError("Conflicting attributes", err.Error())
-		}
-	}
-	if result.Plan.EnablePasswordless.ValueBool() {
-		result.Plan.Password = types.StringValue("")
-	} else if hasState && config.Password.IsNull() {
-		result.Plan.Password = state.Password
-	}
-
-	if periodic, ok := knownString(config.PeriodicBackupPath); ok && periodic != "" &&
-		!config.RemoteBackup.IsNull() && !config.RemoteBackup.IsUnknown() && len(config.RemoteBackup.Elements()) > 0 {
-		result.Diagnostics.AddError(
-			"Conflicting attributes",
-			`"periodic_backup_path" cannot be specified when "remote_backup" is specified`,
-		)
-	}
-
-	if !config.RemoteBackup.IsNull() && !config.RemoteBackup.IsUnknown() {
-		backups, diags := config.RemoteBackup.AsModels(ctx)
-		result.Diagnostics.Append(diags...)
-		if !diags.HasError() {
-			for _, backup := range backups {
-				timeUTC, ok := knownString(backup.TimeUTC)
-				if ok && timeUTC != "" && backup.Interval.ValueString() != databases.BackupIntervalEvery12Hours && backup.Interval.ValueString() != databases.BackupIntervalEvery24Hours {
-					result.Diagnostics.AddError("Invalid remote_backup", remoteBackupIntervalError())
-				}
-			}
-		}
-	}
-
-	if hasState && !plan.RemoteBackup.IsNull() && !plan.RemoteBackup.IsUnknown() && !state.RemoteBackup.IsNull() && !state.RemoteBackup.IsUnknown() {
-		plannedBackups, plannedDiags := plan.RemoteBackup.AsModels(ctx)
-		stateBackups, stateDiags := state.RemoteBackup.AsModels(ctx)
-		result.Diagnostics.Append(plannedDiags...)
-		result.Diagnostics.Append(stateDiags...)
-		if !plannedDiags.HasError() && !stateDiags.HasError() && len(plannedBackups) == 1 && len(stateBackups) == 1 {
-			plannedTime, plannedOK := knownString(plannedBackups[0].TimeUTC)
-			stateTime, stateOK := knownString(stateBackups[0].TimeUTC)
-			interval := plannedBackups[0].Interval.ValueString()
-			if plannedOK && stateOK && backupTimesEquivalent(interval, stateTime, plannedTime) {
-				plannedBackups[0].TimeUTC = stateBackups[0].TimeUTC
-				updated, diags := NewRemoteBackupList(ctx, plannedBackups)
-				result.Diagnostics.Append(diags...)
-				if !diags.HasError() {
-					result.Plan.RemoteBackup = updated
-				}
-			}
-		}
-	}
-
-	result.Plan.RedisVersion = adjustRedisVersionPlan(config, result.Plan, state, hasState)
-
-	if hasState && config.QueryPerformanceFactor.IsNull() && shouldUpgradeRedisVersion(state.RedisVersion, result.Plan.RedisVersion, state.RedisVersionActual) {
-		// Redis can set a new default for the query performance factor during an upgrade.
-		result.Plan.QueryPerformanceFactor = types.StringUnknown()
-	} else if stateQPF, stateOK := knownString(state.QueryPerformanceFactor); hasState && stateOK {
-		if configQPF, configOK := knownString(config.QueryPerformanceFactor); configOK && strings.EqualFold(configQPF, stateQPF) {
-			result.Plan.QueryPerformanceFactor = state.QueryPerformanceFactor
-		}
-	}
-
-	version := configuredRedisVersion(config, state, hasState)
-	if hasState && ShouldWarnRedis8Modules(version, len(config.Modules.Elements()) > 0) {
-		logRedis8ModulesWarning(version)
-	}
-	if hasState && !ShouldSuppressModuleDiffsForRedis8(version) &&
-		!plan.Modules.IsUnknown() && !state.Modules.IsUnknown() && !plan.Modules.Equal(state.Modules) &&
-		(!plan.Modules.IsNull() || len(state.Modules.Elements()) > 0) {
-		result.RequiresReplace = append(result.RequiresReplace, path.Root("modules"))
-	}
-
-	return result
 }
 
 func buildCreateDatabase(ctx context.Context, plan ProDatabaseModel) (databases.CreateDatabase, diag.Diagnostics) {
@@ -630,21 +461,23 @@ func applyProDatabaseRead(ctx context.Context, model ProDatabaseModel, db *datab
 	if ShouldSuppressModuleDiffsForRedis8(version) {
 		// SDKv2 could store omitted modules as an empty set; Redis 8 bundles are independent of this input.
 		if len(model.Modules.Elements()) == 0 {
-			model.Modules = nullModuleSet()
+			model.Modules = customtypes.DatabaseModuleSetNull()
 		}
+	} else if len(db.Modules) == 0 {
+		model.Modules = customtypes.DatabaseModuleSetNull()
 	} else {
-		modules, moduleDiags := ModulesFromAPI(ctx, db.Modules)
+		modules, moduleDiags := customtypes.DatabaseModulesFromAPI(ctx, db.Modules)
 		diags.Append(moduleDiags...)
 		if !moduleDiags.HasError() {
 			model.Modules = modules
 		}
 	}
 
-	alerts, alertDiags := AlertsFromAPI(ctx, db.Alerts)
+	alerts, alertDiags := customtypes.DatabaseAlertsFromAPI(ctx, db.Alerts)
 	diags.Append(alertDiags...)
 	if !alertDiags.HasError() {
 		if len(alerts.Elements()) == 0 && (model.Alert.IsNull() || model.Alert.IsUnknown()) {
-			model.Alert = nullAlertSet()
+			model.Alert = customtypes.DatabaseAlertSetNull()
 		} else {
 			model.Alert = alerts
 		}
@@ -744,7 +577,7 @@ func applyProDatabaseRead(ctx context.Context, model ProDatabaseModel, db *datab
 	}
 
 	periodic, _ := knownString(model.PeriodicBackupPath)
-	remoteBackup, backupDiags := RemoteBackupFromAPI(ctx, db.Backup, periodic, model.RemoteBackup)
+	remoteBackup, backupDiags := customtypes.RemoteBackupFromAPI(ctx, db.Backup, periodic, model.RemoteBackup)
 	diags.Append(backupDiags...)
 	model.RemoteBackup = remoteBackup
 

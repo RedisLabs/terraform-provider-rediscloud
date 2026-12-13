@@ -26,9 +26,11 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/client"
+	"github.com/RedisLabs/terraform-provider-rediscloud/provider/customplanmodifiers"
+	"github.com/RedisLabs/terraform-provider-rediscloud/provider/customtypes"
+	"github.com/RedisLabs/terraform-provider-rediscloud/provider/customvalidators"
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/utils"
 )
 
@@ -48,10 +50,7 @@ const (
 
 // proDatabaseResource is the framework implementation of rediscloud_subscription_database.
 type proDatabaseResource struct {
-	client                    *client.ApiClient
-	api                       proDatabaseAPI
-	waitForSubscriptionActive func(ctx context.Context, subscriptionID int, timeout time.Duration) error
-	waitForDatabaseActive     func(ctx context.Context, subscriptionID, databaseID int, timeout time.Duration) error
+	client *client.ApiClient
 }
 
 // NewProDatabaseResource returns the framework pro database resource.
@@ -76,7 +75,6 @@ func (r *proDatabaseResource) Configure(_ context.Context, req resource.Configur
 		return
 	}
 	r.client = apiClient
-	r.api = liveProDatabaseAPI{client: apiClient}
 }
 
 func (r *proDatabaseResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
@@ -124,9 +122,10 @@ func (r *proDatabaseResource) Schema(ctx context.Context, _ resource.SchemaReque
 				},
 			},
 			"memory_limit_in_gb": schema.Float64Attribute{
-				Description: "(Deprecated) Maximum memory usage for this specific database",
-				Optional:    true,
-				Computed:    true,
+				Description:        "Maximum memory usage for this specific database",
+				DeprecationMessage: "Use `dataset_size_in_gb` instead. Databases configured with `memory_limit_in_gb` cannot be imported.",
+				Optional:           true,
+				Computed:           true,
 				Validators: []validator.Float64{
 					float64validator.ExactlyOneOf(path.MatchRoot("dataset_size_in_gb")),
 				},
@@ -138,9 +137,6 @@ func (r *proDatabaseResource) Schema(ctx context.Context, _ resource.SchemaReque
 				Description: "Maximum amount of data in the dataset for this specific database in GB",
 				Optional:    true,
 				Computed:    true,
-				Validators: []validator.Float64{
-					float64validator.ExactlyOneOf(path.MatchRoot("memory_limit_in_gb")),
-				},
 				PlanModifiers: []planmodifier.Float64{
 					float64planmodifier.UseStateForUnknown(),
 				},
@@ -223,7 +219,6 @@ func (r *proDatabaseResource) Schema(ctx context.Context, _ resource.SchemaReque
 				Computed:    true,
 				Validators: []validator.Int64{
 					int64validator.Between(0, 100),
-					int64validator.ConflictsWith(path.MatchRoot("average_item_size_in_bytes")),
 				},
 				PlanModifiers: []planmodifier.Int64{
 					int64planmodifier.UseStateForUnknown(),
@@ -244,16 +239,10 @@ func (r *proDatabaseResource) Schema(ctx context.Context, _ resource.SchemaReque
 			"public_endpoint": schema.StringAttribute{
 				Description: "Public endpoint to access the database",
 				Computed:    true,
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"private_endpoint": schema.StringAttribute{
 				Description: "Private endpoint to access the database",
 				Computed:    true,
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"client_ssl_certificate": schema.StringAttribute{
 				Description: "SSL certificate to authenticate user connections",
@@ -270,14 +259,14 @@ func (r *proDatabaseResource) Schema(ctx context.Context, _ resource.SchemaReque
 				Optional:    true,
 				Computed:    true,
 				ElementType: types.StringType,
-				Validators: []validator.List{
-					listvalidator.ConflictsWith(path.MatchRoot("client_ssl_certificate")),
-				},
 			},
 			"periodic_backup_path": schema.StringAttribute{
 				Description:        "Path that will be used to store database backup files",
 				Optional:           true,
 				DeprecationMessage: "Use `remote_backup` block instead",
+				Validators: []validator.String{
+					stringvalidator.ConflictsWith(path.MatchRoot("remote_backup").AtListIndex(0)),
+				},
 				//TODO(TF3.0) make periodic_backup_path nullable
 				Computed: true,
 				Default:  stringdefault.StaticString(""),
@@ -295,6 +284,7 @@ func (r *proDatabaseResource) Schema(ctx context.Context, _ resource.SchemaReque
 				Optional:    true,
 				Computed:    true,
 				PlanModifiers: []planmodifier.String{
+					customplanmodifiers.UseStateIfEqualFold{},
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
@@ -305,7 +295,7 @@ func (r *proDatabaseResource) Schema(ctx context.Context, _ resource.SchemaReque
 				ElementType: types.StringType,
 				Validators: []validator.Set{
 					setvalidator.SizeAtLeast(1),
-					setvalidator.ValueStringsAre(cidrValidator{}),
+					setvalidator.ValueStringsAre(customvalidators.CIDR{}),
 				},
 				PlanModifiers: []planmodifier.Set{
 					setplanmodifier.UseStateForUnknown(),
@@ -354,7 +344,7 @@ func (r *proDatabaseResource) Schema(ctx context.Context, _ resource.SchemaReque
 				Computed:    true,
 				ElementType: types.StringType,
 				Validators: []validator.Map{
-					lowercaseTagsValidator{},
+					customvalidators.LowercaseTags{},
 				},
 			},
 			// SDKv2 stored modules as a set attribute (ConfigModeAttr), not a
@@ -363,11 +353,10 @@ func (r *proDatabaseResource) Schema(ctx context.Context, _ resource.SchemaReque
 			"modules": schema.SetAttribute{
 				Description: "Modules to be provisioned in the database. Note: NOT supported for Redis 8.0 and higher as modules are bundled by default.",
 				Optional:    true,
-				ElementType: moduleElementType,
-				CustomType:  NewModuleSetType(),
+				ElementType: customtypes.NewDatabaseModuleSetType().ElementType(),
+				CustomType:  customtypes.NewDatabaseModuleSetType(),
 				Validators: []validator.Set{
 					setvalidator.SizeAtLeast(1),
-					moduleSetValidator{},
 				},
 			},
 		},
@@ -380,7 +369,7 @@ func (r *proDatabaseResource) Schema(ctx context.Context, _ resource.SchemaReque
 			}),
 			"alert": schema.SetNestedBlock{
 				Description: "Set of alerts to enable on the database",
-				CustomType:  NewAlertSetType(),
+				CustomType:  customtypes.NewDatabaseAlertSetType(),
 				NestedObject: schema.NestedBlockObject{
 					Attributes: map[string]schema.Attribute{
 						"name": schema.StringAttribute{
@@ -399,7 +388,7 @@ func (r *proDatabaseResource) Schema(ctx context.Context, _ resource.SchemaReque
 			},
 			"remote_backup": schema.ListNestedBlock{
 				Description: "An object that specifies the backup options for the database",
-				CustomType:  NewRemoteBackupListType(),
+				CustomType:  customtypes.NewRemoteBackupListType(),
 				Validators: []validator.List{
 					listvalidator.SizeAtMost(1),
 				},
@@ -420,7 +409,7 @@ func (r *proDatabaseResource) Schema(ctx context.Context, _ resource.SchemaReque
 								backupTimePlanModifier{},
 							},
 							Validators: []validator.String{
-								timeValidator{},
+								customvalidators.Time{},
 							},
 						},
 						"storage_type": schema.StringAttribute{
@@ -463,27 +452,112 @@ func (r *proDatabaseResource) ModifyPlan(ctx context.Context, req resource.Modif
 			return
 		}
 	}
-	adjusted := adjustProDatabasePlan(ctx, config, plan, state, hasState)
-	resp.Diagnostics.Append(adjusted.Diagnostics...)
+	// SDKv2 can persist omitted collections as empty after refresh.
+	if config.Tags.IsNull() {
+		plan.Tags = config.Tags
+		if hasState && !state.Tags.IsUnknown() && len(state.Tags.Elements()) == 0 {
+			plan.Tags = state.Tags
+		}
+	}
+	if config.ClientTLSCertificates.IsNull() {
+		plan.ClientTLSCertificates = config.ClientTLSCertificates
+		if hasState && !state.ClientTLSCertificates.IsUnknown() && len(state.ClientTLSCertificates.Elements()) == 0 {
+			plan.ClientTLSCertificates = state.ClientTLSCertificates
+		}
+	}
+
+	// Use the planned value. Config omits the schema default, so a null
+	// enable_passwordless is false there and true on the plan when state or
+	// the default says passwordless. The conflict check and the password
+	// clear have to see the same value.
+	if password, ok := knownString(config.Password); ok && plan.EnablePasswordless.ValueBool() {
+		if err := ShouldRejectPasswordlessWithPassword(true, true, password); err != nil {
+			resp.Diagnostics.AddError("Conflicting attributes", err.Error())
+		}
+	}
+	if plan.EnablePasswordless.ValueBool() {
+		plan.Password = types.StringValue("")
+	} else if hasState && config.Password.IsNull() {
+		plan.Password = state.Password
+	}
+
+	if !config.RemoteBackup.IsNull() && !config.RemoteBackup.IsUnknown() {
+		backups, diags := config.RemoteBackup.AsModels(ctx)
+		resp.Diagnostics.Append(diags...)
+		if !diags.HasError() {
+			for _, backup := range backups {
+				timeUTC, ok := knownString(backup.TimeUTC)
+				if ok && timeUTC != "" && !backup.Interval.IsUnknown() && backup.Interval.ValueString() != databases.BackupIntervalEvery12Hours && backup.Interval.ValueString() != databases.BackupIntervalEvery24Hours {
+					resp.Diagnostics.AddError("Invalid remote_backup", remoteBackupIntervalError())
+				}
+			}
+		}
+	}
+
+	if hasState && !plan.RemoteBackup.IsNull() && !plan.RemoteBackup.IsUnknown() && !state.RemoteBackup.IsNull() && !state.RemoteBackup.IsUnknown() {
+		plannedBackups, plannedDiags := plan.RemoteBackup.AsModels(ctx)
+		stateBackups, stateDiags := state.RemoteBackup.AsModels(ctx)
+		resp.Diagnostics.Append(plannedDiags...)
+		resp.Diagnostics.Append(stateDiags...)
+		if !plannedDiags.HasError() && !stateDiags.HasError() && len(plannedBackups) == 1 && len(stateBackups) == 1 {
+			plannedTime, plannedOK := knownString(plannedBackups[0].TimeUTC)
+			stateTime, stateOK := knownString(stateBackups[0].TimeUTC)
+			interval := plannedBackups[0].Interval.ValueString()
+			if plannedOK && stateOK && customtypes.BackupTimesEquivalent(interval, stateTime, plannedTime) {
+				plannedBackups[0].TimeUTC = stateBackups[0].TimeUTC
+				updated, diags := customtypes.NewRemoteBackupList(ctx, plannedBackups)
+				resp.Diagnostics.Append(diags...)
+				if !diags.HasError() {
+					plan.RemoteBackup = updated
+				}
+			}
+		}
+	}
+
+	plan.RedisVersion = adjustRedisVersionPlan(config, plan, state, hasState)
+
+	if hasState && config.QueryPerformanceFactor.IsNull() && shouldUpgradeRedisVersion(state.RedisVersion, plan.RedisVersion, state.RedisVersionActual) {
+		// Redis can set a new default for the query performance factor during an upgrade.
+		plan.QueryPerformanceFactor = types.StringUnknown()
+	}
+
+	version := configuredRedisVersion(config, state, hasState)
+	if hasState && ShouldWarnRedis8Modules(version, len(config.Modules.Elements()) > 0) {
+		logRedis8ModulesWarning(version)
+	}
+	if hasState && !ShouldSuppressModuleDiffsForRedis8(version) &&
+		!plan.Modules.IsUnknown() && !state.Modules.IsUnknown() && !plan.Modules.Equal(state.Modules) &&
+		(!plan.Modules.IsNull() || len(state.Modules.Elements()) > 0) {
+		resp.RequiresReplace = append(resp.RequiresReplace, path.Root("modules"))
+	}
+
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	resp.RequiresReplace = append(resp.RequiresReplace, adjusted.RequiresReplace...)
-	resp.Diagnostics.Append(resp.Plan.Set(ctx, &adjusted.Plan)...)
-	if resp.Diagnostics.HasError() || !hasState || !adjusted.Plan.RedisVersionActual.IsUnknown() {
+	resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
+	if resp.Diagnostics.HasError() || !hasState {
 		return
 	}
-	// Suppressed configuration differences can leave only the computed version unknown.
-	// Keep the refreshed version for a no-op; a real update may observe a different version.
+
+	// Suppressed differences can leave only computed values unknown. Reuse
+	// refreshed values only for a no-op, as an update can change all three.
 	unchanged := resp.Plan
-	resp.Diagnostics.Append(unchanged.SetAttribute(ctx, path.Root("redis_version_actual"), state.RedisVersionActual)...)
+	if plan.RedisVersionActual.IsUnknown() {
+		resp.Diagnostics.Append(unchanged.SetAttribute(ctx, path.Root("redis_version_actual"), state.RedisVersionActual)...)
+	}
+	if plan.PublicEndpoint.IsUnknown() {
+		resp.Diagnostics.Append(unchanged.SetAttribute(ctx, path.Root("public_endpoint"), state.PublicEndpoint)...)
+	}
+	if plan.PrivateEndpoint.IsUnknown() {
+		resp.Diagnostics.Append(unchanged.SetAttribute(ctx, path.Root("private_endpoint"), state.PrivateEndpoint)...)
+	}
 	if !resp.Diagnostics.HasError() && unchanged.Raw.Equal(req.State.Raw) {
 		resp.Plan = unchanged
 	}
 }
 
 func (r *proDatabaseResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	subID, dbID, err := ToDatabaseId(req.ID)
+	subID, dbID, err := utils.ParseResourceId(req.ID)
 	if err != nil {
 		resp.Diagnostics.AddError("Invalid import ID", fmt.Sprintf("Expected import ID in format 'subscription_id/db_id', got: %s. Error: %s", req.ID, err.Error()))
 		return
@@ -491,110 +565,4 @@ func (r *proDatabaseResource) ImportState(ctx context.Context, req resource.Impo
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), utils.BuildResourceId(subID, dbID))...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("subscription_id"), int64(subID))...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("db_id"), int64(dbID))...)
-}
-
-func (r *proDatabaseResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var plan ProDatabaseModel
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	createTimeout, diags := plan.Timeouts.Create(ctx, proDatabaseCreateDefaultTimeout)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	ctx, cancel := context.WithTimeout(ctx, createTimeout)
-	defer cancel()
-
-	r.createDatabase(ctx, &plan, &resp.Diagnostics, createTimeout)
-	if plan.ID.IsNull() || plan.ID.IsUnknown() {
-		return
-	}
-	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
-	if resp.Diagnostics.HasError() {
-		// Terraform cannot persist unknown values. Keep the acknowledged ID and
-		// known configuration if a wait or a subsequent write failed.
-		recovered, err := tftypes.Transform(resp.State.Raw, func(_ *tftypes.AttributePath, value tftypes.Value) (tftypes.Value, error) {
-			if !value.IsKnown() {
-				return tftypes.NewValue(value.Type(), nil), nil
-			}
-			return value, nil
-		})
-		if err != nil {
-			resp.Diagnostics.AddError("Failed to preserve database recovery state", err.Error())
-			return
-		}
-		resp.State.Raw = recovered
-	}
-}
-
-func (r *proDatabaseResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var state ProDatabaseModel
-	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	readTimeout, diags := state.Timeouts.Read(ctx, proDatabaseReadDefaultTimeout)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	ctx, cancel := context.WithTimeout(ctx, readTimeout)
-	defer cancel()
-
-	r.readDatabase(ctx, &state, &resp.Diagnostics, readTimeout)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
-}
-
-func (r *proDatabaseResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan ProDatabaseModel
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	var state ProDatabaseModel
-	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	plan.ID = state.ID
-	plan.DbID = state.DbID
-
-	updateTimeout, diags := plan.Timeouts.Update(ctx, proDatabaseUpdateDefaultTimeout)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	ctx, cancel := context.WithTimeout(ctx, updateTimeout)
-	defer cancel()
-
-	r.updateDatabase(ctx, &plan, &state, &resp.Diagnostics, updateTimeout)
-	if !resp.Diagnostics.HasError() {
-		r.readDatabase(ctx, &plan, &resp.Diagnostics, updateTimeout)
-	}
-	if resp.Diagnostics.HasError() {
-		resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
-		return
-	}
-	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
-}
-
-func (r *proDatabaseResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var state ProDatabaseModel
-	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	deleteTimeout, diags := state.Timeouts.Delete(ctx, proDatabaseDeleteDefaultTimeout)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	ctx, cancel := context.WithTimeout(ctx, deleteTimeout)
-	defer cancel()
-	r.deleteDatabase(ctx, &state, &resp.Diagnostics, deleteTimeout)
 }

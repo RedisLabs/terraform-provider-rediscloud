@@ -46,18 +46,19 @@ func TestProDatabaseBackupWithoutTime(t *testing.T) {
 		{name: "legacy empty time in state", interval: databases.BackupIntervalEvery6Hours, configuredTime: config.StringVariable(""), wantTime: knownvalue.StringExact("")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			factory, _ := pro.ProDatabaseBackupTestFactory(&databases.Backup{
+			f := newProDatabaseFixture()
+			f.db.Backup = &databases.Backup{
 				Enabled:     redis.Bool(true),
 				Interval:    redis.String(tc.interval),
 				TimeUTC:     tc.apiTime,
 				Destination: redis.String("s3://bucket/path"),
-			})
+			}
 			initial := config.Variables{"interval": config.StringVariable(tc.interval)}
 			if tc.configuredTime != nil {
 				initial["time_utc"] = tc.configuredTime
 			}
 			resource.UnitTest(t, resource.TestCase{
-				ProtoV5ProviderFactories: testhelpers.FrameworkProviderFactories(nil, factory),
+				ProtoV5ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, f.api), pro.NewProDatabaseResource),
 				Steps: []resource.TestStep{
 					{
 						ConfigFile: fixture, ConfigVariables: initial,
@@ -78,14 +79,15 @@ func TestProDatabaseBackupWithoutTime(t *testing.T) {
 func TestProDatabaseRemoveBackupTime(t *testing.T) {
 	fixture := config.StaticFile("testdata/pro_database_backup_without_time.tf")
 	interval := config.StringVariable(databases.BackupIntervalEvery24Hours)
-	factory, update := pro.ProDatabaseBackupTestFactory(&databases.Backup{
+	f := newProDatabaseFixture()
+	f.db.Backup = &databases.Backup{
 		Enabled:     redis.Bool(true),
 		Interval:    redis.String(databases.BackupIntervalEvery24Hours),
 		TimeUTC:     redis.String("02:00"),
 		Destination: redis.String("s3://bucket/path"),
-	})
+	}
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.FrameworkProviderFactories(nil, factory),
+		ProtoV5ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, f.api), pro.NewProDatabaseResource),
 		Steps: []resource.TestStep{
 			{ConfigFile: fixture, ConfigVariables: config.Variables{"interval": interval, "time_utc": config.StringVariable("02:00")}},
 			{
@@ -99,6 +101,7 @@ func TestProDatabaseRemoveBackupTime(t *testing.T) {
 			},
 		},
 	})
+	update := f.snapshot().updated
 	require.NotNil(t, update.RemoteBackup)
 	require.Nil(t, update.RemoteBackup.TimeUTC)
 }

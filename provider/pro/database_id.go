@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// ToDatabaseId parses a pro database import or state id.
+// ToDatabaseId retains the legacy Essentials database ID format.
 // "subscription/database" yields both ids. A single segment yields a database
 // id and a zero subscription id, matching the SDKv2 importer.
 func ToDatabaseId(id string) (int, int, error) {

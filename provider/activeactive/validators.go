@@ -4,45 +4,9 @@ import (
 	"context"
 	"fmt"
 	"regexp"
-	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 )
-
-// timeValidator validates that a string is a valid time in HH:MM format.
-type timeValidator struct{}
-
-func (v timeValidator) Description(_ context.Context) string {
-	return "value must be a valid time in HH:MM format (24-hour)"
-}
-
-func (v timeValidator) MarkdownDescription(_ context.Context) string {
-	return "value must be a valid time in HH:MM format (24-hour)"
-}
-
-func (v timeValidator) ValidateString(ctx context.Context, req validator.StringRequest, resp *validator.StringResponse) {
-	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
-		return
-	}
-
-	value := req.ConfigValue.ValueString()
-	if value == "" {
-		return
-	}
-
-	if _, err := time.Parse("15:04", value); err != nil {
-		resp.Diagnostics.AddAttributeError(
-			req.Path,
-			"Invalid time format",
-			fmt.Sprintf("Value must be a valid time in HH:MM format (24-hour), got: %q", value),
-		)
-	}
-}
-
-// TimeValidator returns a validator that checks for valid HH:MM time format.
-func TimeValidator() validator.String {
-	return timeValidator{}
-}
 
 // respVersionValidator validates that the RESP version is either "resp2" or "resp3".
 type respVersionValidator struct{}

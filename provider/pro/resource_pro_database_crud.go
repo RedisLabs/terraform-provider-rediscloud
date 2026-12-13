@@ -9,19 +9,35 @@ import (
 
 	"github.com/RedisLabs/rediscloud-go-api/redis"
 	"github.com/RedisLabs/rediscloud-go-api/service/databases"
+	redisTags "github.com/RedisLabs/rediscloud-go-api/service/tags"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/utils"
 )
 
-func (r *proDatabaseResource) createDatabase(ctx context.Context, plan *ProDatabaseModel, diagnostics *diag.Diagnostics, timeout time.Duration) {
-	if r.api == nil {
-		diagnostics.AddError("Unconfigured resource", "The pro database resource has no API client.")
+func (r *proDatabaseResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	var plan ProDatabaseModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	timeout, diags := plan.Timeouts.Create(ctx, proDatabaseCreateDefaultTimeout)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	if r.client == nil {
+		resp.Diagnostics.AddError("Unconfigured resource", "The pro database resource has no API client.")
 		return
 	}
 	if plan.SubscriptionID.IsNull() || plan.SubscriptionID.IsUnknown() {
-		diagnostics.AddError("Missing subscription_id", "subscription_id must be known before the database can be created.")
+		resp.Diagnostics.AddError("Missing subscription_id", "subscription_id must be known before the database can be created.")
 		return
 	}
 	subID := int(plan.SubscriptionID.ValueInt64())
@@ -33,36 +49,54 @@ func (r *proDatabaseResource) createDatabase(ctx context.Context, plan *ProDatab
 		}
 	}()
 
-	create, diags := buildCreateDatabase(ctx, *plan)
-	diagnostics.Append(diags...)
-	if diagnostics.HasError() {
+	create, diags := buildCreateDatabase(ctx, plan)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
 		return
 	}
 	version, _ := knownString(plan.RedisVersion)
 	count, countDiags := moduleCount(ctx, plan.Modules)
-	diagnostics.Append(countDiags...)
+	resp.Diagnostics.Append(countDiags...)
 	if ShouldWarnRedis8Modules(version, count > 0) {
-		diagnostics.Append(redis8ModulesWarning(version))
+		resp.Diagnostics.Append(redis8ModulesWarning(version))
 	}
 
-	if err := r.waitForSubscription(ctx, subID, timeout); err != nil {
-		diagnostics.AddError("Subscription not active", err.Error())
+	if err := utils.WaitForSubscriptionToBeActive(ctx, subID, r.client, timeout); err != nil {
+		resp.Diagnostics.AddError("Subscription not active", err.Error())
 		return
 	}
-	dbID, err := r.api.Create(ctx, subID, create)
+	dbID, err := r.client.Client.Database.Create(ctx, subID, create)
 	if err != nil {
-		diagnostics.AddError("Failed to create database", err.Error())
+		resp.Diagnostics.AddError("Failed to create database", err.Error())
 		return
 	}
 	plan.ID = types.StringValue(utils.BuildResourceId(subID, dbID))
 	plan.DbID = types.Int64Value(int64(dbID))
+	defer func() {
+		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+		if resp.Diagnostics.HasError() {
+			// Terraform cannot persist unknown values. Keep the acknowledged ID and
+			// known configuration if a wait or a subsequent write failed.
+			recovered, err := tftypes.Transform(resp.State.Raw, func(_ *tftypes.AttributePath, value tftypes.Value) (tftypes.Value, error) {
+				if !value.IsKnown() {
+					return tftypes.NewValue(value.Type(), nil), nil
+				}
+				return value, nil
+			})
+			if err != nil {
+				resp.Diagnostics.AddError("Failed to preserve database recovery state", err.Error())
+				return
+			}
+			resp.State.Raw = recovered
+		}
+	}()
 
-	if err := r.waitForDatabase(ctx, subID, dbID, timeout); err != nil {
-		diagnostics.AddError("Database failed to become active", r.statusDetail(ctx, subID, dbID, err))
+	if err := utils.WaitForDatabaseToBeActive(ctx, subID, dbID, r.client, timeout); err != nil {
+		resp.Diagnostics.AddError("Database failed to become active", r.statusDetail(ctx, subID, dbID, err))
 		return
 	}
-	if err := r.waitForSubscription(ctx, subID, timeout); err != nil {
-		diagnostics.AddError("Subscription failed to become active", r.statusDetail(ctx, subID, dbID, err))
+	if err := utils.WaitForSubscriptionToBeActive(ctx, subID, r.client, timeout); err != nil {
+		resp.Diagnostics.AddError("Subscription failed to become active", r.statusDetail(ctx, subID, dbID, err))
 		return
 	}
 
@@ -70,25 +104,43 @@ func (r *proDatabaseResource) createDatabase(ctx context.Context, plan *ProDatab
 	locked = false
 
 	// Attributes the create API does not accept are applied by update.
-	r.updateDatabase(ctx, plan, nil, diagnostics, timeout)
-	if diagnostics.HasError() {
+	r.updateDatabase(ctx, &plan, nil, &resp.Diagnostics, timeout)
+	if resp.Diagnostics.HasError() {
 		return
 	}
-	r.readDatabase(ctx, plan, diagnostics, timeout)
+	r.readDatabase(ctx, &plan, &resp.Diagnostics, timeout)
+}
+
+func (r *proDatabaseResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var state ProDatabaseModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	readTimeout, diags := state.Timeouts.Read(ctx, proDatabaseReadDefaultTimeout)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, readTimeout)
+	defer cancel()
+
+	r.readDatabase(ctx, &state, &resp.Diagnostics, readTimeout)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
 func (r *proDatabaseResource) readDatabase(ctx context.Context, state *ProDatabaseModel, diagnostics *diag.Diagnostics, timeout time.Duration) {
-	if r.api == nil {
+	if r.client == nil {
 		diagnostics.AddError("Unconfigured resource", "The pro database resource has no API client.")
 		return
 	}
-	subID, dbID, err := ToDatabaseId(state.ID.ValueString())
+	subID, dbID, err := utils.ParseResourceId(state.ID.ValueString())
 	if err != nil {
 		diagnostics.AddError("Invalid resource ID", err.Error())
 		return
-	}
-	if subID == 0 && !state.SubscriptionID.IsNull() && !state.SubscriptionID.IsUnknown() {
-		subID = int(state.SubscriptionID.ValueInt64())
 	}
 
 	db, err := r.waitDatabaseVisibility(ctx, subID, dbID, timeout, true)
@@ -107,24 +159,31 @@ func (r *proDatabaseResource) readDatabase(ctx context.Context, state *ProDataba
 	diagnostics.Append(sourceDiags...)
 	_, needsDefault := resolveReadSourceIPs(apiSource, stateSource)
 	if needsDefault {
-		if err := r.waitForSubscription(ctx, subID, timeout); err != nil {
+		if err := utils.WaitForSubscriptionToBeActive(ctx, subID, r.client, timeout); err != nil {
 			diagnostics.AddError("Subscription not active", err.Error())
 			return
 		}
-		access, err = r.api.SubscriptionPublicEndpointAccess(ctx, subID)
+		subscription, err := r.client.Client.Subscription.Get(ctx, subID)
 		if err != nil {
 			diagnostics.AddError("Failed to read subscription", err.Error())
 			return
 		}
+		access = subscription.PublicEndpointAccess
 		resolveDefaults = true
 	}
 
-	tags, err := r.api.GetTags(ctx, subID, dbID)
+	response, err := r.client.Client.Tags.Get(ctx, subID, dbID)
 	if err != nil {
 		diagnostics.AddError("Failed to read database tags", err.Error())
 		return
 	}
 
+	tags := make(map[string]string)
+	if response.Tags != nil {
+		for _, tag := range *response.Tags {
+			tags[redis.StringValue(tag.Key)] = redis.StringValue(tag.Value)
+		}
+	}
 	updated, diags := applyProDatabaseRead(ctx, *state, db, access, tags, resolveDefaults)
 	diagnostics.Append(diags...)
 	if diagnostics.HasError() {
@@ -133,18 +192,48 @@ func (r *proDatabaseResource) readDatabase(ctx context.Context, state *ProDataba
 	*state = updated
 }
 
+func (r *proDatabaseResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var plan ProDatabaseModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	var state ProDatabaseModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	plan.ID = state.ID
+	plan.DbID = state.DbID
+
+	updateTimeout, diags := plan.Timeouts.Update(ctx, proDatabaseUpdateDefaultTimeout)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, updateTimeout)
+	defer cancel()
+
+	r.updateDatabase(ctx, &plan, &state, &resp.Diagnostics, updateTimeout)
+	if !resp.Diagnostics.HasError() {
+		r.readDatabase(ctx, &plan, &resp.Diagnostics, updateTimeout)
+	}
+	if resp.Diagnostics.HasError() {
+		resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+		return
+	}
+	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+}
+
 func (r *proDatabaseResource) updateDatabase(ctx context.Context, plan *ProDatabaseModel, prior *ProDatabaseModel, diagnostics *diag.Diagnostics, timeout time.Duration) {
-	if r.api == nil {
+	if r.client == nil {
 		diagnostics.AddError("Unconfigured resource", "The pro database resource has no API client.")
 		return
 	}
-	subID, dbID, err := ToDatabaseId(plan.ID.ValueString())
+	subID, dbID, err := utils.ParseResourceId(plan.ID.ValueString())
 	if err != nil {
 		diagnostics.AddError("Invalid resource ID", err.Error())
 		return
-	}
-	if subID == 0 && !plan.SubscriptionID.IsNull() && !plan.SubscriptionID.IsUnknown() {
-		subID = int(plan.SubscriptionID.ValueInt64())
 	}
 
 	utils.SubscriptionMutex.Lock(subID)
@@ -157,11 +246,11 @@ func (r *proDatabaseResource) updateDatabase(ctx context.Context, plan *ProDatab
 		diagnostics.Append(redis8ModulesWarning(version))
 	}
 
-	if err := r.waitForSubscription(ctx, subID, timeout); err != nil {
+	if err := utils.WaitForSubscriptionToBeActive(ctx, subID, r.client, timeout); err != nil {
 		diagnostics.AddError("Subscription not active", err.Error())
 		return
 	}
-	if err := r.waitForDatabase(ctx, subID, dbID, timeout); err != nil {
+	if err := utils.WaitForDatabaseToBeActive(ctx, subID, dbID, r.client, timeout); err != nil {
 		diagnostics.AddError("Database not active", r.statusDetail(ctx, subID, dbID, err))
 		return
 	}
@@ -169,7 +258,7 @@ func (r *proDatabaseResource) updateDatabase(ctx context.Context, plan *ProDatab
 	if prior != nil && shouldUpgradeRedisVersion(prior.RedisVersion, plan.RedisVersion, prior.RedisVersionActual) {
 		target := plan.RedisVersion.ValueString()
 		log.Printf("[INFO] Requesting Redis version change to %s...", target)
-		upgradeErr := r.api.UpgradeRedisVersion(ctx, subID, dbID, databases.UpgradeRedisVersion{TargetRedisVersion: redis.String(target)})
+		upgradeErr := r.client.Client.Database.UpgradeRedisVersion(ctx, subID, dbID, databases.UpgradeRedisVersion{TargetRedisVersion: redis.String(target)})
 		if upgradeErr != nil {
 			diagnostics.AddError("Failed to change Redis version", fmt.Sprintf("failed to change Redis version to %s: %v", target, upgradeErr))
 			return
@@ -178,11 +267,11 @@ func (r *proDatabaseResource) updateDatabase(ctx context.Context, plan *ProDatab
 		// even if a later operation in this Update fails.
 		prior.RedisVersion = plan.RedisVersion
 		log.Printf("[INFO] Redis version change request to %s accepted by API", target)
-		if err := r.waitForDatabase(ctx, subID, dbID, timeout); err != nil {
+		if err := utils.WaitForDatabaseToBeActive(ctx, subID, dbID, r.client, timeout); err != nil {
 			diagnostics.AddError("Database failed to become active after Redis version change", r.statusDetail(ctx, subID, dbID, err))
 			return
 		}
-		if err := r.waitForSubscription(ctx, subID, timeout); err != nil {
+		if err := utils.WaitForSubscriptionToBeActive(ctx, subID, r.client, timeout); err != nil {
 			diagnostics.AddError("Subscription failed to become active after Redis version change", err.Error())
 			return
 		}
@@ -195,11 +284,12 @@ func (r *proDatabaseResource) updateDatabase(ctx context.Context, plan *ProDatab
 		return
 	}
 	if plan.SourceIPs.IsNull() || plan.SourceIPs.IsUnknown() || isDefaultSourceIPStrings(sourceIPs) {
-		access, err = r.api.SubscriptionPublicEndpointAccess(ctx, subID)
+		subscription, err := r.client.Client.Subscription.Get(ctx, subID)
 		if err != nil {
 			diagnostics.AddError("Failed to read subscription", err.Error())
 			return
 		}
+		access = subscription.PublicEndpointAccess
 	}
 
 	update, updateDiags := buildUpdateDatabase(ctx, *plan, prior, access)
@@ -207,15 +297,15 @@ func (r *proDatabaseResource) updateDatabase(ctx context.Context, plan *ProDatab
 	if diagnostics.HasError() {
 		return
 	}
-	if err := r.api.Update(ctx, subID, dbID, update); err != nil {
+	if err := r.client.Client.Database.Update(ctx, subID, dbID, update); err != nil {
 		diagnostics.AddError("Failed to update database", err.Error())
 		return
 	}
-	if err := r.waitForDatabase(ctx, subID, dbID, timeout); err != nil {
+	if err := utils.WaitForDatabaseToBeActive(ctx, subID, dbID, r.client, timeout); err != nil {
 		diagnostics.AddError("Database failed to become active", r.statusDetail(ctx, subID, dbID, err))
 		return
 	}
-	if err := r.waitForSubscription(ctx, subID, timeout); err != nil {
+	if err := utils.WaitForSubscriptionToBeActive(ctx, subID, r.client, timeout); err != nil {
 		diagnostics.AddError("Subscription failed to become active", err.Error())
 		return
 	}
@@ -225,65 +315,76 @@ func (r *proDatabaseResource) updateDatabase(ctx context.Context, plan *ProDatab
 	if diagnostics.HasError() {
 		return
 	}
-	if err := r.api.PutTags(ctx, subID, dbID, tags); err != nil {
+	payload := make([]*redisTags.Tag, 0, len(tags))
+	for key, value := range tags {
+		payload = append(payload, &redisTags.Tag{Key: redis.String(key), Value: redis.String(value)})
+	}
+	if err := r.client.Client.Tags.Put(ctx, subID, dbID, redisTags.AllTags{Tags: &payload}); err != nil {
 		diagnostics.AddError("Failed to write database tags", err.Error())
 	}
 }
 
-func (r *proDatabaseResource) deleteDatabase(ctx context.Context, state *ProDatabaseModel, diagnostics *diag.Diagnostics, timeout time.Duration) {
-	if r.api == nil {
-		diagnostics.AddError("Unconfigured resource", "The pro database resource has no API client.")
+func (r *proDatabaseResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var state ProDatabaseModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
 		return
 	}
-	if state.SubscriptionID.IsNull() || state.SubscriptionID.IsUnknown() {
-		diagnostics.AddError("Missing subscription_id", "subscription_id must be known before the database can be deleted.")
+	timeout, diags := state.Timeouts.Delete(ctx, proDatabaseDeleteDefaultTimeout)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
 		return
 	}
-	subID := int(state.SubscriptionID.ValueInt64())
-	_, dbID, err := ToDatabaseId(state.ID.ValueString())
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	if r.client == nil {
+		resp.Diagnostics.AddError("Unconfigured resource", "The pro database resource has no API client.")
+		return
+	}
+	subID, dbID, err := utils.ParseResourceId(state.ID.ValueString())
 	if err != nil {
-		diagnostics.AddError("Invalid resource ID", err.Error())
+		resp.Diagnostics.AddError("Invalid resource ID", err.Error())
 		return
 	}
 
 	utils.SubscriptionMutex.Lock(subID)
 	defer utils.SubscriptionMutex.Unlock(subID)
 
-	if err := r.waitForSubscription(ctx, subID, timeout); err != nil {
-		diagnostics.AddError("Subscription not active", err.Error())
+	if err := utils.WaitForSubscriptionToBeActive(ctx, subID, r.client, timeout); err != nil {
+		resp.Diagnostics.AddError("Subscription not active", err.Error())
 		return
 	}
 	for {
-		err := r.waitForDatabase(ctx, subID, dbID, timeout)
+		err := utils.WaitForDatabaseToBeActive(ctx, subID, dbID, r.client, timeout)
 		if err == nil {
 			break
 		}
 		var notFound *databases.NotFound
 		if !errors.As(err, &notFound) {
-			diagnostics.AddError("Database not active", r.statusDetail(ctx, subID, dbID, err))
+			resp.Diagnostics.AddError("Database not active", r.statusDetail(ctx, subID, dbID, err))
 			return
 		}
 		// A previous Delete may have completed after Terraform timed out.
 		// Confirm absence; if this was a stale 404, resume normal deletion.
-		_, err = r.api.Get(ctx, subID, dbID)
+		_, err = r.client.Client.Database.Get(ctx, subID, dbID)
 		if errors.As(err, &notFound) {
 			return
 		}
 		if err != nil {
-			diagnostics.AddError("Failed to verify database deletion", err.Error())
+			resp.Diagnostics.AddError("Failed to verify database deletion", err.Error())
 			return
 		}
 	}
-	if err := r.api.Delete(ctx, subID, dbID); err != nil {
-		diagnostics.AddError("Failed to delete database", err.Error())
+	if err := r.client.Client.Database.Delete(ctx, subID, dbID); err != nil {
+		resp.Diagnostics.AddError("Failed to delete database", err.Error())
 		return
 	}
 	if _, err := r.waitDatabaseVisibility(ctx, subID, dbID, timeout, false); err != nil {
-		diagnostics.AddError("Failed to verify database deletion", err.Error())
+		resp.Diagnostics.AddError("Failed to verify database deletion", err.Error())
 		return
 	}
-	if err := r.waitForSubscription(ctx, subID, timeout); err != nil {
-		diagnostics.AddError("Subscription failed to become active", err.Error())
+	if err := utils.WaitForSubscriptionToBeActive(ctx, subID, r.client, timeout); err != nil {
+		resp.Diagnostics.AddError("Subscription failed to become active", err.Error())
 	}
 }
 
@@ -294,7 +395,7 @@ func (r *proDatabaseResource) waitDatabaseVisibility(ctx context.Context, subID,
 	defer cancel()
 
 	for {
-		db, err := r.api.Get(ctx, subID, dbID)
+		db, err := r.client.Client.Database.Get(ctx, subID, dbID)
 		var notFound *databases.NotFound
 		if err != nil && !errors.As(err, &notFound) {
 			return nil, err
@@ -314,7 +415,7 @@ func (r *proDatabaseResource) waitDatabaseVisibility(ctx context.Context, subID,
 }
 
 func (r *proDatabaseResource) statusDetail(ctx context.Context, subscriptionID, databaseID int, err error) string {
-	db, getErr := r.api.Get(ctx, subscriptionID, databaseID)
+	db, getErr := r.client.Client.Database.Get(ctx, subscriptionID, databaseID)
 	if getErr != nil || db == nil {
 		return err.Error()
 	}
