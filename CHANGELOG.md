@@ -4,6 +4,7 @@
 
 ### Added
 
+- Added the `rediscloud_database_restore` action for single-region Pro databases. Restore replaces all data in the target database. Use Terraform 1.16 or later for an `after_create` trigger. For authenticated sources, set `source_uris_env` to the name of a `REDISCLOUD_RESTORE_URIS_*` environment variable containing a JSON array of URIs to keep credentials out of plans.
 - Added the `rediscloud_subscriptions` data source for fetching a list of Pro subscriptions. Repeated filters are OR-ed and support either an exact name or a case-sensitive Go regular expression.
 
 ### Fixed
