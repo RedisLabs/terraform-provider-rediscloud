@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 
 	rediscloudApi "github.com/RedisLabs/rediscloud-go-api"
@@ -24,6 +25,7 @@ import (
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/datapersistence"
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/essentialsplan"
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/essentialssubscription"
+	"github.com/RedisLabs/terraform-provider-rediscloud/provider/iris"
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/paymentmethod"
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/pro"
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/regions"
@@ -39,9 +41,13 @@ type redisCloudFrameworkProvider struct {
 
 // redisCloudProviderModel describes the provider data model.
 type redisCloudProviderModel struct {
-	Url       types.String `tfsdk:"url"`
-	ApiKey    types.String `tfsdk:"api_key"`
-	SecretKey types.String `tfsdk:"secret_key"`
+	Url                  types.String `tfsdk:"url"`
+	ApiKey               types.String `tfsdk:"api_key"`
+	SecretKey            types.String `tfsdk:"secret_key"`
+	IrisURL              types.String `tfsdk:"iris_url"`
+	UltraURL             types.String `tfsdk:"ultra_url"`
+	IrisAgentMemoryToken types.String `tfsdk:"iris_agent_memory_token"`
+	IrisIdentityToken    types.String `tfsdk:"iris_identity_token"`
 }
 
 // NewFrameworkProvider returns a new Plugin Framework provider instance.
@@ -69,14 +75,17 @@ func (p *redisCloudFrameworkProvider) Schema(_ context.Context, _ provider.Schem
 				Optional:            true,
 			},
 			"api_key": schema.StringAttribute{
-				MarkdownDescription: fmt.Sprintf("This is the Redis Cloud API key. It must be provided but can also be set by the `%s` environment variable.", rediscloudApi.AccessKeyEnvVar),
+				MarkdownDescription: fmt.Sprintf("This is the Redis Cloud API key. Required together with the other Cloud credential when using Cloud API resources; optional when using only Iris bearer authentication. May also be set by the `%s` environment variable.", rediscloudApi.AccessKeyEnvVar),
 				Optional:            true,
 			},
 			"secret_key": schema.StringAttribute{
-				MarkdownDescription: fmt.Sprintf("This is the Redis Cloud API secret key. It must be provided but can also be set by the `%s` environment variable.", rediscloudApi.SecretKeyEnvVar),
+				MarkdownDescription: fmt.Sprintf("This is the Redis Cloud API secret key. Required together with the other Cloud credential when using Cloud API resources; optional when using only Iris bearer authentication. May also be set by the `%s` environment variable.", rediscloudApi.SecretKeyEnvVar),
 				Optional:            true,
 			},
 		},
+	}
+	for _, setting := range irisSettings {
+		resp.Schema.Attributes[setting.name] = schema.StringAttribute{Optional: true, Sensitive: setting.sensitive, MarkdownDescription: setting.description + " May also be set using " + setting.env + "."}
 	}
 }
 
@@ -91,24 +100,48 @@ func (p *redisCloudFrameworkProvider) Configure(ctx context.Context, req provide
 		return
 	}
 
+	// Unknown values are configured expressions, not missing credentials. Do not
+	// turn them into empty strings or silently substitute environment values.
+	for _, setting := range []struct {
+		name  string
+		value types.String
+	}{
+		{"url", config.Url}, {"api_key", config.ApiKey}, {"secret_key", config.SecretKey},
+		{"iris_url", config.IrisURL}, {"ultra_url", config.UltraURL}, {"iris_agent_memory_token", config.IrisAgentMemoryToken},
+		{"iris_identity_token", config.IrisIdentityToken},
+	} {
+		if setting.value.IsUnknown() {
+			resp.Diagnostics.AddAttributeError(path.Root(setting.name), "Unknown provider setting", "The provider requires a known value for "+setting.name+" before planning resources. Use a value that is available during planning.")
+		}
+	}
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	// Default values from environment variables
 	url := os.Getenv(rediscloudApi.RedisCloudUrlEnvVar)
-	apiKey := os.Getenv(rediscloudApi.AccessKeyEnvVar)
-	secretKey := os.Getenv(rediscloudApi.SecretKeyEnvVar)
 
 	// Override with config values if provided
 	if !config.Url.IsNull() {
 		url = config.Url.ValueString()
 	}
-	if !config.ApiKey.IsNull() {
-		apiKey = config.ApiKey.ValueString()
-	}
-	if !config.SecretKey.IsNull() {
-		secretKey = config.SecretKey.ValueString()
+	apiKey := resolveCloudCredential(frameworkConfigured(config.ApiKey), rediscloudApi.AccessKeyEnvVar)
+	secretKey := resolveCloudCredential(frameworkConfigured(config.SecretKey), rediscloudApi.SecretKeyEnvVar)
+
+	connectors, err := irisClients(map[string]string{
+		"api_key": apiKey, "secret_key": secretKey,
+		"iris_url":                config.IrisURL.ValueString(),
+		"ultra_url":               config.UltraURL.ValueString(),
+		"iris_agent_memory_token": config.IrisAgentMemoryToken.ValueString(),
+		"iris_identity_token":     config.IrisIdentityToken.ValueString(),
+	}, p.version)
+	if err != nil {
+		resp.Diagnostics.AddError("Invalid Iris configuration", err.Error())
+		return
 	}
 
-	// Validate required credentials
-	if apiKey == "" {
+	// CAPI credentials are optional for configurations using only direct Iris services.
+	if apiKey == "" && len(connectors) == 0 {
 		resp.Diagnostics.AddAttributeError(
 			path.Root("api_key"),
 			"Missing Redis Cloud API Key",
@@ -117,7 +150,7 @@ func (p *redisCloudFrameworkProvider) Configure(ctx context.Context, req provide
 		)
 	}
 
-	if secretKey == "" {
+	if secretKey == "" && len(connectors) == 0 {
 		resp.Diagnostics.AddAttributeError(
 			path.Root("secret_key"),
 			"Missing Redis Cloud API Secret Key",
@@ -139,6 +172,9 @@ func (p *redisCloudFrameworkProvider) Configure(ctx context.Context, req provide
 	}
 
 	clientConfig = append(clientConfig, rediscloudApi.Auth(apiKey, secretKey))
+	// Iris-only configurations omit the Cloud credentials, so a Cloud call without them
+	// is refused when it is made and not when the provider is configured.
+	clientConfig = append(clientConfig, rediscloudApi.Transporter(client.RequireCloudCredentials(http.DefaultTransport)))
 
 	// Enable request logging in debug mode
 	clientConfig = append(clientConfig, rediscloudApi.LogRequests(true))
@@ -159,6 +195,7 @@ func (p *redisCloudFrameworkProvider) Configure(ctx context.Context, req provide
 	// Wrap in ApiClient for compatibility with existing code
 	wrappedClient := &client.ApiClient{
 		Client: apiClient,
+		Iris:   connectors,
 	}
 
 	// Make the client available during DataSource and Resource type Configure methods.
@@ -170,12 +207,12 @@ func (p *redisCloudFrameworkProvider) Configure(ctx context.Context, req provide
 
 // Resources defines the resources implemented in the provider.
 func (p *redisCloudFrameworkProvider) Resources(_ context.Context) []func() resource.Resource {
-	return []func() resource.Resource{
+	return append([]func() resource.Resource{
 		activeactive.NewActiveActiveDatabaseResource,
 		agentmemory.NewAgentMemoryResource,
 		agentmemory.NewAgentMemoryAPIKeyResource,
 		cloudaccount.NewCloudAccountResource,
-	}
+	}, iris.Resources()...)
 }
 
 // DataSources defines the data sources implemented in the provider.

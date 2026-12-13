@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/http"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -36,12 +37,12 @@ func NewSdkProvider(version string) func() *schema.Provider {
 				},
 				"api_key": {
 					Type:        schema.TypeString,
-					Description: fmt.Sprintf("This is the Redis Cloud API key. It must be provided but can also be set by the `%s` environment variable.", rediscloudApi.AccessKeyEnvVar),
+					Description: fmt.Sprintf("This is the Redis Cloud API key. Required together with the other Cloud credential when using Cloud API resources; optional when using only Iris bearer authentication. May also be set by the `%s` environment variable.", rediscloudApi.AccessKeyEnvVar),
 					Optional:    true,
 				},
 				"secret_key": {
 					Type:        schema.TypeString,
-					Description: fmt.Sprintf("This is the Redis Cloud API secret key. It must be provided but can also be set by the `%s` environment variable.", rediscloudApi.SecretKeyEnvVar),
+					Description: fmt.Sprintf("This is the Redis Cloud API secret key. Required together with the other Cloud credential when using Cloud API resources; optional when using only Iris bearer authentication. May also be set by the `%s` environment variable.", rediscloudApi.SecretKeyEnvVar),
 					Optional:    true,
 				},
 			},
@@ -111,6 +112,10 @@ func NewSdkProvider(version string) func() *schema.Provider {
 			},
 		}
 
+		for _, setting := range irisSettings {
+			p.Schema[setting.name] = &schema.Schema{Type: schema.TypeString, Optional: true, Sensitive: setting.sensitive, Description: setting.description + " May also be set using " + setting.env + "."}
+		}
+
 		p.ConfigureContextFunc = configure(version, p)
 
 		return p
@@ -119,20 +124,35 @@ func NewSdkProvider(version string) func() *schema.Provider {
 
 func configure(version string, p *schema.Provider) func(context.Context, *schema.ResourceData) (interface{}, diag.Diagnostics) {
 	return func(_ context.Context, d *schema.ResourceData) (interface{}, diag.Diagnostics) {
+		// Resolved once, like the Framework half does, so the Cloud client and the
+		// Iris services use the same credentials.
+		apiKey := resolveCloudCredential(sdkConfigured(d, "api_key"), rediscloudApi.AccessKeyEnvVar)
+		secretKey := resolveCloudCredential(sdkConfigured(d, "secret_key"), rediscloudApi.SecretKeyEnvVar)
+		irisValues := map[string]string{"api_key": apiKey, "secret_key": secretKey}
+		for _, setting := range irisSettings {
+			irisValues[setting.name] = d.Get(setting.name).(string)
+		}
+		// Framework reports unknown settings explicitly. SDK string access would
+		// otherwise turn them into misleading missing-credential diagnostics.
+		if d.GetRawConfig().IsWhollyKnown() {
+			if _, err := irisServiceConfigs(irisValues); err != nil {
+				return nil, diag.FromErr(err)
+			}
+		}
+
 		var config []rediscloudApi.Option
 		config = append(config, rediscloudApi.AdditionalUserAgent(p.UserAgent("terraform-provider-rediscloud", version)))
 
 		url := d.Get("url").(string)
-		apiKey := d.Get("api_key").(string)
-		secretKey := d.Get("secret_key").(string)
 
 		if url != "" {
 			config = append(config, rediscloudApi.BaseURL(url))
 		}
 
-		if apiKey != "" && secretKey != "" {
-			config = append(config, rediscloudApi.Auth(apiKey, secretKey))
-		}
+		config = append(config, rediscloudApi.Auth(apiKey, secretKey))
+		// Iris-only configurations omit the Cloud credentials, so a Cloud call without them
+		// is refused when it is made and not when the provider is configured.
+		config = append(config, rediscloudApi.Transporter(client.RequireCloudCredentials(http.DefaultTransport)))
 
 		if logging.IsDebugOrHigher() {
 			config = append(config, rediscloudApi.LogRequests(true))
