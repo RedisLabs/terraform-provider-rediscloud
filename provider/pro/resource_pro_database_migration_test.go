@@ -50,7 +50,7 @@ func TestAccResourceRedisCloudProDatabase_UpgradeFromSDK(t *testing.T) {
 				},
 			},
 			{
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+				ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 				ConfigFile:               fixture,
 				ConfigVariables: config.Variables{
 					"subscription_name": config.StringVariable(name),
@@ -67,7 +67,7 @@ func TestAccResourceRedisCloudProDatabase_UpgradeFromSDK(t *testing.T) {
 				},
 			},
 			{
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+				ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 				ConfigFile:               fixture,
 				ConfigVariables: config.Variables{
 					"subscription_name": config.StringVariable(name),

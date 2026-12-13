@@ -49,7 +49,7 @@ func TestAgentMemoryCredentialTypeValidationByAPI(t *testing.T) {
 				defer server.Close()
 				config := testProviderConfig(t, server.URL) + credentialTypeConfig(selector.block, selector.field, expression, dependency)
 				resource.UnitTest(t, resource.TestCase{
-					ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+					ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 					Steps: []resource.TestStep{
 						{Config: config, PlanOnly: true, ExpectNonEmptyPlan: true},
 						{Config: config, ExpectError: regexp.MustCompile(`(?s)Failed to create Agent Memory service.*Credential\s+type\s+rejected`)},

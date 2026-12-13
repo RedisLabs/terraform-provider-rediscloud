@@ -8,16 +8,16 @@ Owner: Reouven Smadja
 
 ## TLDR
 
-- `rediscloud_subscription_database` moves from SDKv2 to terraform-plugin-framework and stays on the protocol-v5 mux.
+- `rediscloud_subscription_database` moves from SDKv2 to terraform-plugin-framework on the protocol-v6 mux.
 - The public name, attribute names, defaults, and state values stay the same. `subscription_id`, `protocol`, and `port` stay the only schema-level replacements.
 - `modules` stays a set attribute. SDKv2 used `ConfigModeAttr`, so a nested block would change configuration syntax and the state type.
 
 ## Architecture
 
-The mux keeps serving protocol v5. The framework provider owns this resource. The SDKv2 provider no longer registers it.
+The mux serves protocol v6. The framework provider owns this resource. The SDKv2 provider no longer registers it.
 
 ```text
-terraform (protocol v5)
+terraform (protocol v6)
         |
         +-- framework provider
         |     rediscloud_subscription_database
@@ -36,7 +36,7 @@ Create still cannot send every field, so create is followed by update and then r
 
 ## Decisions
 
-- Nested blocks are used for `alert` and `remote_backup` because those were SDKv2 blocks. Framework nested attributes need protocol v6 and are not used.
+- Nested blocks are used for `alert` and `remote_backup` because those were SDKv2 blocks. The v6 migration preserves the original configuration syntax.
 - `modules` stays `modules = [{ name = "..." }]`. A nested block would not match the SDKv2 `ConfigModeAttr` schema. Replacement for a module change is decided in `ModifyPlan`, and only when Redis is below 8. The attribute itself is not `RequiresReplace`, so the Redis 8 suppress can still apply.
 - `redis_version` stays optional and computed. Read writes the API version into it only when state has no value. A planned version that the running version already satisfies does not change state. Upgrade runs only when the prior and planned values are both set, differ, and the actual version is not already the planned one. The `TODO(TF3.0)` comment is unchanged.
 - Schema `RequiresReplace` is only `subscription_id`, `protocol`, and `port`.
@@ -44,9 +44,9 @@ Create still cannot send every field, so create is followed by update and then r
 - `memory_limit_in_gb` and `dataset_size_in_gb` stay mutually exclusive. The deprecated `memory_limit_in_gb` carries the single `ExactlyOneOf` validator. `average_item_size_in_bytes` still conflicts with `ram_percentage`, and `client_ssl_certificate` still conflicts with `client_tls_certificates`. Those checks use configuration, so an omitted default does not conflict.
 - The `periodic_backup_path` schema validator checks for the first configured `remote_backup` block. The `time_utc` error text is unchanged.
 - A 12-hour backup whose API time is 12 hours from the configured time keeps the configured time.
-- Source IP defaults stay: empty, `0.0.0.0/0`, or the private ranges. Read keeps a custom list when the API still reports a default. Update sends the subscription default when the configured list is a default.
+- Create and Update send configured source CIDRs unchanged, including explicit private ranges. Read reports observed CIDRs even when they match a subscription default. An unrelated update preserves existing restrictions.
 - `password` stays sensitive, optional, and computed, without `UseStateForUnknown`. The passwordless conflict uses the planned `enable_passwordless` value, so a configured password is rejected when the plan is passwordless. Turning passwordless off without a password still returns `when disabling passwordless mode, you must provide a 'password'`.
-- Read retries database 404s within the read timeout and preserves the ID on error. Delete confirms absence through the database endpoint, including when a previous deletion already completed.
+- Read retries database 404s within the read timeout and preserves the ID on error. Delete retries missing reads before sending DELETE and confirms absence through the database endpoint afterwards. A persistent absence before DELETE is an error.
 - Create preserves an acknowledged ID and known configuration after a later failure. Failed updates retain the prior state and record any successfully requested engine upgrade so a retry can finish the remaining changes.
 - Previously omitted certificates and tags can be empty in SDKv2 state. The Framework preserves that representation during migration. On Redis 8, modules are bundled and refresh preserves the module selection recorded by Terraform.
 

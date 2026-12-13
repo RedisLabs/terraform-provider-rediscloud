@@ -87,7 +87,7 @@ func TestProDatabaseRedis8UpgradeWithoutModules(t *testing.T) {
 		"modules":       config.SetVariable(config.ObjectVariable(map[string]config.Variable{"name": config.StringVariable("RedisBloom")})),
 	}
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, api), pro.NewProDatabaseResource),
+		ProtoV6ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, api), pro.NewProDatabaseResource),
 		Steps: []resource.TestStep{
 			{
 				Config: hcl, ConfigVariables: redis74,

@@ -21,7 +21,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -297,9 +296,6 @@ func (r *proDatabaseResource) Schema(ctx context.Context, _ resource.SchemaReque
 					setvalidator.SizeAtLeast(1),
 					setvalidator.ValueStringsAre(customvalidators.CIDR{}),
 				},
-				PlanModifiers: []planmodifier.Set{
-					setplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"hashing_policy": schema.ListAttribute{
 				Description: "List of regular expression rules to shard the database by. See the documentation on clustering for more information on the hashing policy - https://docs.redislabs.com/latest/rc/concepts/clustering/",
@@ -349,7 +345,7 @@ func (r *proDatabaseResource) Schema(ctx context.Context, _ resource.SchemaReque
 			},
 			// SDKv2 stored modules as a set attribute (ConfigModeAttr), not a
 			// block. A nested block would change configuration syntax and the
-			// protocol-v5 state type. A nested attribute needs protocol v6.
+			// existing state type.
 			"modules": schema.SetAttribute{
 				Description: "Modules to be provisioned in the database. Note: NOT supported for Redis 8.0 and higher as modules are bundled by default.",
 				Optional:    true,
@@ -540,8 +536,11 @@ func (r *proDatabaseResource) ModifyPlan(ctx context.Context, req resource.Modif
 	}
 
 	// Suppressed differences can leave only computed values unknown. Reuse
-	// refreshed values only for a no-op, as an update can change all three.
+	// refreshed values only for a no-op, as an update can change them.
 	unchanged := resp.Plan
+	if plan.SourceIPs.IsUnknown() && config.SourceIPs.IsNull() {
+		resp.Diagnostics.Append(unchanged.SetAttribute(ctx, path.Root("source_ips"), state.SourceIPs)...)
+	}
 	if plan.RedisVersionActual.IsUnknown() {
 		resp.Diagnostics.Append(unchanged.SetAttribute(ctx, path.Root("redis_version_actual"), state.RedisVersionActual)...)
 	}

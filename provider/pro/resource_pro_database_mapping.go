@@ -228,11 +228,14 @@ func buildCreateDatabase(ctx context.Context, plan ProDatabaseModel) (databases.
 	diags.Append(alertDiags...)
 	backup, backupDiags := backupConfigForRequest(ctx, plan.RemoteBackup, plan.PeriodicBackupPath)
 	diags.Append(backupDiags...)
+	sourceIPs, sourceDiags := stringSet(ctx, plan.SourceIPs)
+	diags.Append(sourceDiags...)
 	if diags.HasError() {
 		return databases.CreateDatabase{}, diags
 	}
 
 	create := databases.CreateDatabase{
+		SourceIP:             stringPointers(sourceIPs),
 		Name:                 redis.String(plan.Name.ValueString()),
 		Protocol:             redis.String(plan.Protocol.ValueString()),
 		SupportOSSClusterAPI: redis.Bool(plan.SupportOSSClusterAPI.ValueBool()),
@@ -307,7 +310,7 @@ func buildUpdateDatabase(ctx context.Context, plan ProDatabaseModel, prior *ProD
 		return databases.UpdateDatabase{}, diags
 	}
 
-	if plan.SourceIPs.IsNull() || plan.SourceIPs.IsUnknown() || isDefaultSourceIPStrings(sourceIPs) {
+	if publicEndpointAccess != nil && len(sourceIPs) == 0 {
 		sourceIPs = defaultSourceIPsForAccess(publicEndpointAccess)
 	}
 
@@ -409,10 +412,14 @@ func ensureKnownFloat(value types.Float64) types.Float64 {
 // applyProDatabaseRead copies an API database onto the model using the SDKv2
 // read rules. publicEndpointAccess is consulted only when source IP defaults
 // must be recomputed; pass nil when the caller has not loaded the subscription.
-func applyProDatabaseRead(ctx context.Context, model ProDatabaseModel, db *databases.Database, publicEndpointAccess *bool, tags map[string]string, resolveSourceDefaults bool) (ProDatabaseModel, diag.Diagnostics) {
+func applyProDatabaseRead(ctx context.Context, model ProDatabaseModel, db *databases.Database, publicEndpointAccess *bool, tags map[string]string) (ProDatabaseModel, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	if db == nil {
 		diags.AddError("Missing database", "The Redis Cloud API returned no database.")
+		return model, diags
+	}
+	if db.Security == nil {
+		diags.AddError("Missing database security", "The database response did not include security settings.")
 		return model, diags
 	}
 	if db.ThroughputMeasurement == nil {
@@ -506,28 +513,16 @@ func applyProDatabaseRead(ctx context.Context, model ProDatabaseModel, db *datab
 		password = model.Password.ValueString()
 	}
 	passwordless := false
-	if db.Security != nil && redis.StringValue(db.Protocol) == "redis" {
+	if redis.StringValue(db.Protocol) == "redis" {
 		password = redis.StringValue(db.Security.Password)
 		passwordless = db.Security.Password != nil && *db.Security.Password == ""
 	}
 	model.Password = types.StringValue(password)
 	model.EnablePasswordless = types.BoolValue(passwordless)
 
-	var apiSourceIPs []string
-	if db.Security != nil {
-		apiSourceIPs = pointerStrings(db.Security.SourceIPs)
-	}
-	stateSourceIPs, sourceDiags := stringSet(ctx, model.SourceIPs)
-	diags.Append(sourceDiags...)
-	resolved, needsDefault := resolveReadSourceIPs(apiSourceIPs, stateSourceIPs)
-	if needsDefault {
-		if resolveSourceDefaults {
-			resolved = defaultSourceIPsForAccess(publicEndpointAccess)
-		} else if model.SourceIPs.IsNull() || model.SourceIPs.IsUnknown() {
-			resolved = []string{}
-		} else {
-			resolved = stateSourceIPs
-		}
+	resolved := pointerStrings(db.Security.SourceIPs)
+	if db.Security.SourceIPs == nil && publicEndpointAccess != nil {
+		resolved = defaultSourceIPsForAccess(publicEndpointAccess)
 	}
 	sourceSet, setDiags := setFromStrings(ctx, resolved)
 	diags.Append(setDiags...)

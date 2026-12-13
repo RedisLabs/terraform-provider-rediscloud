@@ -81,7 +81,7 @@ func TestAgentMemoryReservedTypeNameValidation(t *testing.T) {
 			if c.errorPattern != "" {
 				step.ExpectError = regexp.MustCompile(c.errorPattern)
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{step}})
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{step}})
 		})
 	}
 }
@@ -105,7 +105,7 @@ func TestAgentMemoryReservedTypeNameUnknown(t *testing.T) {
 			config := prefix + reservedTypeConfig("tostring(terraform_data.name.output)", dependency, "topic")
 			// Restore valid configuration so schema validation does not block harness cleanup.
 			restored := prefix + reservedTypeConfig(`"preference"`, dependency, "topic")
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{Config: config, PlanOnly: true, ExpectNonEmptyPlan: true},
 				{Config: config, ExpectError: regexp.MustCompile("none of")},
 				{Config: restored, PlanOnly: true, ExpectNonEmptyPlan: true},
@@ -177,7 +177,7 @@ func TestAgentMemoryReservedTypeNameValidLifecycle(t *testing.T) {
 				}
 			}()
 			testProviderConfig(t, server.URL)
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{
 					ConfigFile:      config.StaticFile("testdata/lifecycle/custom_types/custom_type_deferred_name.tf"),
 					ConfigVariables: config.Variables{"name": config.StringVariable(name)},

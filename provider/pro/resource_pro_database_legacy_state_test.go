@@ -50,14 +50,14 @@ func TestProDatabaseReadRedis8SDKModules(t *testing.T) {
 	empty, diags := customtypes.NewDatabaseModuleSet(ctx, []customtypes.DatabaseModuleModel{})
 	require.False(t, diags.HasError())
 	prior.Modules = empty
-	refreshed, diags := applyProDatabaseRead(ctx, prior, db, nil, nil, false)
+	refreshed, diags := applyProDatabaseRead(ctx, prior, db, nil, nil)
 	require.False(t, diags.HasError(), diags)
 	require.True(t, refreshed.Modules.IsNull(), "SDKv2 stored omitted modules as a known empty set")
 
 	configured, diags := customtypes.NewDatabaseModuleSet(ctx, []customtypes.DatabaseModuleModel{{Name: types.StringValue("RedisBloom")}})
 	require.False(t, diags.HasError())
 	prior.Modules = configured
-	refreshed, diags = applyProDatabaseRead(ctx, prior, db, nil, nil, false)
+	refreshed, diags = applyProDatabaseRead(ctx, prior, db, nil, nil)
 	require.False(t, diags.HasError(), diags)
 	require.True(t, refreshed.Modules.Equal(configured))
 }
@@ -77,7 +77,7 @@ func TestProDatabaseReadCoalescesDuplicateSetElements(t *testing.T) {
 		{Name: redis.String("RedisJSON")},
 	}
 
-	state, diags := applyProDatabaseRead(ctx, testDatabasePlan(), db, nil, nil, false)
+	state, diags := applyProDatabaseRead(ctx, testDatabasePlan(), db, nil, nil)
 	require.False(t, diags.HasError(), diags)
 	alerts, diags := state.Alert.AsModels(ctx)
 	require.False(t, diags.HasError(), diags)

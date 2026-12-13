@@ -101,6 +101,9 @@ func (f *proDatabaseFixture) update(req *http.Request) (any, error) {
 		return nil, f.updateErr
 	}
 	f.db.Name = update.Name
+	if update.SourceIP != nil {
+		f.db.Security.SourceIPs = update.SourceIP
+	}
 	return f.api.RegisterTask("updateDatabase", 42), nil
 }
 
@@ -236,6 +239,96 @@ func forbidden(message string) error {
 	return testhelpers.StatusError{Code: http.StatusForbidden, Body: map[string]string{"description": message}}
 }
 
+func TestProDatabaseInvalidUpdateDoesNotUpgrade(t *testing.T) {
+	f := newProDatabaseFixture()
+	f.publicAccess = false
+	before := existingDatabase()
+	before.RedisVersionActual = types.StringValue("7.4")
+	before.EnablePasswordless = types.BoolValue(true)
+	before.Password = types.StringValue("")
+	plan := before
+	plan.EnablePasswordless = types.BoolValue(false)
+	plan.RedisVersion = types.StringValue("8.2")
+	req := resource.UpdateRequest{State: databaseState(t, before), Plan: pro.ProDatabaseTestPlan(t, plan)}
+	resp := resource.UpdateResponse{State: req.State}
+	f.resource(t).Update(t.Context(), req, &resp)
+	require.True(t, resp.Diagnostics.HasError())
+	require.Contains(t, resp.Diagnostics.Errors()[0].Detail(), "when disabling passwordless mode")
+	require.Empty(t, f.snapshot().upgrades)
+	require.Nil(t, f.snapshot().updated.Name)
+	require.True(t, resp.State.Raw.Equal(req.State.Raw))
+}
+
+func TestProDatabaseConfiguredSourceIPs(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		publicAccess bool
+		ips          []string
+		success      bool
+	}{
+		{name: "private ranges on a public subscription", publicAccess: true, ips: []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10"}, success: true},
+		{name: "custom range", publicAccess: true, ips: []string{"10.9.0.0/16"}, success: true},
+		{name: "public range on a private subscription", publicAccess: false, ips: []string{"0.0.0.0/0"}, success: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			f := newProDatabaseFixture()
+			f.publicAccess = tc.publicAccess
+			model := pro.ProDatabaseTestModel()
+			ips, diags := types.SetValueFrom(ctx, types.StringType, tc.ips)
+			require.Empty(t, diags)
+			model.SourceIPs = ips
+			plan := pro.ProDatabaseTestPlan(t, model)
+			resp := resource.CreateResponse{State: tfsdk.State{Schema: plan.Schema}}
+			r := f.resource(t)
+			r.Create(ctx, resource.CreateRequest{Plan: plan}, &resp)
+			requests := f.snapshot()
+			if !tc.success {
+				require.True(t, resp.Diagnostics.HasError())
+				require.Contains(t, resp.Diagnostics.Errors()[0].Detail(), "Public access is disabled")
+				require.Nil(t, requests.created.Name)
+				require.Nil(t, requests.updated.Name)
+				return
+			}
+			require.False(t, resp.Diagnostics.HasError(), resp.Diagnostics)
+			require.ElementsMatch(t, tc.ips, redis.StringSliceValue(requests.created.SourceIP...))
+			require.ElementsMatch(t, tc.ips, redis.StringSliceValue(requests.updated.SourceIP...))
+			var saved pro.ProDatabaseModel
+			require.Empty(t, resp.State.Get(ctx, &saved))
+			require.True(t, saved.SourceIPs.Equal(ips))
+			f.api.WithHandlersPaused(func() { f.db.Security.SourceIPs = redis.StringSlice("0.0.0.0/0") })
+			read := resource.ReadResponse{State: resp.State}
+			r.Read(ctx, resource.ReadRequest{State: resp.State}, &read)
+			require.False(t, read.Diagnostics.HasError(), read.Diagnostics)
+			require.Empty(t, read.State.Get(ctx, &saved))
+			var observed []string
+			require.Empty(t, saved.SourceIPs.ElementsAs(ctx, &observed, false))
+			require.Equal(t, []string{"0.0.0.0/0"}, observed)
+		})
+	}
+}
+
+func TestProDatabaseUnrelatedUpdatePreservesSourceIPs(t *testing.T) {
+	ctx := t.Context()
+	f := newProDatabaseFixture()
+	f.db.Security.SourceIPs = redis.StringSlice("10.9.0.0/16")
+	before := existingDatabase()
+	ips, diags := types.SetValueFrom(ctx, types.StringType, []string{"10.9.0.0/16"})
+	require.Empty(t, diags)
+	before.SourceIPs = ips
+	plan := before
+	plan.Name = types.StringValue("renamed")
+	plan.SourceIPs = types.SetUnknown(types.StringType)
+	req := resource.UpdateRequest{State: databaseState(t, before), Plan: pro.ProDatabaseTestPlan(t, plan)}
+	resp := resource.UpdateResponse{State: req.State}
+	f.resource(t).Update(ctx, req, &resp)
+	require.False(t, resp.Diagnostics.HasError(), resp.Diagnostics)
+	require.Nil(t, f.snapshot().updated.SourceIP)
+	var saved pro.ProDatabaseModel
+	require.Empty(t, resp.State.Get(ctx, &saved))
+	require.True(t, saved.SourceIPs.Equal(ips))
+}
+
 func TestProDatabaseUpdateRecoveryState(t *testing.T) {
 	for _, tc := range []struct {
 		name                    string
@@ -296,6 +389,7 @@ func TestProDatabaseReadRetriesOnlyAbsence(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newProDatabaseFixture()
 			f.reads, f.subscriptionReads, f.getTagsErr = tc.reads, tc.subscriptionReads, tc.tagsErr
+			f.db.Security.SourceIPs = nil
 			state := databaseState(t, existingDatabase())
 			resp := resource.ReadResponse{State: state}
 			f.resource(t).Read(t.Context(), resource.ReadRequest{State: state}, &resp)
@@ -342,7 +436,8 @@ func TestProDatabaseDeleteVerifiesAbsence(t *testing.T) {
 		wantError           string
 	}{
 		{name: "visible after task completion then missing", reads: []error{nil, nil, missing}, success: true, wantDelete: true},
-		{name: "previous delete already completed", reads: []error{missing, missing}, success: true},
+		{name: "missing before delete", reads: []error{missing, missing}, wantError: "was not found"},
+		{name: "two stale reads before delete", reads: []error{missing, missing, nil, nil, missing}, success: true, wantDelete: true},
 		{name: "database visible after a stale 404", reads: []error{missing, nil, nil, missing}, success: true, wantDelete: true},
 		{name: "GET forbidden after task completion", reads: []error{nil, forbidden("permission denied")}, wantDelete: true, wantError: "permission denied"},
 		{name: "still visible at timeout", reads: []error{nil, nil}, wantDelete: true, wantError: "still visible after deletion"},

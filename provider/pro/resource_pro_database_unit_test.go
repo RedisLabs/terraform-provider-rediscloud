@@ -164,12 +164,6 @@ func TestSourceIPDefaults(t *testing.T) {
 	assert.True(t, isDefaultSourceIPStrings([]string{"192.168.0.0/16", "10.0.0.0/8", "100.64.0.0/10", "172.16.0.0/12"}))
 	assert.False(t, isDefaultSourceIPStrings([]string{"203.0.113.0/24"}))
 
-	ips, needsDefault := resolveReadSourceIPs([]string{"0.0.0.0/0"}, []string{"203.0.113.0/24"})
-	assert.False(t, needsDefault)
-	assert.Equal(t, []string{"203.0.113.0/24"}, ips)
-
-	_, needsDefault = resolveReadSourceIPs(nil, nil)
-	assert.True(t, needsDefault)
 	assert.Equal(t, []string{"0.0.0.0/0"}, defaultSourceIPsForAccess(nil))
 	assert.Equal(t, defaultPrivateIPRanges, defaultSourceIPsForAccess(redis.Bool(false)))
 }
@@ -389,7 +383,7 @@ func TestApplyProDatabaseReadPreservesContracts(t *testing.T) {
 		}},
 	}
 
-	updated, diags := applyProDatabaseRead(ctx, prior, db, redis.Bool(true), map[string]string{"market": "emea"}, true)
+	updated, diags := applyProDatabaseRead(ctx, prior, db, redis.Bool(true), map[string]string{"market": "emea"})
 	require.False(t, diags.HasError())
 	assert.Equal(t, "8.2", updated.RedisVersion.ValueString())
 	assert.Equal(t, "8.6", updated.RedisVersionActual.ValueString())
@@ -416,7 +410,7 @@ func TestApplyProDatabaseReadPreservesContracts(t *testing.T) {
 	db.RedisVersion = redis.String("7.4")
 	db.Modules = nil
 	db.Security.Password = redis.String("generated")
-	updated, diags = applyProDatabaseRead(ctx, prior, db, nil, nil, false)
+	updated, diags = applyProDatabaseRead(ctx, prior, db, nil, nil)
 	require.False(t, diags.HasError())
 	assert.Equal(t, "7.4", updated.RedisVersion.ValueString())
 	assert.Equal(t, "generated", updated.Password.ValueString())

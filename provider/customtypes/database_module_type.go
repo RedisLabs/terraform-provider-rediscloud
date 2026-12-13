@@ -78,7 +78,7 @@ func (v DatabaseModuleSetValue) ToTerraformValue(ctx context.Context) (tftypes.V
 	return v.SetValue.ToTerraformValue(ctx)
 }
 
-// Protocol v5 represents modules as a set attribute, so its object fields cannot be marked required.
+// The SDK-compatible set attribute cannot mark individual object fields as required.
 func (v DatabaseModuleSetValue) ValidateAttribute(_ context.Context, req xattr.ValidateAttributeRequest, resp *xattr.ValidateAttributeResponse) {
 	for _, module := range v.Elements() {
 		if module.IsUnknown() {

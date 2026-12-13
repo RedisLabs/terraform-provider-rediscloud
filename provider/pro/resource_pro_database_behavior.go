@@ -62,21 +62,6 @@ func defaultSourceIPsForAccess(publicEndpointAccess *bool) []string {
 	return []string{"0.0.0.0/0"}
 }
 
-// resolveReadSourceIPs applies the SDKv2 source_ips refresh rules.
-// useSubscriptionDefault is true when the API value is empty or a default and
-// state does not already hold a custom list.
-func resolveReadSourceIPs(apiIPs, stateIPs []string) (ips []string, useSubscriptionDefault bool) {
-	apiDefault := len(apiIPs) == 0 || isDefaultSourceIPStrings(apiIPs)
-	stateHasCustom := !isDefaultSourceIPStrings(stateIPs)
-	if apiDefault && stateHasCustom {
-		return append([]string(nil), stateIPs...), false
-	}
-	if apiDefault {
-		return nil, true
-	}
-	return append([]string(nil), apiIPs...), false
-}
-
 // ShouldRejectPasswordlessWithPassword errors if passwordless is enabled and a
 // non-empty password is actively being set. passwordChanged means the password
 // is in config, not only carried from state.

@@ -18,6 +18,36 @@ import (
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/utils"
 )
 
+func (r *proDatabaseResource) publicEndpointAccess(ctx context.Context, subID int, diagnostics *diag.Diagnostics) *bool {
+	subscription, err := r.client.Client.Subscription.Get(ctx, subID)
+	if err != nil {
+		diagnostics.AddError("Failed to read subscription", err.Error())
+		return nil
+	}
+	if subscription.PublicEndpointAccess == nil {
+		diagnostics.AddError("Missing public endpoint policy", "Cannot determine the subscription's default source IPs.")
+	}
+	return subscription.PublicEndpointAccess
+}
+
+func hasPublicSourceIP(ips types.Set) bool {
+	for _, ip := range ips.Elements() {
+		if ip.Equal(types.StringValue("0.0.0.0/0")) {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *proDatabaseResource) validateSourceIPs(ctx context.Context, subID int, ips types.Set, diagnostics *diag.Diagnostics) {
+	if hasPublicSourceIP(ips) {
+		policy := r.publicEndpointAccess(ctx, subID, diagnostics)
+		if policy != nil && !*policy {
+			diagnostics.AddError("Invalid source IPs", "Public access is disabled on this subscription. Omit source_ips or configure private CIDRs.")
+		}
+	}
+}
+
 func (r *proDatabaseResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan ProDatabaseModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -63,6 +93,10 @@ func (r *proDatabaseResource) Create(ctx context.Context, req resource.CreateReq
 
 	if err := utils.WaitForSubscriptionToBeActive(ctx, subID, r.client, timeout); err != nil {
 		resp.Diagnostics.AddError("Subscription not active", err.Error())
+		return
+	}
+	r.validateSourceIPs(ctx, subID, plan.SourceIPs, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
 		return
 	}
 	dbID, err := r.client.Client.Database.Create(ctx, subID, create)
@@ -150,26 +184,35 @@ func (r *proDatabaseResource) readDatabase(ctx context.Context, state *ProDataba
 	}
 
 	var access *bool
-	resolveDefaults := false
-	apiSource := []string{}
-	if db.Security != nil {
-		apiSource = pointerStrings(db.Security.SourceIPs)
+	if db.Security == nil {
+		diagnostics.AddError("Missing database security", "The database response did not include security settings.")
+		return
 	}
-	stateSource, sourceDiags := stringSet(ctx, state.SourceIPs)
-	diagnostics.Append(sourceDiags...)
-	_, needsDefault := resolveReadSourceIPs(apiSource, stateSource)
-	if needsDefault {
+	for _, ip := range db.Security.SourceIPs {
+		if ip == nil {
+			diagnostics.AddError("Invalid source IPs", "The database response contained a null source IP.")
+			return
+		}
+	}
+	// An explicit empty list is an observation. Only an omitted field can need a default.
+	if db.Security.SourceIPs == nil {
+		previous, diags := stringSet(ctx, state.SourceIPs)
+		diagnostics.Append(diags...)
+		if diagnostics.HasError() {
+			return
+		}
+		if !isDefaultSourceIPStrings(previous) {
+			diagnostics.AddError("Missing source IPs", "The database response omitted the configured source IPs.")
+			return
+		}
 		if err := utils.WaitForSubscriptionToBeActive(ctx, subID, r.client, timeout); err != nil {
 			diagnostics.AddError("Subscription not active", err.Error())
 			return
 		}
-		subscription, err := r.client.Client.Subscription.Get(ctx, subID)
-		if err != nil {
-			diagnostics.AddError("Failed to read subscription", err.Error())
+		access = r.publicEndpointAccess(ctx, subID, diagnostics)
+		if diagnostics.HasError() {
 			return
 		}
-		access = subscription.PublicEndpointAccess
-		resolveDefaults = true
 	}
 
 	response, err := r.client.Client.Tags.Get(ctx, subID, dbID)
@@ -184,7 +227,7 @@ func (r *proDatabaseResource) readDatabase(ctx context.Context, state *ProDataba
 			tags[redis.StringValue(tag.Key)] = redis.StringValue(tag.Value)
 		}
 	}
-	updated, diags := applyProDatabaseRead(ctx, *state, db, access, tags, resolveDefaults)
+	updated, diags := applyProDatabaseRead(ctx, *state, db, access, tags)
 	diagnostics.Append(diags...)
 	if diagnostics.HasError() {
 		return
@@ -255,6 +298,27 @@ func (r *proDatabaseResource) updateDatabase(ctx context.Context, plan *ProDatab
 		return
 	}
 
+	// Validate the entire request before an irreversible version upgrade.
+	var access *bool
+	if plan.SourceIPs.IsNull() || plan.SourceIPs.IsUnknown() {
+		// An unrelated edit must not widen a previously observed restriction.
+		if prior == nil || prior.SourceIPs.IsNull() || hasPublicSourceIP(prior.SourceIPs) {
+			access = r.publicEndpointAccess(ctx, subID, diagnostics)
+		}
+	} else if prior != nil {
+		r.validateSourceIPs(ctx, subID, plan.SourceIPs, diagnostics)
+	}
+	if diagnostics.HasError() {
+		return
+	}
+	update, updateDiags := buildUpdateDatabase(ctx, *plan, prior, access)
+	diagnostics.Append(updateDiags...)
+	tags, tagDiags := stringMap(ctx, plan.Tags)
+	diagnostics.Append(tagDiags...)
+	if diagnostics.HasError() {
+		return
+	}
+
 	if prior != nil && shouldUpgradeRedisVersion(prior.RedisVersion, plan.RedisVersion, prior.RedisVersionActual) {
 		target := plan.RedisVersion.ValueString()
 		log.Printf("[INFO] Requesting Redis version change to %s...", target)
@@ -277,26 +341,6 @@ func (r *proDatabaseResource) updateDatabase(ctx context.Context, plan *ProDatab
 		}
 	}
 
-	var access *bool
-	sourceIPs, sourceDiags := stringSet(ctx, plan.SourceIPs)
-	diagnostics.Append(sourceDiags...)
-	if diagnostics.HasError() {
-		return
-	}
-	if plan.SourceIPs.IsNull() || plan.SourceIPs.IsUnknown() || isDefaultSourceIPStrings(sourceIPs) {
-		subscription, err := r.client.Client.Subscription.Get(ctx, subID)
-		if err != nil {
-			diagnostics.AddError("Failed to read subscription", err.Error())
-			return
-		}
-		access = subscription.PublicEndpointAccess
-	}
-
-	update, updateDiags := buildUpdateDatabase(ctx, *plan, prior, access)
-	diagnostics.Append(updateDiags...)
-	if diagnostics.HasError() {
-		return
-	}
 	if err := r.client.Client.Database.Update(ctx, subID, dbID, update); err != nil {
 		diagnostics.AddError("Failed to update database", err.Error())
 		return
@@ -310,11 +354,6 @@ func (r *proDatabaseResource) updateDatabase(ctx context.Context, plan *ProDatab
 		return
 	}
 
-	tags, tagDiags := stringMap(ctx, plan.Tags)
-	diagnostics.Append(tagDiags...)
-	if diagnostics.HasError() {
-		return
-	}
 	payload := make([]*redisTags.Tag, 0, len(tags))
 	for key, value := range tags {
 		payload = append(payload, &redisTags.Tag{Key: redis.String(key), Value: redis.String(value)})
@@ -364,14 +403,9 @@ func (r *proDatabaseResource) Delete(ctx context.Context, req resource.DeleteReq
 			resp.Diagnostics.AddError("Database not active", r.statusDetail(ctx, subID, dbID, err))
 			return
 		}
-		// A previous Delete may have completed after Terraform timed out.
-		// Confirm absence; if this was a stale 404, resume normal deletion.
-		_, err = r.client.Client.Database.Get(ctx, subID, dbID)
-		if errors.As(err, &notFound) {
-			return
-		}
-		if err != nil {
-			resp.Diagnostics.AddError("Failed to verify database deletion", err.Error())
+		// Before DELETE, replica lag is indistinguishable from a missing database.
+		if _, err := r.waitDatabaseVisibility(ctx, subID, dbID, timeout, true); err != nil {
+			resp.Diagnostics.AddError("Failed to confirm database before deletion", err.Error())
 			return
 		}
 	}

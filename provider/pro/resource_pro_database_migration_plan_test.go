@@ -20,7 +20,7 @@ import (
 
 func TestProDatabasePlanWithDeferredModuleAndTag(t *testing.T) {
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.FrameworkProviderFactories(nil, pro.NewProDatabaseResource),
+		ProtoV6ProviderFactories: testhelpers.FrameworkProviderFactories(nil, pro.NewProDatabaseResource),
 		Steps: []resource.TestStep{{
 			PlanOnly:           true,
 			ExpectNonEmptyPlan: true,
@@ -58,7 +58,7 @@ func TestProDatabaseBackupWithoutTime(t *testing.T) {
 				initial["time_utc"] = tc.configuredTime
 			}
 			resource.UnitTest(t, resource.TestCase{
-				ProtoV5ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, f.api), pro.NewProDatabaseResource),
+				ProtoV6ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, f.api), pro.NewProDatabaseResource),
 				Steps: []resource.TestStep{
 					{
 						ConfigFile: fixture, ConfigVariables: initial,
@@ -87,7 +87,7 @@ func TestProDatabaseRemoveBackupTime(t *testing.T) {
 		Destination: redis.String("s3://bucket/path"),
 	}
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, f.api), pro.NewProDatabaseResource),
+		ProtoV6ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, f.api), pro.NewProDatabaseResource),
 		Steps: []resource.TestStep{
 			{ConfigFile: fixture, ConfigVariables: config.Variables{"interval": interval, "time_utc": config.StringVariable("02:00")}},
 			{

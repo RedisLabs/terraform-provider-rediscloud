@@ -135,7 +135,7 @@ func TestAgentMemorySummarizationStrategyLifecycle(t *testing.T) {
 					return resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr("rediscloud_agent_memory.example", "id", "store-1"), resource.TestCheckResourceAttr("rediscloud_agent_memory.example", "summarization.0.trigger_strategy", strategy))(state)
 				}
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{
 					ConfigFile: config.StaticFile(tc.fixture),
 					ConfigVariables: config.Variables{"settings": config.ObjectVariable(map[string]config.Variable{
@@ -268,7 +268,7 @@ func TestAgentMemorySummarizationStrategyErrors(t *testing.T) {
 			}))
 			defer server.Close()
 			config := testProviderConfig(t, server.URL) + requiredEventCountConfig("trigger_strategy="+tc.expression, tc.dependency)
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{{Config: config, ExpectError: regexp.MustCompile(tc.pattern)}}})
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{{Config: config, ExpectError: regexp.MustCompile(tc.pattern)}}})
 			mu.Lock()
 			defer mu.Unlock()
 			assert.Equal(t, tc.calls, calls)

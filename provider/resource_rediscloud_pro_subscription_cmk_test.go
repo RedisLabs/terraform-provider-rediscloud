@@ -26,7 +26,7 @@ func TestAccResourceRedisCloudProSubscription_CMK(t *testing.T) {
 
 	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 envchecks.ComposePreChecks(t, resourceTagsCheck, envchecks.RedisCloudCheck, gcpCmkResourceNameCheck),
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		CheckDestroy:             testhelpers.CheckProSubscriptionDestroy,
 		Steps: []resource.TestStep{
 			{
@@ -90,7 +90,7 @@ func TestAccResourceRedisCloudProSubscription_CMK_AWS(t *testing.T) {
 			{
 				// Step 1: subscription enters encryption_key_pending; KMS key policy
 				// references the role ARN returned by the subscription.
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+				ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 				ConfigFile:               config.StaticFile("./pro/testdata/cmk_aws_step1.tf"),
 				ConfigVariables: config.Variables{
 					"team":  config.StringVariable(resourceTags.Team),
@@ -112,7 +112,7 @@ func TestAccResourceRedisCloudProSubscription_CMK_AWS(t *testing.T) {
 			},
 			{
 				// Step 2: subscription supplies the KMS key ARN and transitions to active.
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+				ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 				ConfigFile:               config.StaticFile("./pro/testdata/cmk_aws_step2.tf"),
 				ConfigVariables: config.Variables{
 					"team":         config.StringVariable(resourceTags.Team),
@@ -145,7 +145,7 @@ func TestAccResourceRedisCloudProSubscription_CMK_AWS(t *testing.T) {
 			},
 			{
 				// Step 3: change only the grace period, retaining the configured keys.
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+				ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 				ConfigFile:               config.StaticFile("./pro/testdata/cmk_aws_step2.tf"),
 				ConfigVariables: config.Variables{
 					"team":         config.StringVariable(resourceTags.Team),
