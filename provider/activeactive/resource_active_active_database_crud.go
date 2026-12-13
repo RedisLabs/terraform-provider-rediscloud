@@ -192,7 +192,7 @@ func (r *activeActiveDatabaseResource) createDatabase(ctx context.Context, plan 
 // readDatabase implements the Read operation for the active-active database resource.
 // Returns true if the resource was removed (not found).
 func (r *activeActiveDatabaseResource) readDatabase(ctx context.Context, state *ActiveActiveDatabaseModel, diagnostics *diag.Diagnostics, timeout time.Duration) bool {
-	subId, dbId, err := parseResourceId(state.ID.ValueString())
+	subId, dbId, err := utils.ParseResourceId(state.ID.ValueString())
 	if err != nil {
 		diagnostics.AddError("Invalid resource ID", err.Error())
 		return false
@@ -388,7 +388,7 @@ func ensureNoUnknownFields(state *ActiveActiveDatabaseModel) {
 
 // updateDatabase implements the Update operation for the active-active database resource.
 func (r *activeActiveDatabaseResource) updateDatabase(ctx context.Context, plan *ActiveActiveDatabaseModel, state *ActiveActiveDatabaseModel, diagnostics *diag.Diagnostics, timeout time.Duration) {
-	subId, dbId, err := parseResourceId(plan.ID.ValueString())
+	subId, dbId, err := utils.ParseResourceId(plan.ID.ValueString())
 	if err != nil {
 		diagnostics.AddError("Invalid resource ID", err.Error())
 		return
@@ -583,7 +583,7 @@ func (r *activeActiveDatabaseResource) updateDatabase(ctx context.Context, plan 
 
 // deleteDatabase implements the Delete operation for the active-active database resource.
 func (r *activeActiveDatabaseResource) deleteDatabase(ctx context.Context, state *ActiveActiveDatabaseModel, diagnostics *diag.Diagnostics, timeout time.Duration) {
-	subId, dbId, err := parseResourceId(state.ID.ValueString())
+	subId, dbId, err := utils.ParseResourceId(state.ID.ValueString())
 	if err != nil {
 		diagnostics.AddError("Invalid resource ID", err.Error())
 		return

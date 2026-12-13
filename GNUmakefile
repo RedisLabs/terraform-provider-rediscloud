@@ -117,8 +117,9 @@ testacc-check:
 ifndef TEST_PATTERN
 	$(error TEST_PATTERN is not set, e.g. make testacc-check TEST_PATTERN='TestAccResourceRedisCloudProSubscription_CRUDI')
 endif
-	@if [ -z "$$(go test ./... -list='$(TEST_PATTERN)' | grep '^Test')" ]; then \
-		echo "Error: no tests match TEST_PATTERN='$(TEST_PATTERN)'"; \
+	@tests=$$(go test ./... -list="$$TEST_PATTERN") || exit $$?; \
+	if ! printf '%s\n' "$$tests" | grep -q '^Test'; then \
+		echo "Error: no tests match TEST_PATTERN='$$TEST_PATTERN'"; \
 		exit 1; \
 	fi
 

@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/RedisLabs/rediscloud-go-api/redis"
@@ -24,23 +22,6 @@ const defaultPublicSourceIP = "0.0.0.0/0"
 
 // Default RFC1918 private IP ranges used when public_endpoint_access is false.
 var defaultPrivateIPRanges = []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10"}
-
-// parseResourceId parses a resource ID in the format "subId/dbId" and returns the components.
-func parseResourceId(id string) (subId int, dbId int, err error) {
-	parts := strings.Split(id, "/")
-	if len(parts) != 2 {
-		return 0, 0, fmt.Errorf("invalid resource ID format: %s, expected subscription_id/db_id", id)
-	}
-	subId, err = strconv.Atoi(parts[0])
-	if err != nil {
-		return 0, 0, fmt.Errorf("invalid subscription_id in resource ID: %s", parts[0])
-	}
-	dbId, err = strconv.Atoi(parts[1])
-	if err != nil {
-		return 0, 0, fmt.Errorf("invalid db_id in resource ID: %s", parts[1])
-	}
-	return subId, dbId, nil
-}
 
 // buildResourceId creates a resource ID in the format "subId/dbId".
 func buildResourceId(subId, dbId int) string {
