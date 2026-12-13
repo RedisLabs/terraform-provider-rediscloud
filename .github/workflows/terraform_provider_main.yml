@@ -139,6 +139,17 @@ jobs:
       create_account_sleep_seconds: 240
     secrets: inherit
 
+  testacc-iris:
+    name: Acceptance Tests (Iris)
+    needs: [ci]
+    uses: ./.github/workflows/testacc.yml
+    with:
+      test_pattern: '^TestAccResourceIris'
+      create_account_sleep_seconds: 0
+      env: qa
+      iris: true
+    secrets: inherit
+
   status:
     name: Status
     runs-on: ubuntu-latest
@@ -157,6 +168,7 @@ jobs:
       - testacc-transit-payment
       - testacc-agent-memory
       - testacc-private-link
+      - testacc-iris
     if: always()
     steps:
       - name: Check CI status
