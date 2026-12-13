@@ -13,6 +13,14 @@ import (
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/utils"
 )
 
+func newSubscription(id int, name, deploymentType string) *subscriptions.Subscription {
+	return &subscriptions.Subscription{
+		ID:             redis.Int(id),
+		Name:           redis.String(name),
+		DeploymentType: redis.String(deploymentType),
+	}
+}
+
 // --- FilterSubscriptions -----------------------------------------------------
 
 func TestFilterSubscriptions(t *testing.T) {
@@ -104,6 +112,137 @@ func TestSubscriptionNameFilter(t *testing.T) {
 
 	assert.True(t, f(&subscriptions.Subscription{Name: redis.String("alpha")}), "should match the given name")
 	assert.False(t, f(&subscriptions.Subscription{Name: redis.String("beta")}), "should not match a different name")
+}
+
+func TestSubscriptionNamePatternFilter(t *testing.T) {
+	t.Run("an unanchored expression matches a substring", func(t *testing.T) {
+		filter, err := utils.SubscriptionNamePatternFilter("production-east")
+		require.NoError(t, err)
+
+		assert.True(t, filter(&subscriptions.Subscription{Name: redis.String("production-east")}))
+		assert.True(t, filter(&subscriptions.Subscription{Name: redis.String("primary-production-east-1")}))
+		assert.False(t, filter(&subscriptions.Subscription{Name: redis.String("production-west")}))
+	})
+
+	t.Run("anchors match the complete name", func(t *testing.T) {
+		filter, err := utils.SubscriptionNamePatternFilter("^production-east$")
+		require.NoError(t, err)
+
+		assert.True(t, filter(&subscriptions.Subscription{Name: redis.String("production-east")}))
+		assert.False(t, filter(&subscriptions.Subscription{Name: redis.String("primary-production-east")}))
+		assert.False(t, filter(&subscriptions.Subscription{Name: redis.String("production-east-1")}))
+	})
+
+	t.Run("a dot and asterisk match a variable suffix", func(t *testing.T) {
+		filter, err := utils.SubscriptionNamePatternFilter("^prod.*-east$")
+		require.NoError(t, err)
+
+		assert.True(t, filter(&subscriptions.Subscription{Name: redis.String("prod-east")}))
+		assert.True(t, filter(&subscriptions.Subscription{Name: redis.String("production-east")}))
+		assert.True(t, filter(&subscriptions.Subscription{Name: redis.String("production-a-east")}))
+		assert.False(t, filter(&subscriptions.Subscription{Name: redis.String("production-west")}))
+	})
+
+	t.Run("matching is case-sensitive", func(t *testing.T) {
+		filter, err := utils.SubscriptionNamePatternFilter("^Production-.*$")
+		require.NoError(t, err)
+
+		assert.True(t, filter(&subscriptions.Subscription{Name: redis.String("Production-east")}))
+		assert.False(t, filter(&subscriptions.Subscription{Name: redis.String("production-east")}))
+	})
+
+	t.Run("character classes use regular expression semantics", func(t *testing.T) {
+		filter, err := utils.SubscriptionNamePatternFilter("^production-[ab]$")
+		require.NoError(t, err)
+
+		assert.True(t, filter(&subscriptions.Subscription{Name: redis.String("production-a")}))
+		assert.True(t, filter(&subscriptions.Subscription{Name: redis.String("production-b")}))
+		assert.False(t, filter(&subscriptions.Subscription{Name: redis.String("production-[ab]")}))
+	})
+
+	t.Run("an invalid expression returns an error", func(t *testing.T) {
+		filter, err := utils.SubscriptionNamePatternFilter("*")
+
+		require.Error(t, err)
+		assert.Nil(t, filter)
+	})
+
+	t.Run("an invalid UTF-8 pattern returns an error", func(t *testing.T) {
+		filter, err := utils.SubscriptionNamePatternFilter(string([]byte{0xff}))
+
+		require.Error(t, err)
+		assert.Nil(t, filter)
+	})
+}
+
+func TestAnySubscriptionFilter(t *testing.T) {
+	t.Run("an exact-name alternative can match", func(t *testing.T) {
+		filter := utils.AnySubscriptionFilter(
+			utils.SubscriptionNameFilter("alpha"),
+			utils.SubscriptionNameFilter("beta"),
+		)
+
+		assert.True(t, filter(&subscriptions.Subscription{Name: redis.String("beta")}))
+	})
+
+	t.Run("a regular-expression alternative can match", func(t *testing.T) {
+		namePattern, err := utils.SubscriptionNamePatternFilter("^prod-.*$")
+		require.NoError(t, err)
+		filter := utils.AnySubscriptionFilter(
+			utils.SubscriptionNameFilter("primary"),
+			namePattern,
+		)
+
+		assert.True(t, filter(&subscriptions.Subscription{Name: redis.String("prod-east")}))
+	})
+
+	t.Run("no matching alternative rejects the subscription", func(t *testing.T) {
+		filter := utils.AnySubscriptionFilter(
+			utils.SubscriptionNameFilter("alpha"),
+			utils.SubscriptionNameFilter("beta"),
+		)
+
+		assert.False(t, filter(&subscriptions.Subscription{Name: redis.String("gamma")}))
+	})
+}
+
+func TestFilterAndSortSubscriptions(t *testing.T) {
+	beta10 := newSubscription(10, "beta", subscriptions.SubscriptionDeploymentTypeSingleRegion)
+	activeActiveAlpha3 := newSubscription(3, "alpha", subscriptions.SubscriptionDeploymentTypeActiveActive)
+	alpha2 := newSubscription(2, "alpha", subscriptions.SubscriptionDeploymentTypeSingleRegion)
+	beta1 := newSubscription(1, "beta", subscriptions.SubscriptionDeploymentTypeSingleRegion)
+	subs := []*subscriptions.Subscription{
+		beta10,
+		activeActiveAlpha3,
+		alpha2,
+		beta1,
+	}
+
+	t.Run("no filters returns every subscription", func(t *testing.T) {
+		got := utils.FilterAndSortSubscriptions(subs)
+
+		assert.Equal(t, []*subscriptions.Subscription{beta1, alpha2, activeActiveAlpha3, beta10}, got)
+	})
+
+	t.Run("an exact name filter keeps exact matches", func(t *testing.T) {
+		got := utils.FilterAndSortSubscriptions(subs, utils.SubscriptionNameFilter("beta"))
+
+		assert.Equal(t, []*subscriptions.Subscription{beta1, beta10}, got)
+	})
+
+	t.Run("a name pattern filter keeps regular expression matches", func(t *testing.T) {
+		filter, err := utils.SubscriptionNamePatternFilter("^b.*a$")
+		require.NoError(t, err)
+		got := utils.FilterAndSortSubscriptions(subs, filter)
+
+		assert.Equal(t, []*subscriptions.Subscription{beta1, beta10}, got)
+	})
+
+	t.Run("an unmatched filter returns an empty list", func(t *testing.T) {
+		got := utils.FilterAndSortSubscriptions(subs, utils.SubscriptionNameFilter("missing"))
+
+		assert.Empty(t, got)
+	})
 }
 
 // --- PricingFromAPI ----------------------------------------------------------

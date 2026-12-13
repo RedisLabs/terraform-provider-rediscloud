@@ -2,6 +2,10 @@
 
 ## 2.21.0 (unreleased)
 
+### Added
+
+- Added the `rediscloud_subscriptions` data source for fetching a list of Pro subscriptions. Repeated filters are OR-ed and support either an exact name or a case-sensitive Go regular expression.
+
 ### Fixed
 
 - `rediscloud_private_link` and `rediscloud_active_active_private_link` now verify principal values, types, and association status after creation and principal updates, before refreshing Terraform state. Verification waits for the complete configured set to be `associated` or `associating`, retries missing or extra principals, and reports failed associations or timeouts as errors. This prevents successful applies from silently accepting incomplete API changes. Applies that previously succeeded can now fail; correct the reported principal mismatch or association failure before retrying.
@@ -19,6 +23,7 @@
 - PR and main CI workflows now run the Pro and Active-Active PrivateLink acceptance tests, covering creation, data-source reads, import, and deletion. The AA fixtures use `eu-west-3` and `eu-central-1`, and verification data sources explicitly depend on the resources they query.
 - Added PrivateLink regression tests for principal membership and status, delayed API visibility, deletion verification, and AA data-source outputs. The shared fake API now supports asynchronous resource-read tasks and uses individual task handlers instead of a task-result map and separate task mutex.
 - Added agent guidance for readable fake API tests, deletion verification, explicit dependencies for verification data sources in Terraform tests, and AA PrivateLink region/AZ selection.
+- Raised the Go toolchain to 1.26.12 and `golang.org/x/net` to 0.64.0 to fix GO-2026-7037, GO-2026-7039, GO-2026-7049, GO-2026-7051, and GO-2026-7052 in HTTP and multipart handling.
 - Raised the Go toolchain to 1.26.11 to pick up the fix for GO-2026-6859 in `net/http`.
 - Upgraded `rediscloud-go-api` from 0.53.0 to 0.54.0. GET requests to the API are now retried on connection resets and Cloudflare 520-524 responses, which made acceptance tests flaky.
 - Migrated `rediscloud_acl_role` data source from Terraform SDK v2 to the Terraform Plugin Framework with no schema changes.

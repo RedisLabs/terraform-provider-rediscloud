@@ -93,7 +93,7 @@ func TestAccResourceRedisCloudActiveActivePrivateLink_CRUDI(t *testing.T) {
 				Config: terraformConfigWithoutPrivateLink,
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttrSet(subscriptionResourceName, "id"),
-					testAccCheckActiveActivePrivateLinkDeleted(t.Context(), subscriptionResourceName, regionsDataSourceName),
+					testAccCheckActiveActivePrivateLinkDeleted(subscriptionResourceName, regionsDataSourceName),
 				),
 			},
 		},
@@ -110,7 +110,7 @@ func getRedisActiveActivePrivateLinkConfigWithoutPrivateLink(t *testing.T, subNa
 	return fmt.Sprintf(content, subName, cloudAccountName, password)
 }
 
-func testAccCheckActiveActivePrivateLinkDeleted(ctx context.Context, subscriptionResourceName, regionsDataSourceName string) resource.TestCheckFunc {
+func testAccCheckActiveActivePrivateLinkDeleted(subscriptionResourceName, regionsDataSourceName string) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
 		subResource, ok := s.RootModule().Resources[subscriptionResourceName]
 		if !ok {
@@ -139,16 +139,13 @@ func testAccCheckActiveActivePrivateLinkDeleted(ctx context.Context, subscriptio
 			return err
 		}
 
-		_, err = client.ReadWith500Retries(ctx, apiClient, func() (*pl.PrivateLink, error) {
-			return apiClient.Client.PrivateLink.GetActiveActivePrivateLink(ctx, subId, regionId)
-		})
+		_, err = apiClient.Client.PrivateLink.GetActiveActivePrivateLink(context.TODO(), subId, regionId)
 		if err == nil {
 			return fmt.Errorf("active-active privatelink for subscription %d region %d still exists after deletion", subId, regionId)
 		}
 
-		var notFound *pl.NotFound
-		var notFoundActiveActive *pl.NotFoundActiveActive
-		if !errors.As(err, &notFound) && !errors.As(err, &notFoundActiveActive) {
+		var notFound *pl.NotFoundActiveActive
+		if !errors.As(err, &notFound) {
 			return fmt.Errorf("unexpected error checking active-active privatelink: %w", err)
 		}
 

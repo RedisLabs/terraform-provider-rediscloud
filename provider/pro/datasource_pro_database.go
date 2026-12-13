@@ -190,7 +190,7 @@ func (d *proDatabaseDataSource) Schema(_ context.Context, _ datasource.SchemaReq
 				Computed:    true,
 			},
 			"enable_default_user": schema.BoolAttribute{
-				Description: "When 'true', enables connecting to the database with the 'default' user. Default: 'true'",
+				Description: "Whether the default user can connect to the database.",
 				Computed:    true,
 			},
 			"auto_minor_version_upgrade": schema.BoolAttribute{

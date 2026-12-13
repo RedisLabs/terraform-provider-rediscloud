@@ -11,12 +11,13 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
 )
 
-// FrameworkTestProviderTypeName is the provider type name for the throwaway plugin-framework
-// provider built by FrameworkProviderFactories. Resources it serves therefore use type names
-// like "test_<suffix>" (set in their Metadata via req.ProviderTypeName).
+// FrameworkTestProviderTypeName is the provider type name for throwaway Framework test providers.
+// Use the "test_<suffix>" type names returned by resource and data source Metadata methods in test
+// configurations.
 const FrameworkTestProviderTypeName = "test"
 
 type frameworkTestProvider struct {
+	dataSources  []func() datasource.DataSource
 	resources    []func() resource.Resource
 	providerData any
 }
@@ -32,8 +33,8 @@ func (p *frameworkTestProvider) Schema(_ context.Context, _ provider.SchemaReque
 }
 
 func (p *frameworkTestProvider) Configure(_ context.Context, _ provider.ConfigureRequest, resp *provider.ConfigureResponse) {
-	// Real resources pull their API client out of ProviderData in Configure, so handing them one here is
-	// what lets a test drive the real implementation. Pass nil for a resource that needs no client.
+	// Production resources and data sources receive their API client through ProviderData. Supplying the
+	// same value here lets a test exercise their Configure methods and real implementations.
 	resp.ResourceData = p.providerData
 	resp.DataSourceData = p.providerData
 }
@@ -43,7 +44,7 @@ func (p *frameworkTestProvider) Resources(_ context.Context) []func() resource.R
 }
 
 func (p *frameworkTestProvider) DataSources(_ context.Context) []func() datasource.DataSource {
-	return nil
+	return p.dataSources
 }
 
 // FrameworkProviderFactories builds a ProtoV5ProviderFactories map serving a throwaway plugin-framework
@@ -56,6 +57,17 @@ func FrameworkProviderFactories(providerData any, resources ...func() resource.R
 	return map[string]func() (tfprotov5.ProviderServer, error){
 		FrameworkTestProviderTypeName: providerserver.NewProtocol5WithError(&frameworkTestProvider{
 			resources:    resources,
+			providerData: providerData,
+		}),
+	}
+}
+
+// FrameworkDataSourceProviderFactories builds a throwaway Framework provider for Terraform unit
+// tests. Pass a *client.ApiClient built by NewAPIClient when the data source calls the Redis Cloud API.
+func FrameworkDataSourceProviderFactories(providerData any, dataSources ...func() datasource.DataSource) map[string]func() (tfprotov5.ProviderServer, error) {
+	return map[string]func() (tfprotov5.ProviderServer, error){
+		FrameworkTestProviderTypeName: providerserver.NewProtocol5WithError(&frameworkTestProvider{
+			dataSources:  dataSources,
 			providerData: providerData,
 		}),
 	}
