@@ -106,6 +106,10 @@ func TestDataSourceRedisCloudProDatabase_lookup(t *testing.T) {
 			ConfigFile:  config.StaticFile("testdata/pro_database_configured_id.tf"),
 			ExpectError: regexp.MustCompile("Invalid or unknown key"),
 		},
+		{
+			ConfigFile:  config.StaticFile("testdata/pro_database_unknown_id.tf"),
+			ExpectError: regexp.MustCompile("Invalid or unknown key"),
+		},
 	}
 
 	// Each selector contradicts the other inputs in turn. Database 7 is an
@@ -124,7 +128,7 @@ func TestDataSourceRedisCloudProDatabase_lookup(t *testing.T) {
 		})
 	}
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.FrameworkDataSourceProviderFactories(testhelpers.NewAPIClient(t, fake), pro.NewProDatabaseDataSource),
+		ProtoV6ProviderFactories: testhelpers.FrameworkDataSourceProviderFactories(testhelpers.NewAPIClient(t, fake), pro.NewProDatabaseDataSource),
 		Steps:                    steps,
 	})
 }

@@ -169,7 +169,7 @@ func TestAgentMemoryEmptyStringsRoundTrip(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(fixture.serveHTTP))
 			defer server.Close()
 			resource.UnitTest(t, resource.TestCase{
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+				ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 				Steps: []resource.TestStep{
 					{
 						Config:     testProviderConfig(t, server.URL),
@@ -240,7 +240,7 @@ func TestAgentMemoryEmptyStringsRejectedByAPI(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(fixture.serveHTTP))
 			defer server.Close()
 			resource.UnitTest(t, resource.TestCase{
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+				ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 				Steps: []resource.TestStep{
 					{
 						Config:     testProviderConfig(t, server.URL),
@@ -279,7 +279,7 @@ func TestAgentMemoryEmptyStringsUpdateRejectedByAPI(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(fixture.serveHTTP))
 	defer server.Close()
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				Config:     testProviderConfig(t, server.URL),

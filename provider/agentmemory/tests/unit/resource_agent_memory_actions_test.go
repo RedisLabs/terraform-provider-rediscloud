@@ -154,7 +154,7 @@ func TestAgentMemoryDetectorActionsByAPI(t *testing.T) {
 					return resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr("rediscloud_agent_memory.example", "id", "store-1"), resource.TestCheckResourceAttr("rediscloud_agent_memory.example", "long_term_memory_exclusions.0.built_in_detectors.0.detectors.0.action", action), resource.TestCheckResourceAttr("rediscloud_agent_memory.example", "long_term_memory_exclusions.0.custom_detectors.0.detectors.0.action", action))(state)
 				}
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{
 					ConfigFile: config.StaticFile(initialFixture),
 					Check:      check("redact"),
@@ -225,7 +225,7 @@ func TestAgentMemoryDetectorActionCreateRejectedByAPI(t *testing.T) {
 	}))
 	defer server.Close()
 	config := testProviderConfig(t, server.URL) + detectorActionsConfig(`"rejected-by-api"`, "")
-	resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{{Config: config, ExpectError: regexp.MustCompile("Failed to create Agent Memory service")}}})
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{{Config: config, ExpectError: regexp.MustCompile("Failed to create Agent Memory service")}}})
 	mu.Lock()
 	defer mu.Unlock()
 	assert.Equal(t, 1, calls)
@@ -270,7 +270,7 @@ func TestAgentMemoryDetectorEmptyAction(t *testing.T) {
 				if unknown {
 					steps = []resource.TestStep{{Config: prefix + config, PlanOnly: true, ExpectNonEmptyPlan: true}, {Config: prefix + config, ExpectError: regexp.MustCompile(`empty\s+action\s+rejected\s+by\s+API`)}, {Config: prefix + reservedDetectorConfig(`"tenant_id"`, dependency, "email"), PlanOnly: true, ExpectNonEmptyPlan: true}}
 				}
-				resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: steps})
+				resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: steps})
 			})
 		}
 	}

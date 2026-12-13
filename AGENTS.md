@@ -9,7 +9,8 @@ loaded only when they are relevant.
 `terraform-provider-rediscloud` is a Go Terraform provider. The provider is
 being moved incrementally from `terraform-plugin-sdk/v2` to
 `terraform-plugin-framework`. Until that migration finishes, the SDK and
-Framework providers run together behind a protocol-v5 mux.
+Framework providers run together behind a protocol-v6 mux, in which the SDK
+provider is upgraded from protocol v5 with `tf5to6server`.
 
 The main directories are:
 

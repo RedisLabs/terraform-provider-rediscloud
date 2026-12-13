@@ -65,7 +65,7 @@ func TestAgentMemoryAPIKeyCreateFailurePreservesParent(t *testing.T) {
 	}))
 	defer server.Close()
 	testProviderConfig(t, server.URL)
-	resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 		{
 			ConfigFile: config.StaticFile("testdata/store_with_runtime_key.tf"),
 			ConfigVariables: config.Variables{
