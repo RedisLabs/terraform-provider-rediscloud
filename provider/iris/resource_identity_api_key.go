@@ -46,7 +46,6 @@ func IdentityAPIKeyResourceSchema(ctx context.Context) schema.Schema {
 			"timeouts": timeouts.BlockAll(ctx),
 			"grant": schema.SetNestedBlock{
 				Description: "Permissions granted to the key. At least one grant is required; constraints are not supported.",
-				Validators:  []validator.Set{setvalidator.SizeAtLeast(1)},
 				NestedObject: schema.NestedBlockObject{Attributes: map[string]schema.Attribute{
 					"product":       schema.StringAttribute{Required: true, Description: "Lowercase Iris product without surrounding whitespace, for example memory.", Validators: []validator.String{stringvalidator.LengthAtLeast(1), canonicalGrantNameValidator{}}},
 					"resource_type": schema.StringAttribute{Required: true, Description: "Lowercase product resource type without surrounding whitespace. Use mem-store for Agent Memory.", Validators: []validator.String{stringvalidator.LengthAtLeast(1), canonicalGrantNameValidator{}}},
@@ -114,6 +113,24 @@ func IdentityAPIKeyResourceSchema(ctx context.Context) schema.Schema {
 
 func (r *identityAPIKeyResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.client = configuredClient(req, "identity", &resp.Diagnostics)
+}
+
+var _ resource.ResourceWithValidateConfig = (*identityAPIKeyResource)(nil)
+
+// ValidateConfig requires a grant while the configuration is still being checked. Terraform gives a
+// validator a null set, not an empty one, when there is no grant block or a dynamic block has
+// nothing to iterate over, and the size validators skip null, so such a key used to pass validation
+// and planning and fail only when it was applied. A set that is unknown, such as a dynamic block over
+// something that is created in the same apply, cannot be judged yet and is checked when it is known.
+func (*identityAPIKeyResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var grants types.Set
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("grant"), &grants)...)
+	if resp.Diagnostics.HasError() || grants.IsUnknown() {
+		return
+	}
+	if grants.IsNull() || len(grants.Elements()) == 0 {
+		resp.Diagnostics.AddAttributeError(path.Root("grant"), "Missing API key grants", "At least one grant block is required. A dynamic block with nothing to iterate over produces none.")
+	}
 }
 
 var _ resource.ResourceWithModifyPlan = (*identityAPIKeyResource)(nil)

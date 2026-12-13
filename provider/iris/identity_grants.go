@@ -33,8 +33,12 @@ type identityGrantResponse struct {
 // a nil tenant lets Iris apply its installation tenant.
 func grantsToAPI(ctx context.Context, v types.Set, tenant *string) ([]identityGrant, diag.Diagnostics) {
 	var diagnostics diag.Diagnostics
-	if v.IsNull() || v.IsUnknown() {
-		diagnostics.AddError("Missing API key grants", "At least one fully known grant block is required.")
+	if v.IsNull() {
+		diagnostics.AddError("Missing API key grants", "At least one grant block is required.")
+		return nil, diagnostics
+	}
+	if v.IsUnknown() {
+		diagnostics.AddError("Missing API key grants", "The grant blocks are not known yet, and at least one fully known grant block is required.")
 		return nil, diagnostics
 	}
 	var models []IdentityGrantModel
