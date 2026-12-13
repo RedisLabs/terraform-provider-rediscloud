@@ -136,8 +136,33 @@ func TestKeepNestedStateFillsDetectorsFromTheStore(t *testing.T) {
 		types.ObjectUnknown(builtInDetectorsAttrTypes), customDetectorsObject(types.BoolUnknown(), types.SetUnknown(customDetectorElementType)))
 	want := exclusionsObject(types.BoolValue(true), semanticObject(types.BoolValue(true), types.StringValue("new")),
 		builtInDetectorsObject(types.BoolValue(true), email), customDetectorsObject(types.BoolValue(true), types.SetValueMust(customDetectorElementType, nil)))
+	// What the configuration says: the prompt, and nothing else.
+	configured := exclusionsObject(types.BoolNull(), semanticObject(types.BoolNull(), types.StringValue("new")),
+		types.ObjectNull(builtInDetectorsAttrTypes), types.ObjectNull(customDetectorsAttrTypes))
 	stateExists := tfsdk.State{Raw: tftypes.NewValue(tftypes.Object{AttributeTypes: map[string]tftypes.Type{}}, map[string]tftypes.Value{})}
-	req := planmodifier.ObjectRequest{State: stateExists, ConfigValue: planned, PlanValue: planned, StateValue: stored}
+	req := planmodifier.ObjectRequest{State: stateExists, ConfigValue: configured, PlanValue: planned, StateValue: stored}
+	resp := planmodifier.ObjectResponse{PlanValue: planned}
+	keepNested().PlanModifyObject(ctx, req, &resp)
+	require.True(t, want.Equal(resp.PlanValue), "got %s", resp.PlanValue)
+}
+
+// A detector list that comes from another resource's output is not known during planning. The apply may
+// resolve it to another selection than the stored one, so the plan must not keep the stored selection.
+func TestKeepNestedStateLeavesAnUnknownDetectorListToTheApply(t *testing.T) {
+	ctx := context.Background()
+	email := builtInDetectorSet(t, BuiltInDetectorModel{ID: types.StringValue("email"), Enabled: types.BoolValue(true)})
+	none := types.SetValueMust(customDetectorElementType, nil)
+	stored := exclusionsObject(types.BoolValue(true), semanticObject(types.BoolValue(true), types.StringValue("p")),
+		builtInDetectorsObject(types.BoolValue(true), email), customDetectorsObject(types.BoolValue(true), none))
+	// The built-in detector list is the only setting that the configuration sets, to a value that is not known yet.
+	configured := exclusionsObject(types.BoolNull(), types.ObjectNull(semanticAttrTypes),
+		builtInDetectorsObject(types.BoolNull(), types.SetUnknown(builtInDetectorElementType)), types.ObjectNull(customDetectorsAttrTypes))
+	planned := exclusionsObject(types.BoolUnknown(), types.ObjectUnknown(semanticAttrTypes),
+		builtInDetectorsObject(types.BoolUnknown(), types.SetUnknown(builtInDetectorElementType)), types.ObjectUnknown(customDetectorsAttrTypes))
+	want := exclusionsObject(types.BoolValue(true), semanticObject(types.BoolValue(true), types.StringValue("p")),
+		builtInDetectorsObject(types.BoolValue(true), types.SetUnknown(builtInDetectorElementType)), customDetectorsObject(types.BoolValue(true), none))
+	stateExists := tfsdk.State{Raw: tftypes.NewValue(tftypes.Object{AttributeTypes: map[string]tftypes.Type{}}, map[string]tftypes.Value{})}
+	req := planmodifier.ObjectRequest{State: stateExists, ConfigValue: configured, PlanValue: planned, StateValue: stored}
 	resp := planmodifier.ObjectResponse{PlanValue: planned}
 	keepNested().PlanModifyObject(ctx, req, &resp)
 	require.True(t, want.Equal(resp.PlanValue), "got %s", resp.PlanValue)

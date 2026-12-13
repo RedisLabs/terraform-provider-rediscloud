@@ -79,7 +79,9 @@ func (k keepState) PlanModifySet(ctx context.Context, req planmodifier.SetReques
 //     store has no such object they stay unknown: the first write of a group makes Iris fill in the
 //     settings that were not sent, such as the summarization trigger strategy, and a value that
 //     was planned as null would then differ after apply.
-//   - An unknown configuration is left alone.
+//   - An unknown configuration is left alone, and so is a setting that the configuration sets to a value
+//     that is not known during planning, such as another resource's output: the apply may resolve it to
+//     a value that differs from the one in state. Only a setting that the configuration omits is filled.
 type keepNestedState struct {
 	// input names a setting of the object that other settings are derived from. Empty when none is.
 	input string
@@ -116,17 +118,39 @@ func (k keepNestedState) PlanModifyObject(ctx context.Context, req planmodifier.
 	if req.PlanValue.IsNull() || req.StateValue.IsNull() || req.StateValue.IsUnknown() {
 		return
 	}
-	// An input that is left out is unknown here and does not count as a change.
+	// An input that is left out is unknown here and does not count as a change. An input that the
+	// configuration sets to a value that is not known yet is unknown too, but it may change at apply, and
+	// then so may what follows from it.
 	var derived []string
-	if input, ok := req.PlanValue.Attributes()[k.input]; ok && !input.IsUnknown() && !input.Equal(req.StateValue.Attributes()[k.input]) {
-		derived = k.followers
+	if input, ok := req.PlanValue.Attributes()[k.input]; ok {
+		if input.IsUnknown() && !omitted(req.ConfigValue, k.input) || !input.IsUnknown() && !input.Equal(req.StateValue.Attributes()[k.input]) {
+			derived = k.followers
+		}
 	}
-	resp.PlanValue = fillFromState(ctx, req.PlanValue, req.StateValue, derived)
+	resp.PlanValue = fillFromState(ctx, req.PlanValue, req.StateValue, req.ConfigValue, derived)
 }
 
-// fillFromState replaces the settings of plan that are unknown with those of state, except the named
-// ones, and does the same inside nested objects.
-func fillFromState(ctx context.Context, plan, state types.Object, except []string) types.Object {
+// omitted reports whether the configuration leaves out the setting of an object. A setting that the
+// configuration sets to a value that is not known yet is not omitted, nor is any setting of an object
+// that is not known yet. Terraform plans both kinds of setting as unknown, and only the omitted one is
+// the provider's to fill.
+func omitted(config types.Object, name string) bool {
+	if config.IsUnknown() {
+		return false
+	}
+	if config.IsNull() {
+		return true
+	}
+	value, ok := config.Attributes()[name]
+	return !ok || value.IsNull()
+}
+
+// fillFromState replaces the settings of plan that the configuration leaves out and that are unknown
+// with those of state, except the named ones, and does the same inside nested objects. An unknown
+// setting that the configuration sets stays unknown, because the apply may resolve it to a value that
+// differs from the one in state, and a plan that kept the old value would then send no update. This is
+// the rule of the framework's own UseStateForUnknown, which does nothing for an unknown configuration.
+func fillFromState(ctx context.Context, plan, state, config types.Object, except []string) types.Object {
 	attributes := maps.Clone(plan.Attributes())
 	stored := state.Attributes()
 	for name, value := range attributes {
@@ -135,13 +159,17 @@ func fillFromState(ctx context.Context, plan, state types.Object, except []strin
 			continue
 		}
 		if value.IsUnknown() {
-			attributes[name] = previous
+			if omitted(config, name) {
+				attributes[name] = previous
+			}
 			continue
 		}
 		planned, isObject := value.(types.Object)
 		earlier, wasObject := previous.(types.Object)
 		if isObject && wasObject && !planned.IsNull() && !earlier.IsNull() && !earlier.IsUnknown() {
-			attributes[name] = fillFromState(ctx, planned, earlier, nil)
+			// A null or missing configuration of the object is a zero Object, which holds no settings.
+			nested, _ := config.Attributes()[name].(types.Object)
+			attributes[name] = fillFromState(ctx, planned, earlier, nested, nil)
 		}
 	}
 	return types.ObjectValueMust(plan.AttributeTypes(ctx), attributes)

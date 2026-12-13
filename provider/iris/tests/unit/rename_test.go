@@ -41,7 +41,7 @@ func (c plansUnknowns) CheckPlan(_ context.Context, req plancheck.CheckPlanReque
 		}
 		for _, name := range c.known {
 			if hasUnknown(change.Change.AfterUnknown, strings.Split(name, ".")) {
-				resp.Error = fmt.Errorf("%s: %s is planned as known after apply", c.address, name)
+				resp.Error = fmt.Errorf("%s: %s is planned as known after apply (after_unknown: %v)", c.address, name, subtree(change.Change.AfterUnknown, strings.Split(name, ".")))
 				return
 			}
 		}
@@ -54,6 +54,18 @@ func (c plansUnknowns) CheckPlan(_ context.Context, req plancheck.CheckPlanReque
 		return
 	}
 	resp.Error = fmt.Errorf("%s is not in the plan", c.address)
+}
+
+// subtree returns the part of a plan's after_unknown tree at a dotted path, for error messages.
+func subtree(tree any, path []string) any {
+	for _, name := range path {
+		node, ok := tree.(map[string]any)
+		if !ok {
+			return tree
+		}
+		tree = node[name]
+	}
+	return tree
 }
 
 // hasUnknown reports whether anything at the dotted path of a plan's after_unknown tree is unknown.

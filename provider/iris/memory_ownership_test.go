@@ -54,6 +54,12 @@ func TestOwnershipFollowsItsMode(t *testing.T) {
 			ownershipObject(types.StringValue("ENABLED"), types.BoolNull(), types.StringNull()),
 			ownershipObject(types.StringValue("ENABLED"), types.BoolUnknown(), types.StringUnknown()),
 			ownershipObject(types.StringValue("ENABLED"), types.BoolUnknown(), types.StringUnknown())},
+		// A mode that comes from another resource's output is not known during planning, and the apply may
+		// resolve it to a mode other than the stored one, so what follows from it is left to the apply too.
+		{"a mode that is not known yet leaves the policy to the apply", inherit,
+			ownershipObject(types.StringUnknown(), types.BoolNull(), types.StringNull()),
+			ownershipObject(types.StringUnknown(), types.BoolUnknown(), types.StringUnknown()),
+			ownershipObject(types.StringUnknown(), types.BoolUnknown(), types.StringUnknown())},
 		{"a store with no ownership leaves everything to the apply", none,
 			ownershipObject(types.StringValue("ENABLED"), types.BoolNull(), types.StringNull()),
 			ownershipObject(types.StringValue("ENABLED"), types.BoolUnknown(), types.StringUnknown()),

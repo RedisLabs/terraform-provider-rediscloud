@@ -87,6 +87,20 @@ func TestKeepNestedStateFillsOnlyWhatTheConfigurationLeavesOut(t *testing.T) {
 			summarizationObject(types.BoolValue(false), types.StringUnknown(), unknownEvent)},
 		{"nothing is kept on creation", creating, existing, types.ObjectNull(summarizationAttrTypes), types.ObjectUnknown(summarizationAttrTypes), types.ObjectUnknown(summarizationAttrTypes)},
 		{"an unknown configuration is left alone", stateExists, existing, types.ObjectUnknown(summarizationAttrTypes), types.ObjectUnknown(summarizationAttrTypes), types.ObjectUnknown(summarizationAttrTypes)},
+		// Another resource's output is not known during planning, and the apply may resolve it to a value that
+		// differs from the one in the store. A plan that kept the stored value would send no update for it.
+		{"a count set to a value that is not known yet stays unknown", stateExists, existing,
+			summarizationObject(types.BoolNull(), types.StringNull(), eventCountObject(types.Int64Unknown(), types.Int64Null())),
+			summarizationObject(types.BoolUnknown(), types.StringUnknown(), eventCountObject(types.Int64Unknown(), types.Int64Unknown())),
+			summarizationObject(types.BoolValue(true), types.StringValue("EVENT_COUNT"), eventCountObject(types.Int64Unknown(), types.Int64Value(10)))},
+		{"an event count set to a value that is not known yet stays unknown", stateExists, existing,
+			summarizationObject(types.BoolNull(), types.StringNull(), unknownEvent),
+			summarizationObject(types.BoolUnknown(), types.StringUnknown(), unknownEvent),
+			summarizationObject(types.BoolValue(true), types.StringValue("EVENT_COUNT"), unknownEvent)},
+		{"a flag set to a value that is not known yet stays unknown", stateExists, existing,
+			summarizationObject(types.BoolUnknown(), types.StringNull(), types.ObjectNull(eventCountAttrTypes)),
+			summarizationObject(types.BoolUnknown(), types.StringUnknown(), unknownEvent),
+			summarizationObject(types.BoolUnknown(), types.StringValue("EVENT_COUNT"), eventCountObject(types.Int64Value(20), types.Int64Value(10)))},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			req := planmodifier.ObjectRequest{State: tc.state, ConfigValue: tc.config, PlanValue: tc.plan, StateValue: tc.stored}
