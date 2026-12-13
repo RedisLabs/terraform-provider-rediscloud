@@ -30,7 +30,7 @@ func TestAccDataSourceRedisCloudEssentialsSubscription_Free(t *testing.T) {
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 envchecks.ComposePreChecks(t, testhelpers.PreCheckNoEssentialsSubscription),
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		CheckDestroy:             testhelpers.CheckEssentialsSubscriptionDestroy,
 		Steps: []resource.TestStep{
 			{
@@ -89,7 +89,7 @@ func TestAccDataSourceRedisCloudEssentialsSubscription_Paid_CreditCard(t *testin
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 envchecks.ComposePreChecks(t, testhelpers.PreCheckNoEssentialsSubscription),
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		CheckDestroy:             testhelpers.CheckEssentialsSubscriptionDestroy,
 		Steps: []resource.TestStep{
 			{
@@ -123,7 +123,7 @@ func TestAccDataSourceRedisCloudEssentialsSubscription_Paid_NoPaymentType(t *tes
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 envchecks.ComposePreChecks(t, testhelpers.PreCheckNoEssentialsSubscription),
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		CheckDestroy:             testhelpers.CheckEssentialsSubscriptionDestroy,
 		Steps: []resource.TestStep{
 			{

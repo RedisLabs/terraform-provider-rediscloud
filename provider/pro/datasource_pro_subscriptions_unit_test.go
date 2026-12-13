@@ -46,7 +46,7 @@ func TestUnitDataSourceRedisCloudProSubscriptions_unfiltered(t *testing.T) {
 	})
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.FrameworkDataSourceProviderFactories(
+		ProtoV6ProviderFactories: testhelpers.FrameworkDataSourceProviderFactories(
 			testhelpers.NewAPIClient(t, fake),
 			pro.NewProSubscriptionsDataSource,
 		),
@@ -97,7 +97,7 @@ func TestUnitDataSourceRedisCloudProSubscriptions_filtersByNamePattern(t *testin
 	})
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.FrameworkDataSourceProviderFactories(
+		ProtoV6ProviderFactories: testhelpers.FrameworkDataSourceProviderFactories(
 			testhelpers.NewAPIClient(t, fake),
 			pro.NewProSubscriptionsDataSource,
 		),
@@ -149,7 +149,7 @@ func TestUnitDataSourceRedisCloudProSubscriptions_filtersByAnyAlternative(t *tes
 	})
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.FrameworkDataSourceProviderFactories(
+		ProtoV6ProviderFactories: testhelpers.FrameworkDataSourceProviderFactories(
 			testhelpers.NewAPIClient(t, fake),
 			pro.NewProSubscriptionsDataSource,
 		),
@@ -176,7 +176,7 @@ func TestUnitDataSourceRedisCloudProSubscriptions_rejectsEmptyNamePattern(t *tes
 	fake := testhelpers.NewFakeAPI()
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.FrameworkDataSourceProviderFactories(
+		ProtoV6ProviderFactories: testhelpers.FrameworkDataSourceProviderFactories(
 			testhelpers.NewAPIClient(t, fake),
 			pro.NewProSubscriptionsDataSource,
 		),
@@ -196,7 +196,7 @@ func TestUnitDataSourceRedisCloudProSubscriptions_rejectsInvalidNamePattern(t *t
 	fake := testhelpers.NewFakeAPI()
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.FrameworkDataSourceProviderFactories(
+		ProtoV6ProviderFactories: testhelpers.FrameworkDataSourceProviderFactories(
 			testhelpers.NewAPIClient(t, fake),
 			pro.NewProSubscriptionsDataSource,
 		),
@@ -216,7 +216,7 @@ func TestUnitDataSourceRedisCloudProSubscriptions_rejectsConflictingFilterAttrib
 	fake := testhelpers.NewFakeAPI()
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.FrameworkDataSourceProviderFactories(
+		ProtoV6ProviderFactories: testhelpers.FrameworkDataSourceProviderFactories(
 			testhelpers.NewAPIClient(t, fake),
 			pro.NewProSubscriptionsDataSource,
 		),
@@ -240,7 +240,7 @@ func TestUnitDataSourceRedisCloudProSubscriptions_rejectsEmptyFilterBlock(t *tes
 	fake := testhelpers.NewFakeAPI()
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.FrameworkDataSourceProviderFactories(
+		ProtoV6ProviderFactories: testhelpers.FrameworkDataSourceProviderFactories(
 			testhelpers.NewAPIClient(t, fake),
 			pro.NewProSubscriptionsDataSource,
 		),

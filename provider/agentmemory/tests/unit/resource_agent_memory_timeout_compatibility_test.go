@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/testhelpers"
@@ -14,12 +14,12 @@ import (
 func TestAgentMemoryStateWithoutTimeouts(t *testing.T) {
 	for _, kind := range []string{"rediscloud_agent_memory", "rediscloud_agent_memory_api_key"} {
 		t.Run(kind, func(t *testing.T) {
-			server, err := testhelpers.ProtoV5ProviderFactories()["rediscloud"]()
+			server, err := testhelpers.ProtoV6ProviderFactories()["rediscloud"]()
 			if err != nil {
 				t.Fatal(err)
 			}
 			ctx := context.Background()
-			schemas, err := server.GetProviderSchema(ctx, &tfprotov5.GetProviderSchemaRequest{})
+			schemas, err := server.GetProviderSchema(ctx, &tfprotov6.GetProviderSchemaRequest{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -32,12 +32,12 @@ func TestAgentMemoryStateWithoutTimeouts(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			upgraded, err := server.UpgradeResourceState(ctx, &tfprotov5.UpgradeResourceStateRequest{TypeName: kind, Version: 0, RawState: &tfprotov5.RawState{JSON: raw}})
+			upgraded, err := server.UpgradeResourceState(ctx, &tfprotov6.UpgradeResourceStateRequest{TypeName: kind, Version: 0, RawState: &tfprotov6.RawState{JSON: raw}})
 			if err != nil {
 				t.Fatal(err)
 			}
 			for _, diagnostic := range upgraded.Diagnostics {
-				if diagnostic.Severity == tfprotov5.DiagnosticSeverityError {
+				if diagnostic.Severity == tfprotov6.DiagnosticSeverityError {
 					t.Fatalf("existing state could not be decoded: %s", diagnostic.Summary)
 				}
 			}

@@ -135,7 +135,7 @@ func TestAgentMemoryFieldTypesByAPI(t *testing.T) {
 					return resource.ComposeTestCheckFunc(checks...)(state)
 				}
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{
 					ConfigFile:      config.StaticFile(fixture + "_1.tf"),
 					ConfigVariables: config.Variables{"values": config.ListVariable(config.StringVariable(fieldTypes[0]))},
@@ -227,7 +227,7 @@ func TestAgentMemoryFieldTypeCreateRejectedByAPI(t *testing.T) {
 		_, _ = w.Write([]byte(`{"message":"fieldType rejected by API"}`))
 	}))
 	defer server.Close()
-	resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{{Config: testProviderConfig(t, server.URL) + fieldTypesConfig([]string{fieldType}, false), ExpectError: regexp.MustCompile("Failed to create Agent Memory service")}}})
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{{Config: testProviderConfig(t, server.URL) + fieldTypesConfig([]string{fieldType}, false), ExpectError: regexp.MustCompile("Failed to create Agent Memory service")}}})
 	mu.Lock()
 	defer mu.Unlock()
 	assert.Equal(t, 1, calls)
@@ -246,7 +246,7 @@ func TestAgentMemoryFieldTypeValidation(t *testing.T) {
 			if c.errorPattern != "" {
 				step.ExpectError = regexp.MustCompile(c.errorPattern)
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{step}})
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{step}})
 		})
 	}
 }
@@ -256,7 +256,7 @@ func TestAgentMemoryFieldTypeResolvedNull(t *testing.T) {
 	config := strings.Replace(listLimitConfig("custom-types", 1, false), `type="str"`, "type=tostring(terraform_data.value.output.type)", 1)
 	prefix := testProviderConfig(t, "http://127.0.0.1:1") + dependency + "\n"
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{Config: prefix + config, PlanOnly: true, ExpectNonEmptyPlan: true},
 			{Config: prefix + config, ExpectError: regexp.MustCompile("Missing Configuration for Required Attribute|Missing required argument")},

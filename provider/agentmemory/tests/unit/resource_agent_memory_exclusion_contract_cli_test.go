@@ -77,7 +77,7 @@ func TestAgentMemoryExclusionListsLifecycle(t *testing.T) {
 	}))
 	defer server.Close()
 	testProviderConfig(t, server.URL)
-	resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 		{
 			ConfigFile: config.StaticFile("testdata/lifecycle/detectors/detector_lists_populated.tf"),
 			Check:      resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr("rediscloud_agent_memory.example", "long_term_memory_exclusions.0.built_in_detectors.0.detectors.0.id", "email"), resource.TestCheckResourceAttr("rediscloud_agent_memory.example", "long_term_memory_exclusions.0.custom_detectors.0.detectors.0.name", "ticket")),

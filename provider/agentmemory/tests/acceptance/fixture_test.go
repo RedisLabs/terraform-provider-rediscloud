@@ -71,7 +71,7 @@ func newFixture(t *testing.T, storeConfig string) fixture {
 func (f fixture) testCase(owned *trackedResources, steps []resource.TestStep) resource.TestCase {
 	return resource.TestCase{
 		PreCheck:                 f.check,
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		CheckDestroy: resource.ComposeTestCheckFunc(
 			owned.checkDestroyed,
 			testhelpers.CheckProSubscriptionDestroy,
