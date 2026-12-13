@@ -267,6 +267,39 @@ changing `user_id`, rejects a known past timestamp at plan time, so Iris never
 rejects the expiry of a replacement after the old key is deleted.
 Terraform never silently extends a key's lifetime.
 
+`expires_at` is a Unix timestamp in seconds, and Terraform has no built-in
+function that turns a date into one. The `hashicorp/time` provider has one, which
+lets you write the date in readable form. Declare the provider, which needs
+Terraform 1.8 or later, and call the function inline:
+
+```hcl
+terraform {
+  required_providers {
+    rediscloud = { source = "RedisLabs/rediscloud" }
+    time       = { source = "hashicorp/time", version = ">= 0.11.0" }
+  }
+}
+
+resource "rediscloud_iris_identity_api_key" "temporary" {
+  name       = "temporary-access"
+  expires_at = provider::time::rfc3339_parse("2030-10-10T00:00:00Z").unix
+
+  grant {
+    product       = "memory"
+    resource_type = "mem-store"
+    resource_id   = rediscloud_iris_agent_memory.example.id
+    actions       = ["read"]
+  }
+}
+```
+
+Run `terraform init -upgrade` after adding the provider, because a lock file from
+an earlier `init` can pin a version that does not have the function. Use a date
+in the future: Iris rejects a timestamp in the past. Do not build the value from
+`timestamp()`, which changes on every plan and so keeps changing the key's expiry.
+`time_static` and `time_offset` resources from the same provider also expose a
+`unix` attribute, for a date that is fixed in state or relative to creation.
+
 Changing `tenant` or `user_id` replaces the key, and Terraform deletes the
 current key before it creates the new one. Iris rejects the new key unless every
 store in its grants belongs to the new tenant, and the provider cannot check

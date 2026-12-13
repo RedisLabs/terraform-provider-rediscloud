@@ -64,7 +64,7 @@ func IdentityAPIKeyResourceSchema(ctx context.Context) schema.Schema {
 				Optional:    true,
 				Computed:    true,
 				Default:     int64default.StaticInt64(0),
-				Description: "Future Unix timestamp at which Iris deletes the key; 0 or omitted means never. After expiry, configure a new future timestamp or 0 before recreating the key; Iris rejects a past timestamp at creation, and changing the expiry of an existing key to a past timestamp is rejected during planning. Fixed past timestamps are never extended automatically.",
+				Description: "Future Unix timestamp at which Iris deletes the key; 0 or omitted means never. After expiry, configure a new future timestamp or 0 before recreating the key; Iris rejects a past timestamp at creation, and changing the expiry of an existing key to a past timestamp is rejected during planning. Fixed past timestamps are never extended automatically. To set a date, convert it with the function of the hashicorp/time provider, for example provider::time::rfc3339_parse(\"2030-10-10T00:00:00Z\").unix.",
 			},
 			"id": schema.StringAttribute{
 				Computed:    true,
