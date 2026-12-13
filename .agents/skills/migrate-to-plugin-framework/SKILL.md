@@ -194,6 +194,9 @@ nested collection its own custom type so the parent model exposes a typed value
 with its own `AsModels`. Keep primitive collections as ordinary Framework values
 unless they need additional domain behaviour.
 
+Keep each independent custom type and its API mapper in the same `*_type.go`
+file. Types that form one nested object can share a file, as in `maintenance_type.go`.
+
 Introduce the custom type in whichever migration reaches the shared shape first.
 Prefer introducing it with the data-source migration when possible. The later
 resource migration can then consume the same typed value and avoids carrying the
