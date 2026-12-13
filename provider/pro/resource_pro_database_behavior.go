@@ -4,16 +4,12 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"net"
-	"net/url"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/RedisLabs/rediscloud-go-api/redis"
 	"github.com/RedisLabs/rediscloud-go-api/service/databases"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
-	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/utils"
@@ -66,21 +62,6 @@ func defaultSourceIPsForAccess(publicEndpointAccess *bool) []string {
 	return []string{"0.0.0.0/0"}
 }
 
-// resolveReadSourceIPs applies the SDKv2 source_ips refresh rules.
-// useSubscriptionDefault is true when the API value is empty or a default and
-// state does not already hold a custom list.
-func resolveReadSourceIPs(apiIPs, stateIPs []string) (ips []string, useSubscriptionDefault bool) {
-	apiDefault := len(apiIPs) == 0 || isDefaultSourceIPStrings(apiIPs)
-	stateHasCustom := !isDefaultSourceIPStrings(stateIPs)
-	if apiDefault && stateHasCustom {
-		return append([]string(nil), stateIPs...), false
-	}
-	if apiDefault {
-		return nil, true
-	}
-	return append([]string(nil), apiIPs...), false
-}
-
 // ShouldRejectPasswordlessWithPassword errors if passwordless is enabled and a
 // non-empty password is actively being set. passwordChanged means the password
 // is in config, not only carried from state.
@@ -130,26 +111,6 @@ func redis8ModulesWarning(version string) diag.Diagnostic {
 
 func logRedis8ModulesWarning(version string) {
 	log.Printf("[WARN] Modules are bundled by default in Redis %s and later versions. The 'modules' block is deprecated for Redis 8.0+ as modules (RediSearch, RedisJSON, RedisBloom, RedisTimeSeries) are bundled by default. You should remove the 'modules' block from your configuration.", version)
-}
-
-// backupTimesEquivalent reports the SDKv2 time_utc diff suppression for a
-// 12-hour backup interval. The API returns the morning time when the
-// configuration uses the afternoon time twelve hours later.
-func backupTimesEquivalent(interval, oldValue, newValue string) bool {
-	if interval != databases.BackupIntervalEvery12Hours {
-		return false
-	}
-
-	oldTime, err := time.Parse("15:04", oldValue)
-	if err != nil {
-		return false
-	}
-	newTime, err := time.Parse("15:04", newValue)
-	if err != nil {
-		return false
-	}
-
-	return oldTime.Minute() == newTime.Minute() && oldTime.Add(12*time.Hour).Hour() == newTime.Hour()
 }
 
 func remoteBackupIntervalError() string {
@@ -263,114 +224,4 @@ func applyCertificateHints(tlsAuthEnabled bool, ssl types.String, tlsCerts types
 	diags.Append(emptyDiags...)
 	result.tlsCertificates = empty
 	return result, diags
-}
-
-type timeValidator struct{}
-
-func (v timeValidator) Description(context.Context) string {
-	return "value must be a valid time in HH:MM format (24-hour)"
-}
-
-func (v timeValidator) MarkdownDescription(ctx context.Context) string {
-	return v.Description(ctx)
-}
-
-func (v timeValidator) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
-	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() || req.ConfigValue.ValueString() == "" {
-		return
-	}
-	if _, err := time.Parse("15:04", req.ConfigValue.ValueString()); err != nil {
-		resp.Diagnostics.AddAttributeError(req.Path, "Invalid time format", fmt.Sprintf("Value must be a valid time in HH:MM format (24-hour), got: %q", req.ConfigValue.ValueString()))
-	}
-}
-
-type cidrValidator struct{}
-
-func (v cidrValidator) Description(context.Context) string { return "value must be a valid CIDR" }
-
-func (v cidrValidator) MarkdownDescription(ctx context.Context) string { return v.Description(ctx) }
-
-func (v cidrValidator) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
-	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
-		return
-	}
-	if _, _, err := net.ParseCIDR(req.ConfigValue.ValueString()); err != nil {
-		resp.Diagnostics.AddAttributeError(req.Path, "Invalid CIDR", fmt.Sprintf("Value must be a valid CIDR, got: %q", req.ConfigValue.ValueString()))
-	}
-}
-
-type redisURLValidator struct{}
-
-func (v redisURLValidator) Description(context.Context) string {
-	return "value must be a redis:// URL"
-}
-
-func (v redisURLValidator) MarkdownDescription(ctx context.Context) string { return v.Description(ctx) }
-
-func (v redisURLValidator) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
-	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
-		return
-	}
-	parsed, err := url.Parse(req.ConfigValue.ValueString())
-	if err != nil || parsed.Scheme != "redis" {
-		resp.Diagnostics.AddAttributeError(req.Path, "Invalid replica URI", fmt.Sprintf("Value must be a URL with scheme redis, got: %q", req.ConfigValue.ValueString()))
-	}
-}
-
-type lowercaseTagsValidator struct{}
-
-func (v lowercaseTagsValidator) Description(context.Context) string {
-	return "tag keys and values must be lower case"
-}
-
-func (v lowercaseTagsValidator) MarkdownDescription(ctx context.Context) string {
-	return v.Description(ctx)
-}
-
-func (v lowercaseTagsValidator) ValidateMap(_ context.Context, req validator.MapRequest, resp *validator.MapResponse) {
-	var invalid []string
-	for key, tag := range req.ConfigValue.Elements() {
-		value := tag.(types.String).ValueString()
-		if key != strings.ToLower(key) {
-			invalid = append(invalid, key)
-		}
-		if value != strings.ToLower(value) {
-			invalid = append(invalid, value)
-		}
-	}
-	if len(invalid) > 0 {
-		resp.Diagnostics.AddAttributeError(
-			req.Path,
-			"Invalid tags",
-			fmt.Sprintf("tag keys and values must be lower case, invalid entries: %s", strings.Join(invalid, ", ")),
-		)
-	}
-}
-
-// moduleSetValidator keeps the SDKv2 requirement that each module has a name.
-// The set is an object attribute, so the object itself has no required fields.
-type moduleSetValidator struct{}
-
-func (v moduleSetValidator) Description(context.Context) string {
-	return "each module must set name"
-}
-
-func (v moduleSetValidator) MarkdownDescription(ctx context.Context) string {
-	return v.Description(ctx)
-}
-
-func (v moduleSetValidator) ValidateSet(_ context.Context, req validator.SetRequest, resp *validator.SetResponse) {
-	for _, module := range req.ConfigValue.Elements() {
-		if module.IsUnknown() {
-			continue
-		}
-		if !module.IsNull() {
-			name := module.(types.Object).Attributes()["name"].(types.String)
-			if name.IsUnknown() || name.ValueString() != "" {
-				continue
-			}
-		}
-		resp.Diagnostics.AddAttributeError(req.Path, "Invalid module", "each module must set name")
-		return
-	}
 }

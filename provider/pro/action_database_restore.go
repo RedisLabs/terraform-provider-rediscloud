@@ -16,6 +16,7 @@ import (
 	"github.com/RedisLabs/rediscloud-go-api/redis"
 	"github.com/RedisLabs/rediscloud-go-api/service/databases"
 	"github.com/RedisLabs/rediscloud-go-api/service/latest_imports"
+	"github.com/RedisLabs/rediscloud-go-api/service/subscriptions"
 	"github.com/hashicorp/terraform-plugin-framework/action"
 	"github.com/hashicorp/terraform-plugin-framework/action/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -144,8 +145,8 @@ func (c restoreConfig) validateURIs(fromEnv bool) diag.Diagnostics {
 			}
 			if u.User != nil {
 				password, exists := u.User.Password()
-				if !exists || password == "" || strings.Contains(password, ":") || strings.Contains(u.User.Username(), ":") {
-					d.AddAttributeError(at, "Invalid Redis credentials", "The import API requires a nonempty password after the user-info separator and does not support additional colons.")
+				if !exists || password == "" || strings.Contains(password, ":") || u.User.Username() != "" {
+					d.AddAttributeError(at, "Invalid Redis credentials", "Use redis://:password@host:port. The import API does not support ACL usernames or colons in the password.")
 				}
 			}
 		} else if knownSource && (u.Path == "" || u.Path == "/") {
@@ -212,6 +213,14 @@ func (a *databaseRestoreAction) importStatus(ctx context.Context, sub, db int) (
 }
 
 func (a *databaseRestoreAction) restore(ctx context.Context, sub, db int, request databases.Import) error {
+	// The import endpoint also accepts Active-Active IDs and replaces the target contents.
+	subscription, err := a.api.Client.Subscription.Get(ctx, sub)
+	if err != nil {
+		return errors.New("could not verify the target subscription before restore")
+	}
+	if redis.StringValue(subscription.DeploymentType) != subscriptions.SubscriptionDeploymentTypeSingleRegion {
+		return errors.New("restore requires a single-region Pro subscription")
+	}
 	prior, err := a.importStatus(ctx, sub, db)
 	if err != nil {
 		return err
@@ -226,6 +235,7 @@ func (a *databaseRestoreAction) restore(ctx context.Context, sub, db int, reques
 	}
 	// The POST task confirms dispatch. The database reports transfer completion separately.
 	started := previous == ""
+	var startedAt *time.Time
 	ticker := time.NewTicker(a.api.WaitPollInterval(5 * time.Second))
 	defer ticker.Stop()
 	for {
@@ -236,9 +246,19 @@ func (a *databaseRestoreAction) restore(ctx context.Context, sub, db int, reques
 		status := redis.StringValue(latest.Status)
 		if status == "importing" {
 			started = true
+			if latest.LastImportTime != nil && (startedAt == nil || latest.LastImportTime.After(*startedAt)) {
+				startedAt = latest.LastImportTime
+			}
 		}
-		newTime := latest.LastImportTime != nil && (prior.LastImportTime == nil || latest.LastImportTime.After(*prior.LastImportTime))
-		if started || status != previous || newTime {
+		// A replica can return the previous result even after reporting "importing".
+		current := started || status != previous || latest.LastImportTime != nil
+		if prior.LastImportTime != nil {
+			current = latest.LastImportTime != nil && latest.LastImportTime.After(*prior.LastImportTime)
+		}
+		if startedAt != nil && (latest.LastImportTime == nil || latest.LastImportTime.Before(*startedAt)) {
+			current = false
+		}
+		if current {
 			switch status {
 			case "succeeded":
 				return nil

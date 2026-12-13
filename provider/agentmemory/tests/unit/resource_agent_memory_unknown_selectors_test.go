@@ -88,7 +88,7 @@ func TestAgentMemoryUnknownSelectorValidation(t *testing.T) {
 						step.ExpectError = regexp.MustCompile("Invalid Attribute Combination")
 					}
 				}
-				resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{step}})
+				resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{step}})
 			})
 		}
 	}
@@ -118,7 +118,7 @@ func TestAgentMemoryUnknownSelectorResolvesInvalid(t *testing.T) {
 				if c.name == "null" {
 					pattern = "Invalid Attribute Combination"
 				}
-				resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+				resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 					{Config: config, PlanOnly: true, ExpectNonEmptyPlan: true},
 					{Config: config, ExpectError: regexp.MustCompile(pattern)},
 				}})
@@ -241,7 +241,7 @@ func TestAgentMemoryUnknownSelectorLifecycle(t *testing.T) {
 					PlanOnly:        true,
 				},
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: steps})
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: steps})
 		})
 	}
 }

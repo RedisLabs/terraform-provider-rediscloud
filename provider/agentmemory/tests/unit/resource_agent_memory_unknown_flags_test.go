@@ -77,7 +77,7 @@ func TestAgentMemoryEnabledFlagValidation(t *testing.T) {
 				if test.invalid {
 					step.ExpectError = regexp.MustCompile("Invalid Attribute Combination")
 				}
-				resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{step}})
+				resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{step}})
 			})
 		}
 	}
@@ -100,7 +100,7 @@ func TestAgentMemoryEnabledFlagUnknownResolvesNull(t *testing.T) {
 			prefix := testProviderConfig(t, server.URL)
 			// A null input is known during plan; the conditional defers null until apply.
 			config := prefix + enabledFlagConfig(flag.name, flag.block, `terraform_data.flag.output ? null : false`, `resource "terraform_data" "flag" { input=true }`)
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{Config: config, PlanOnly: true, ExpectNonEmptyPlan: true},
 				{Config: config, ExpectError: regexp.MustCompile("Invalid Attribute Combination")},
 			}})
@@ -121,7 +121,7 @@ func TestAgentMemoryEnabledFlagsWithoutBlocks(t *testing.T) {
 		}
 	}()
 	prefix := testProviderConfig(t, server.URL)
-	resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 		{Config: prefix + `resource "rediscloud_agent_memory" "example" {
 name="no-flags-store"
 database_id=123
@@ -155,7 +155,7 @@ resource "rediscloud_agent_memory" "example" {
  }
  long_term_memory_exclusions {}
 }`
-	resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 		{Config: config, PlanOnly: true, ExpectNonEmptyPlan: true, ExpectError: regexp.MustCompile("Invalid Attribute Combination")},
 	}})
 }
@@ -244,7 +244,7 @@ func TestAgentMemoryEnabledFlagLifecycle(t *testing.T) {
 			}()
 			testProviderConfig(t, server.URL)
 			fixture := "testdata/lifecycle/flags/enabled_" + flag.name
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{
 					ConfigFile:      config.StaticFile(fixture + ".tf"),
 					ConfigVariables: config.Variables{"enabled": config.BoolVariable(true)},

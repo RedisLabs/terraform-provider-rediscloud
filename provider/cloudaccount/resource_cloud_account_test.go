@@ -50,7 +50,7 @@ func TestAccResourceRedisCloudCloudAccount_basic(t *testing.T) {
 			consolePasswordCheck,
 			signInLoginUrlCheck,
 		),
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		CheckDestroy:             testAccCheckCloudAccountDestroy,
 		Steps: []resource.TestStep{
 			{ // Create
@@ -89,7 +89,7 @@ func TestAccResourceRedisCloudCloudAccount_invalidProviderType(t *testing.T) {
 		PreCheck: envchecks.ComposePreChecks(t,
 			envchecks.RedisCloudCheck,
 		),
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				ConfigFile: config.StaticFile("./testdata/resource_basic.tf"),

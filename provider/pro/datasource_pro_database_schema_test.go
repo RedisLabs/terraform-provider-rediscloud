@@ -43,12 +43,12 @@ func TestProDatabaseDataSourceSchemaMatchesModel(t *testing.T) {
 func TestDatabaseAlertsAndModulesFromAPI(t *testing.T) {
 	ctx := context.Background()
 
-	alerts, diags := pro.DatabaseAlertsFromAPI(ctx, nil)
+	alerts, diags := customtypes.DatabaseAlertsFromAPI(ctx, nil)
 	require.False(t, diags.HasError())
 	assert.False(t, alerts.IsNull())
 	assert.Empty(t, alerts.Elements())
 
-	alerts, diags = pro.DatabaseAlertsFromAPI(ctx, []*databases.Alert{
+	alerts, diags = customtypes.DatabaseAlertsFromAPI(ctx, []*databases.Alert{
 		{Name: redis.String("dataset-size"), Value: redis.Int(80)},
 		{Name: redis.String("dataset-size"), Value: redis.Int(80)},
 	})
@@ -57,12 +57,12 @@ func TestDatabaseAlertsAndModulesFromAPI(t *testing.T) {
 	require.False(t, diags.HasError())
 	assert.Equal(t, []customtypes.DatabaseAlertModel{{Name: types.StringValue("dataset-size"), Value: types.Int64Value(80)}}, alertModels)
 
-	modules, diags := pro.DatabaseModulesFromAPI(ctx, nil)
+	modules, diags := customtypes.DatabaseModulesFromAPI(ctx, nil)
 	require.False(t, diags.HasError())
 	assert.False(t, modules.IsNull())
 	assert.Empty(t, modules.Elements())
 
-	modules, diags = pro.DatabaseModulesFromAPI(ctx, []*databases.Module{
+	modules, diags = customtypes.DatabaseModulesFromAPI(ctx, []*databases.Module{
 		{Name: redis.String("RedisJSON")},
 		{Name: redis.String("RedisJSON")},
 	})

@@ -4,59 +4,57 @@ Ticket: [RED-202074](https://redislabs.atlassian.net/browse/RED-202074)
 Epic: RED-202040
 Date: 2026-11-06
 Status: proposed with the pull request
-Owner: Teodor Stoykov (ticket assignee)
+Owner: Reouven Smadja
 
 ## TLDR
 
-- `rediscloud_subscription_database` moves from SDKv2 to terraform-plugin-framework and stays on the protocol-v5 mux.
+- `rediscloud_subscription_database` moves from SDKv2 to terraform-plugin-framework on the protocol-v6 mux.
 - The public name, attribute names, defaults, and state values stay the same. `subscription_id`, `protocol`, and `port` stay the only schema-level replacements.
 - `modules` stays a set attribute. SDKv2 used `ConfigModeAttr`, so a nested block would change configuration syntax and the state type.
 
 ## Architecture
 
-The mux keeps serving protocol v5. The framework provider owns this resource. The SDKv2 provider no longer registers it.
+The mux serves protocol v6. The framework provider owns this resource. The SDKv2 provider no longer registers it.
 
 ```text
-terraform (protocol v5)
+terraform (protocol v6)
         |
         +-- framework provider
         |     rediscloud_subscription_database
         |         |
         |         +-- ModifyPlan: version, modules, backup, passwordless
         |         +-- Create -> Update -> Read
-        |         +-- proDatabaseAPI
-        |               |
-        |               +-- live adapter -> rediscloud-go-api
+        |         +-- client.ApiClient -> rediscloud-go-api
         |
         +-- SDKv2 provider
               other resources, including essentials database
 ```
 
-Create still cannot send every field, so create is followed by update and then read. The Cloud API client is behind `proDatabaseAPI`. Unit tests substitute a fake and do not call Redis Cloud.
+Create still cannot send every field, so create is followed by update and then read. Unit tests use the same API client and waiters with the in-memory `testhelpers.FakeAPI` transport.
 
 `alert` and `remote_backup` stay nested blocks with custom collection types. Primitive lists, sets, and maps stay attributes. `modules` is a set of objects with the same custom set type, attached as an attribute rather than a block.
 
 ## Decisions
 
-- Nested blocks are used for `alert` and `remote_backup` because those were SDKv2 blocks. Framework nested attributes need protocol v6 and are not used.
+- Nested blocks are used for `alert` and `remote_backup` because those were SDKv2 blocks. The v6 migration preserves the original configuration syntax.
 - `modules` stays `modules = [{ name = "..." }]`. A nested block would not match the SDKv2 `ConfigModeAttr` schema. Replacement for a module change is decided in `ModifyPlan`, and only when Redis is below 8. The attribute itself is not `RequiresReplace`, so the Redis 8 suppress can still apply.
 - `redis_version` stays optional and computed. Read writes the API version into it only when state has no value. A planned version that the running version already satisfies does not change state. Upgrade runs only when the prior and planned values are both set, differ, and the actual version is not already the planned one. The `TODO(TF3.0)` comment is unchanged.
 - Schema `RequiresReplace` is only `subscription_id`, `protocol`, and `port`.
 - SDK defaults are optional, computed, and defaulted. The framework requires computed when a default is set. The default values are unchanged, including empty `client_ssl_certificate` and `periodic_backup_path`.
-- `memory_limit_in_gb` and `dataset_size_in_gb` stay mutually exclusive. `ExactlyOneOf` is on both attributes. `average_item_size_in_bytes` still conflicts with `ram_percentage`, and `client_ssl_certificate` still conflicts with `client_tls_certificates`. Those checks use configuration, so an omitted default does not conflict.
-- `periodic_backup_path` against `remote_backup` is checked in `ModifyPlan` because one is an attribute and one is a block. The `time_utc` error text is unchanged.
+- `memory_limit_in_gb` and `dataset_size_in_gb` stay mutually exclusive. The deprecated `memory_limit_in_gb` carries the single `ExactlyOneOf` validator. `average_item_size_in_bytes` still conflicts with `ram_percentage`, and `client_ssl_certificate` still conflicts with `client_tls_certificates`. Those checks use configuration, so an omitted default does not conflict.
+- The `periodic_backup_path` schema validator checks for the first configured `remote_backup` block. The `time_utc` error text is unchanged.
 - A 12-hour backup whose API time is 12 hours from the configured time keeps the configured time.
-- Source IP defaults stay: empty, `0.0.0.0/0`, or the private ranges. Read keeps a custom list when the API still reports a default. Update sends the subscription default when the configured list is a default.
+- Create and Update send configured source CIDRs unchanged, including explicit private ranges. Read reports observed CIDRs even when they match a subscription default. An unrelated update preserves existing restrictions.
 - `password` stays sensitive, optional, and computed, without `UseStateForUnknown`. The passwordless conflict uses the planned `enable_passwordless` value, so a configured password is rejected when the plan is passwordless. Turning passwordless off without a password still returns `when disabling passwordless mode, you must provide a 'password'`.
-- Read retries database 404s within the read timeout and preserves the ID on error. Delete confirms absence through the database endpoint, including when a previous deletion already completed.
+- Read retries database 404s within the read timeout and preserves the ID on error. Delete retries missing reads before sending DELETE and confirms absence through the database endpoint afterwards. A persistent absence before DELETE is an error.
 - Create preserves an acknowledged ID and known configuration after a later failure. Failed updates retain the prior state and record any successfully requested engine upgrade so a retry can finish the remaining changes.
 - Previously omitted certificates and tags can be empty in SDKv2 state. The Framework preserves that representation during migration. On Redis 8, modules are bundled and refresh preserves the module selection recorded by Terraform.
 
-`ToDatabaseId`, the flatten helpers, and the tag helpers stay exported. Essentials and the pro data source still call them.
+Pro and Active-Active databases share the `subscription_id/db_id` parser. Essentials retains `ToDatabaseId` for legacy single-segment IDs.
 
 ## Implementation
 
-- `provider/pro/resource_pro_database.go` and the model, type, behavior, mapping, API, and CRUD files replace `resource_rediscloud_pro_database.go`.
+- `provider/pro/resource_pro_database.go` and the model, behavior, mapping, validator, and CRUD files replace `resource_rediscloud_pro_database.go`.
 - `provider/framework_provider.go` registers `pro.NewProDatabaseResource`.
 - `provider/sdk_provider.go` drops the SDKv2 registration.
 - `provider/utils/redis_version.go` exposes `RedisVersionRequestSatisfied` so the SDKv2 diff suppress and the framework plan use one comparison.
@@ -73,4 +71,3 @@ Create still cannot send every field, so create is followed by update and then r
 
 - If refresh repeatedly reports that a managed database is missing, check the database ID and reconcile any deletion performed outside Terraform. The provider retains its ID after a failed refresh or deletion check.
 - The `TODO(TF3.0)` notes stay: stop writing `redis_version` from read, and make the empty-string certificate, backup, and endpoint fields nullable.
-- The live API adapter is a thin wrapper and is not covered by the unit tests.

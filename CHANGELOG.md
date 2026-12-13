@@ -2,8 +2,15 @@
 
 ## 2.21.0 (unreleased)
 
+### Added
+
+- Added the `rediscloud_database_restore` action for single-region Pro databases. Restore replaces all data in the target database. Use Terraform 1.16 or later for an `after_create` trigger. For authenticated sources, set `source_uris_env` to the name of a `REDISCLOUD_RESTORE_URIS_*` environment variable containing a JSON array of URIs to keep credentials out of plans.
+- Added the `rediscloud_subscriptions` data source for fetching a list of Pro subscriptions. Repeated filters are OR-ed and support either an exact name or a case-sensitive Go regular expression.
+
 ### Fixed
 
+- `rediscloud_subscription_database` sends configured source CIDRs on creation, preserves private ranges on public subscriptions and reports changes to the observed allowlist. Check any newly visible drift before applying. Public access from `0.0.0.0/0` requires a public subscription.
+- Invalid database updates no longer start a Redis version upgrade before password and TLS validation. A database missing before DELETE no longer counts as a successful deletion. If it stays missing, verify its status and reconcile state before retrying.
 - `rediscloud_private_link` and `rediscloud_active_active_private_link` now verify principal values, types, and association status after creation and principal updates, before refreshing Terraform state. Verification waits for the complete configured set to be `associated` or `associating`, retries missing or extra principals, and reports failed associations or timeouts as errors. This prevents successful applies from silently accepting incomplete API changes. Applies that previously succeeded can now fail; correct the reported principal mismatch or association failure before retrying.
 - After a delete task completes, both PrivateLink resources now verify absence through the PrivateLink API before clearing Terraform state. If verification fails or times out, the resource remains in state so `terraform destroy` can be retried instead of losing track of an incomplete deletion.
 - The `rediscloud_active_active_private_link` data source now populates `principals` and retains the configured subscription and region IDs when reading API responses, including responses that omit those IDs.
@@ -13,12 +20,14 @@
 
 ### Changed
 
-- Migrated `rediscloud_subscription_database` to the Terraform Plugin Framework. Refresh now retries a missing database and reports an error if it stays absent, so a temporary API omission cannot trigger recreation. If the database was deleted outside Terraform, reconcile its state explicitly. Destroy verifies deletion through the database API and keeps the ID in state if verification fails.
-- Migrated the `rediscloud_database` data source to the Terraform Plugin Framework.
+- Migrated `rediscloud_subscription_database` to the Terraform Plugin Framework. Imports now require `subscription_id/db_id` because a single ID cannot identify both the subscription and the database. Refresh now retries a missing database and reports an error if it stays absent, so a temporary API omission cannot trigger recreation. If the database was deleted outside Terraform, reconcile its state explicitly. Destroy verifies deletion through the database API and keeps the ID in state if verification fails.
+- Migrated the `rediscloud_database` data source to the Terraform Plugin Framework and exposed its documented `enable_tls` attribute.
+- The provider now serves Terraform plugin protocol version 6 instead of 5, so Plugin Framework resources can declare nested attributes. The provider schema is unchanged, and `terraform-registry-manifest.json` now tells the Registry which protocol the release serves. Protocol 6 needs Terraform 1.0 or later, or OpenTofu: older Terraform versions, which serve only protocol 5, can no longer install this release. Upgrade Terraform to 1.0 or later before upgrading the provider.
 - PrivateLink Create, Update, and Delete now use a single operation deadline covering API requests, readiness waits, and result verification. Both resources have an explicit 30-minute default Update timeout. The shared deadline keeps polling within the configured operation limit; increase the corresponding `timeouts.create`, `timeouts.update`, or `timeouts.delete` value if an operation needs more time.
 - PR and main CI workflows now run the Pro and Active-Active PrivateLink acceptance tests, covering creation, data-source reads, import, and deletion. The AA fixtures use `eu-west-3` and `eu-central-1`, and verification data sources explicitly depend on the resources they query.
 - Added PrivateLink regression tests for principal membership and status, delayed API visibility, deletion verification, and AA data-source outputs. The shared fake API now supports asynchronous resource-read tasks and uses individual task handlers instead of a task-result map and separate task mutex.
 - Added agent guidance for readable fake API tests, deletion verification, explicit dependencies for verification data sources in Terraform tests, and AA PrivateLink region/AZ selection.
+- Raised the Go toolchain to 1.26.12 and `golang.org/x/net` to 0.64.0 to fix GO-2026-7037, GO-2026-7039, GO-2026-7049, GO-2026-7051, and GO-2026-7052 in HTTP and multipart handling.
 - Raised the Go toolchain to 1.26.11 to pick up the fix for GO-2026-6859 in `net/http`.
 - Upgraded `rediscloud-go-api` from 0.53.0 to 0.54.0. GET requests to the API are now retried on connection resets and Cloudflare 520-524 responses, which made acceptance tests flaky.
 - Migrated `rediscloud_acl_role` data source from Terraform SDK v2 to the Terraform Plugin Framework with no schema changes.

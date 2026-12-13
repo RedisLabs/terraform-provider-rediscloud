@@ -48,7 +48,7 @@ func TestDataSourceRedisCloudProSubscription_deferredRead(t *testing.T) {
 	t.Setenv(rediscloudApi.SecretKeyEnvVar, "unused")
 
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				Config:             proSubscriptionDeferredReadConfig,

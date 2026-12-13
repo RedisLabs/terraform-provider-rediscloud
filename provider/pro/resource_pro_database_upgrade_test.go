@@ -56,6 +56,8 @@ func TestProDatabaseRedis8UpgradeWithoutModules(t *testing.T) {
 		upgrades = append(upgrades, redis.StringValue(upgrade.TargetRedisVersion))
 		db.RedisVersion = upgrade.TargetRedisVersion
 		db.QueryPerformanceFactor = redis.String("Standard")
+		db.PublicEndpoint = redis.String("new.example.com:12000")
+		db.PrivateEndpoint = redis.String("private.example.com:12000")
 		return api.RegisterTask("upgradeDatabase", 42), nil
 	})
 	api.Handle("PUT "+endpoint, func(req *http.Request) (any, error) {
@@ -85,7 +87,7 @@ func TestProDatabaseRedis8UpgradeWithoutModules(t *testing.T) {
 		"modules":       config.SetVariable(config.ObjectVariable(map[string]config.Variable{"name": config.StringVariable("RedisBloom")})),
 	}
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, api), pro.NewProDatabaseResource),
+		ProtoV6ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, api), pro.NewProDatabaseResource),
 		Steps: []resource.TestStep{
 			{
 				Config: hcl, ConfigVariables: redis74,
@@ -96,6 +98,8 @@ func TestProDatabaseRedis8UpgradeWithoutModules(t *testing.T) {
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectUnknownValue(address, tfjsonpath.New("redis_version_actual")),
+						plancheck.ExpectUnknownValue(address, tfjsonpath.New("public_endpoint")),
+						plancheck.ExpectUnknownValue(address, tfjsonpath.New("private_endpoint")),
 						plancheck.ExpectUnknownValue(address, tfjsonpath.New("query_performance_factor")),
 					},
 					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
@@ -103,6 +107,8 @@ func TestProDatabaseRedis8UpgradeWithoutModules(t *testing.T) {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(address, "id", "10/42"),
 					resource.TestCheckResourceAttr(address, "query_performance_factor", "Standard"),
+					resource.TestCheckResourceAttr(address, "public_endpoint", "new.example.com:12000"),
+					resource.TestCheckResourceAttr(address, "private_endpoint", "private.example.com:12000"),
 					resource.TestCheckResourceAttr(address, "redis_version_actual", "8.2"),
 				),
 			},
@@ -135,6 +141,14 @@ func TestProDatabaseRedis8UpgradeWithoutModules(t *testing.T) {
 					resource.TestCheckResourceAttr(address, "query_performance_factor", "2X"),
 				),
 				ConfigPlanChecks: resource.ConfigPlanChecks{PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
+			},
+			{
+				Config: hcl,
+				ConfigVariables: config.Variables{
+					"redis_version":            config.StringVariable("8.2"),
+					"query_performance_factor": config.StringVariable("2x"),
+				},
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
 			},
 		},
 	})

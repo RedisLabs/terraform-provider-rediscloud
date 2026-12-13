@@ -138,7 +138,7 @@ func TestCustomTypeUnknownNameLifecycle(t *testing.T) {
 					ExpectError:     regexp.MustCompile(scenario.errorPattern),
 				})
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: steps})
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: steps})
 		})
 	}
 }

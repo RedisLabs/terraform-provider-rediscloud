@@ -22,7 +22,7 @@ resource "terraform_data" "subscription_id" {
   input = "001"
 }
 
-data "rediscloud_database" "example" {
+data "test_database" "example" {
   subscription_id = terraform_data.subscription_id.output
   db_id           = var.db_id
   name            = var.name
@@ -31,17 +31,17 @@ data "rediscloud_database" "example" {
 }
 
 output "alert_count" {
-  value = length(data.rediscloud_database.example.alert)
+  value = length(data.test_database.example.alert)
 }
 
 output "module_names" {
-  value = join(",", data.rediscloud_database.example.module[*].name)
+  value = join(",", data.test_database.example.module[*].name)
 }
 
 output "backup_status" {
-  value = one(data.rediscloud_database.example.latest_backup_status)
+  value = one(data.test_database.example.latest_backup_status)
 }
 
 output "tags" {
-  value = data.rediscloud_database.example.tags
+  value = data.test_database.example.tags
 }

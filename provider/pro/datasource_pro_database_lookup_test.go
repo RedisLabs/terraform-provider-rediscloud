@@ -1,13 +1,11 @@
 package pro_test
 
 import (
-	"fmt"
+	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"regexp"
 	"testing"
 
-	rediscloudApi "github.com/RedisLabs/rediscloud-go-api"
 	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
@@ -15,36 +13,46 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 
+	"github.com/RedisLabs/terraform-provider-rediscloud/provider/pro"
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/testhelpers"
 )
 
 func TestDataSourceRedisCloudProDatabase_lookup(t *testing.T) {
-	const target = `{"databaseId":42,"name":"target","protocol":"redis","region":"us-east-1"}`
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /subscriptions/1/databases", func(w http.ResponseWriter, r *http.Request) {
-		var page string
+	fake := testhelpers.NewFakeAPI()
+	fake.Handle("GET /subscriptions/1/databases", func(r *http.Request) (any, error) {
+		var page []json.RawMessage
 		switch r.URL.Query().Get("offset") {
 		case "0":
-			page = `{"databaseId":7,"name":"target","activeActiveRedis":true,"protocol":"redis","region":"us-east-1"},
-			        {"databaseId":8,"name":"other","protocol":"redis","region":"us-east-1"}`
+			page = []json.RawMessage{
+				json.RawMessage(`{"databaseId":7,"name":"target","activeActiveRedis":true,"protocol":"redis","region":"us-east-1"}`),
+				json.RawMessage(`{"databaseId":8,"name":"other","protocol":"redis","region":"us-east-1"}`),
+			}
 		case "100":
-			page = target
+			page = []json.RawMessage{json.RawMessage(`{"databaseId":42,"name":"target","protocol":"redis","region":"us-east-1"}`)}
+		default:
+			page = []json.RawMessage{}
 		}
-		_, _ = fmt.Fprintf(w, `{"subscription":[{"subscriptionId":1,"databases":[%s]}]}`, page)
+		return map[string]any{"subscription": []map[string]any{{"subscriptionId": 1, "databases": page}}}, nil
 	})
-	mux.HandleFunc("GET /subscriptions/1/databases/42", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = fmt.Fprint(w, `{"databaseId":42,"name":"target","protocol":"redis","region":"us-east-1","modules":[{"name":"RedisJSON"}]}`)
+	fake.Handle("GET /subscriptions/1/databases/8", func(*http.Request) (any, error) {
+		return json.RawMessage(`{"databaseId":8,"name":"other","protocol":"redis","region":"us-east-1","security":{"enableTls":true}}`), nil
 	})
-	mux.HandleFunc("GET /subscriptions/1/databases/42/tags", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = fmt.Fprint(w, `{"tags":[{"key":"team","value":"platform"}]}`)
+	fake.Handle("GET /subscriptions/1/databases/8/tags", func(*http.Request) (any, error) {
+		return json.RawMessage(`{"tags":[]}`), nil
 	})
-	server := httptest.NewServer(mux)
-	t.Cleanup(server.Close)
-	t.Setenv(rediscloudApi.RedisCloudUrlEnvVar, server.URL)
-	t.Setenv(rediscloudApi.AccessKeyEnvVar, "unused")
-	t.Setenv(rediscloudApi.SecretKeyEnvVar, "unused")
+	fake.Handle("GET /subscriptions/1/databases/42", func(*http.Request) (any, error) {
+		return json.RawMessage(`{"databaseId":42,"name":"target","protocol":"redis","region":"us-east-1","modules":[{"name":"RedisJSON"}]}`), nil
+	})
+	fake.Handle("GET /subscriptions/1/databases/42/tags", func(*http.Request) (any, error) {
+		return json.RawMessage(`{"tags":[{"key":"team","value":"platform"}]}`), nil
+	})
+	for _, status := range []string{"backup", "import"} {
+		fake.Handle("GET /subscriptions/1/databases/{dbID}/"+status, func(*http.Request) (any, error) {
+			return nil, testhelpers.NotFound()
+		})
+	}
 
-	const lookup = "data.rediscloud_database.example"
+	const lookup = "data.test_database.example"
 	file := config.StaticFile("testdata/pro_database_lookup.tf")
 	steps := []resource.TestStep{
 		{
@@ -69,6 +77,7 @@ func TestDataSourceRedisCloudProDatabase_lookup(t *testing.T) {
 			},
 			Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttr(lookup, "subscription_id", "001"),
+				resource.TestCheckResourceAttr(lookup, "enable_tls", "false"),
 				resource.TestCheckResourceAttr(lookup, "id", "1/42"),
 				resource.TestCheckOutput("module_names", "RedisJSON"),
 				resource.TestCheckResourceAttr(lookup, "tags.team", "platform"),
@@ -85,11 +94,20 @@ func TestDataSourceRedisCloudProDatabase_lookup(t *testing.T) {
 			Check: resource.TestCheckResourceAttr(lookup, "id", "1/42"),
 		},
 		{
+			ConfigFile:      file,
+			ConfigVariables: config.Variables{"db_id": config.IntegerVariable(8)},
+			Check:           resource.TestCheckResourceAttr(lookup, "enable_tls", "true"),
+		},
+		{
 			ConfigFile:  file,
 			ExpectError: regexp.MustCompile("Your query returned more than one result"),
 		},
 		{
 			ConfigFile:  config.StaticFile("testdata/pro_database_configured_id.tf"),
+			ExpectError: regexp.MustCompile("Invalid or unknown key"),
+		},
+		{
+			ConfigFile:  config.StaticFile("testdata/pro_database_unknown_id.tf"),
 			ExpectError: regexp.MustCompile("Invalid or unknown key"),
 		},
 	}
@@ -110,7 +128,7 @@ func TestDataSourceRedisCloudProDatabase_lookup(t *testing.T) {
 		})
 	}
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.FrameworkDataSourceProviderFactories(testhelpers.NewAPIClient(t, fake), pro.NewProDatabaseDataSource),
 		Steps:                    steps,
 	})
 }

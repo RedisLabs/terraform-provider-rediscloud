@@ -3,6 +3,7 @@ package pro_test
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"strconv"
 	"testing"
@@ -22,21 +23,33 @@ import (
 )
 
 func TestAccActionDatabaseRestore_AfterCreate(t *testing.T) {
-	// A designated test subscription also lets this scenario exercise customer-managed encryption.
-	sub := os.Getenv("REDISCLOUD_RESTORE_TEST_SUBSCRIPTION_ID")
-	if sub == "" {
-		t.Skip("set REDISCLOUD_RESTORE_TEST_SUBSCRIPTION_ID to a disposable Pro subscription ID")
+	vars := config.Variables{"database_name": config.StringVariable(utils.RandomWithPrefix())}
+	checks := []func(*testing.T) bool{envchecks.RedisCloudCheck}
+	// CI provisions an isolated subscription. A designated test subscription can exercise CMK.
+	if sub := os.Getenv("REDISCLOUD_RESTORE_TEST_SUBSCRIPTION_ID"); sub != "" {
+		id, err := strconv.Atoi(sub)
+		require.NoError(t, err)
+		require.Positive(t, id)
+		vars["subscription_id"] = config.IntegerVariable(id)
+	} else {
+		account, checkAccount := envchecks.AWSBYOCValueAndCheck()
+		tags, checkTags := envchecks.BYOCResourceTagsValueAndCheck()
+		checks = append(checks, checkAccount, checkTags)
+		vars["subscription_name"] = config.StringVariable(utils.RandomWithPrefix())
+		vars["cloud_account"] = config.StringVariable(account)
+		vars["resource_tags"] = config.MapVariable(map[string]config.Variable{
+			"team":  config.StringVariable(tags.Team),
+			"owner": config.StringVariable(tags.Owner),
+		})
 	}
-	id, err := strconv.Atoi(sub)
-	require.NoError(t, err)
-	require.Positive(t, id)
 	step := resource.TestStep{
 		ConfigFile:      config.StaticFile("testdata/database_restore_after_create.tf"),
-		ConfigVariables: config.Variables{"subscription_id": config.IntegerVariable(id), "database_name": config.StringVariable(utils.RandomWithPrefix())},
+		ConfigVariables: vars,
 	}
 	var firstID string
 	var firstImport time.Time
-	step.Check = resource.TestCheckResourceAttrWith("rediscloud_subscription_database.restore", "id", func(value string) error {
+	// TestCheckResourceAttrWith uses the legacy flatmap address for count.
+	step.Check = resource.TestCheckResourceAttrWith("rediscloud_subscription_database.restore.0", "id", func(value string) error {
 		subID, dbID, err := pro.ToDatabaseId(value)
 		if err != nil {
 			return err
@@ -71,13 +84,26 @@ func TestAccActionDatabaseRestore_AfterCreate(t *testing.T) {
 	unchanged := step
 	unchanged.ConfigPlanChecks = resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}
 	renamed := step
-	renamed.ConfigVariables = config.Variables{
-		"subscription_id": config.IntegerVariable(id),
-		"database_name":   config.StringVariable(utils.RandomWithPrefix()),
+	renamed.ConfigVariables = maps.Clone(vars)
+	renamed.ConfigVariables["database_name"] = config.StringVariable(utils.RandomWithPrefix())
+	steps := []resource.TestStep{step, unchanged, renamed}
+	if _, existing := vars["subscription_id"]; !existing {
+		cleanup := step
+		cleanup.ConfigVariables = maps.Clone(renamed.ConfigVariables)
+		cleanup.ConfigVariables["create_database"] = config.BoolVariable(false)
+		cleanup.Check = resource.TestCheckResourceAttrWith("rediscloud_subscription.restore.0", "id", func(value string) error {
+			id, err := strconv.Atoi(value)
+			if err != nil {
+				return err
+			}
+			return utils.CheckNoDatabasesForSubscription(t.Context(), id)
+		})
+		steps = append(steps, cleanup)
 	}
 	resource.Test(t, resource.TestCase{
-		PreCheck:                 envchecks.ComposePreChecks(t, envchecks.RedisCloudCheck),
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
-		Steps:                    []resource.TestStep{step, unchanged, renamed},
+		PreCheck:                 envchecks.ComposePreChecks(t, checks...),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
+		CheckDestroy:             testhelpers.CheckProSubscriptionDestroy,
+		Steps:                    steps,
 	})
 }

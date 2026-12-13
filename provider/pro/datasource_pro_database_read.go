@@ -9,6 +9,8 @@ import (
 	"github.com/RedisLabs/rediscloud-go-api/service/databases"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/RedisLabs/terraform-provider-rediscloud/provider/customtypes"
 )
 
 func (d *proDatabaseDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
@@ -35,7 +37,7 @@ func (d *proDatabaseDataSource) Read(ctx context.Context, req datasource.ReadReq
 	list := d.client.Client.Database.List(ctx, subId)
 	var matches []*databases.Database
 	for list.Next() {
-		if db := list.Value(); model.matches(db) {
+		if db := list.Value(); model.passesFilters(db) {
 			matches = append(matches, db)
 		}
 	}
@@ -96,6 +98,7 @@ func (d *proDatabaseDataSource) Read(ctx context.Context, req datasource.ReadReq
 	// passwordless mode. A nil password means "not applicable".
 	passwordless := false
 	model.Password = types.StringNull()
+	model.EnableTLS = types.BoolValue(db.Security != nil && redis.BoolValue(db.Security.EnableTls))
 	model.EnableDefaultUser = types.BoolNull()
 	var sourceIPs []*string
 	if db.Security != nil {
@@ -121,11 +124,11 @@ func (d *proDatabaseDataSource) Read(ctx context.Context, req datasource.ReadReq
 		model.HashingPolicy = hashingPolicy
 	}
 
-	alerts, diags := DatabaseAlertsFromAPI(ctx, db.Alerts)
+	alerts, diags := customtypes.DatabaseAlertsFromAPI(ctx, db.Alerts)
 	resp.Diagnostics.Append(diags...)
 	model.Alert = alerts
 
-	modules, diags := DatabaseModulesFromAPI(ctx, db.Modules)
+	modules, diags := customtypes.DatabaseModulesFromAPI(ctx, db.Modules)
 	resp.Diagnostics.Append(diags...)
 	model.Module = modules
 
@@ -169,7 +172,7 @@ func (d *proDatabaseDataSource) Read(ctx context.Context, req datasource.ReadReq
 
 // The Pro and Active-Active APIs share this list. SDKv2 GetOk also treated
 // zero and empty selectors as omitted.
-func (model *ProDatabaseDataSourceModel) matches(db *databases.Database) bool {
+func (model *ProDatabaseDataSourceModel) passesFilters(db *databases.Database) bool {
 	id := model.DbID.ValueInt64()
 	name := model.Name.ValueString()
 	protocol := model.Protocol.ValueString()

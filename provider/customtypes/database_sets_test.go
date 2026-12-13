@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/attr/xattr"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/stretchr/testify/assert"
@@ -41,6 +43,32 @@ func TestDatabaseSetsPreserveTerraformValues(t *testing.T) {
 				require.NoError(t, err)
 				assert.True(t, value.Equal(restored))
 			}
+		})
+	}
+}
+
+func TestDatabaseModuleSetValidateAttribute(t *testing.T) {
+	elementType := customtypes.NewDatabaseModuleSetType().ElementType().(types.ObjectType)
+	module := func(name types.String) types.Object {
+		return types.ObjectValueMust(elementType.AttrTypes, map[string]attr.Value{"name": name})
+	}
+	for _, tc := range []struct {
+		name      string
+		value     types.Object
+		wantError bool
+	}{
+		{"valid", module(types.StringValue("RedisJSON")), false},
+		{"deferred name", module(types.StringUnknown()), false},
+		{"deferred module", types.ObjectUnknown(elementType.AttrTypes), false},
+		{"empty name", module(types.StringValue("")), true},
+		{"null name", module(types.StringNull()), true},
+		{"null module", types.ObjectNull(elementType.AttrTypes), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			modules := customtypes.DatabaseModuleSetValue{SetValue: types.SetValueMust(elementType, []attr.Value{tc.value})}
+			var resp xattr.ValidateAttributeResponse
+			modules.ValidateAttribute(t.Context(), xattr.ValidateAttributeRequest{Path: path.Root("modules")}, &resp)
+			assert.Equal(t, tc.wantError, resp.Diagnostics.HasError())
 		})
 	}
 }

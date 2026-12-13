@@ -26,6 +26,7 @@ type ProDatabaseDataSourceModel struct {
 	ThroughputMeasurementBy    types.String                       `tfsdk:"throughput_measurement_by"`
 	ThroughputMeasurementValue types.Int64                        `tfsdk:"throughput_measurement_value"`
 	Password                   types.String                       `tfsdk:"password"`
+	EnableTLS                  types.Bool                         `tfsdk:"enable_tls"`
 	EnablePasswordless         types.Bool                         `tfsdk:"enable_passwordless"`
 	PublicEndpoint             types.String                       `tfsdk:"public_endpoint"`
 	PrivateEndpoint            types.String                       `tfsdk:"private_endpoint"`

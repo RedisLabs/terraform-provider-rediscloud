@@ -36,6 +36,7 @@ func TestDatabaseRestoreSourceValidation(t *testing.T) {
 		{"two FTP files", "ftp", []string{"ftp://example.test/a.rdb", "ftps://example.test/b.rdb"}, false, true},
 		{"Redis auth and port", "redis", []string{"redis://:example@source.test:16379"}, true, true},
 		{"Redis without auth", "redis", []string{"redis://source.test:16379"}, false, true},
+		{"Redis ACL username", "redis", []string{"redis://alice:example@source.test:16379"}, true, false},
 		{"Redis needs a port", "redis", []string{"redis://source.test"}, false, false},
 		{"Redis requires one source", "redis", []string{"redis://source.test:1234", "redis://other.test:1234"}, false, false},
 		{"credential in direct config", "redis", []string{"redis://:example@source.test:16379"}, false, false},
@@ -55,18 +56,24 @@ func TestDatabaseRestoreSourceValidation(t *testing.T) {
 
 func TestDatabaseRestoreInvoke(t *testing.T) {
 	const secret = "fixture-only"
+	const earlier = "2026-11-12T01:00:00Z"
+	const current = "2026-11-12T02:00:00Z"
 	for _, tc := range []struct {
-		name, source  string
-		statuses      []string
-		postError     bool
-		wantError     string
-		writes, reads int
+		name, source, deployment string
+		statuses, times          []string
+		postError                bool
+		wantError                string
+		writes, reads            int
 	}{
-		{"wait for current import", "redis", []string{"succeeded", "succeeded", "importing", "succeeded"}, false, "", 1, 4},
-		{"first restore from two files", "http", []string{"", "succeeded"}, false, "", 1, 2},
-		{"failed transfer", "redis", []string{"", "failed"}, false, "data import failed", 1, 2},
-		{"failed dispatch", "redis", []string{""}, true, "import request failed", 1, 1},
-		{"active import", "redis", []string{"importing"}, false, "already running", 0, 1},
+		{name: "wait for current import", source: "redis", deployment: "single-region", statuses: []string{"succeeded", "succeeded", "importing", "succeeded"}, writes: 1, reads: 4},
+		{name: "first restore from two files", source: "http", deployment: "single-region", statuses: []string{"", "succeeded"}, writes: 1, reads: 2},
+		{name: "newer success", source: "redis", deployment: "single-region", statuses: []string{"succeeded", "succeeded"}, times: []string{earlier, current}, writes: 1, reads: 2},
+		{name: "stale success after start", source: "redis", deployment: "single-region", statuses: []string{"succeeded", "importing", "succeeded", "failed"}, times: []string{earlier, current, earlier, current}, wantError: "data import failed", writes: 1, reads: 4},
+		{name: "reject Active-Active", source: "redis", deployment: "active-active", wantError: "single-region Pro subscription"},
+		{name: "reject unknown deployment", source: "redis", wantError: "single-region Pro subscription"},
+		{name: "failed transfer", source: "redis", deployment: "single-region", statuses: []string{"", "failed"}, wantError: "data import failed", writes: 1, reads: 2},
+		{name: "failed dispatch", source: "redis", deployment: "single-region", statuses: []string{""}, postError: true, wantError: "import request failed", writes: 1, reads: 1},
+		{name: "active import", source: "redis", deployment: "single-region", statuses: []string{"importing"}, wantError: "already running", reads: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			uris := []string{"redis://:" + secret + "@example.test:16379"}
@@ -77,6 +84,8 @@ func TestDatabaseRestoreInvoke(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				switch {
+				case r.URL.Path == "/subscriptions/10" && r.Method == http.MethodGet:
+					_, _ = fmt.Fprintf(w, `{"subscriptionId":10,"deploymentType":%q}`, tc.deployment)
 				case r.URL.Path == "/subscriptions/10/databases/42/import" && r.Method == http.MethodGet:
 					_, _ = fmt.Fprintf(w, `{"taskId":"read-%d","status":"received"}`, reads.Add(1)-1)
 				case r.URL.Path == "/subscriptions/10/databases/42/import" && r.Method == http.MethodPost:
@@ -104,7 +113,11 @@ func TestDatabaseRestoreInvoke(t *testing.T) {
 						http.Error(w, "unexpected status read", http.StatusBadRequest)
 						return
 					}
-					_, _ = fmt.Fprintf(w, `{"taskId":"read-%d","status":"processing-completed","response":{"resourceId":42,"resource":{"status":%q,"failureReason":%q}}}`, i, tc.statuses[i], uris[0])
+					result := map[string]string{"status": tc.statuses[i], "failureReason": uris[0]}
+					if tc.times != nil {
+						result["lastImportTime"] = tc.times[i]
+					}
+					_ = json.NewEncoder(w).Encode(map[string]any{"taskId": fmt.Sprintf("read-%d", i), "status": "processing-completed", "response": map[string]any{"resourceId": 42, "resource": result}})
 				default:
 					t.Errorf("unexpected call %s %s", r.Method, r.URL.Path)
 					http.NotFound(w, r)
