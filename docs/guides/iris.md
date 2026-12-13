@@ -77,8 +77,9 @@ Avoid managing the same remote object through both an Iris and a CAPI resource.
 ## Native Terraform configuration
 
 Settings use typed Terraform attributes and blocks. No resource accepts JSON
-configuration. Simple settings such as TTLs are scalar attributes; repeated
-memory types, fields, detectors and API-key grants are nested blocks.
+configuration. Simple settings such as TTLs are scalar attributes. Settings that
+Iris stores together are nested attributes: `summarization`, `ownership` and
+`exclusions`. Repeated memory types, fields and API-key grants are nested blocks.
 
 ```hcl
 resource "rediscloud_iris_agent_memory" "example" {
@@ -86,6 +87,23 @@ resource "rediscloud_iris_agent_memory" "example" {
   database_id                  = "your-existing-database-id"
   short_memory_ttl_seconds     = 86400
   long_term_memory_ttl_seconds = 31536000
+
+  summarization = {
+    enabled          = true
+    trigger_strategy = "EVENT_COUNT"
+    event_count = {
+      threshold    = 20
+      retain_count = 10
+    }
+  }
+
+  exclusions = {
+    enabled = true
+    built_in_detectors = {
+      enabled   = true
+      detectors = [{ id = "email", enabled = true }]
+    }
+  }
 
   custom_memory_type {
     name               = "preference"
@@ -102,14 +120,27 @@ resource "rediscloud_iris_agent_memory" "example" {
 ```
 
 Omitted scalar settings use the service defaults or retain the current service
-value on update. Repeated blocks describe the complete collection; removing a
-detector block removes that detector. Collection order does not affect plans.
-`endpoints` is a native computed set of objects.
-On existing stores, update summarization counts, detector selections or semantic
-prompts without repeating unchanged group flags and sibling settings.
+value on update. Repeated blocks describe the complete collection. Collection
+order does not affect plans. `endpoints` is a native computed set of objects.
+
+A nested attribute is optional and computed: the settings of a store that you do
+not configure appear in state, and the parts you leave out keep their current
+values. On an existing store, change only what you mean to change, such as a
+summarization count, a detector selection or a semantic prompt, without
+repeating the unchanged flags and sibling settings. A detector list that you
+configure replaces the stored selection, an empty list clears it, and leaving it
+out keeps it. Collection order does not affect plans.
+
 On creation, configure the parent enable flags explicitly when supplying those
-settings or detector blocks. Setting a flag to `false` deliberately keeps that
-group inactive; omitting the flag does not imply enabling it.
+settings or detectors. Setting a flag to `false` deliberately keeps that group
+inactive; omitting the flag does not imply enabling it. `EVENT_COUNT` is the
+only summarization trigger strategy that Iris supports today, and the one it
+uses when `trigger_strategy` is left out. It needs `event_count`, whose
+`threshold` must be greater than its `retain_count`.
+
+Terraform ignores a key inside a nested attribute that the schema does not
+declare, so a misspelled key has no effect and raises no error. Check the plan
+shows the change you intended.
 
 Inline `custom_memory_type` blocks are an initial creation snapshot. The store
 read API omits them, so the provider retains them from configuration and cannot

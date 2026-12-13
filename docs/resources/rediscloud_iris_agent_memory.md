@@ -177,7 +177,7 @@ Optional:
 
 - `enabled` (Boolean) Condense long sessions into a running summary.
 - `event_count` (Attributes) Event-count trigger of the summarization. (see [below for nested schema](#nestedatt--summarization--event_count))
-- `trigger_strategy` (String) Session summarization trigger.
+- `trigger_strategy` (String) Session summarization trigger. EVENT_COUNT is the only supported value, and Iris uses it when this is left out.
 
 <a id="nestedatt--summarization--event_count"></a>
 ### Nested Schema for `summarization.event_count`
@@ -185,7 +185,7 @@ Optional:
 Optional:
 
 - `retain_count` (Number) Number of recent events to retain after summarization.
-- `threshold` (Number) Event count for session summarization.
+- `threshold` (Number) Event count for session summarization. It must be greater than retain_count.
 
 
 

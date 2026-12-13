@@ -160,7 +160,7 @@ func AgentMemoryResourceSchema(ctx context.Context) schema.Schema {
 					"trigger_strategy": schema.StringAttribute{
 						Optional:    true,
 						Computed:    true,
-						Description: "Session summarization trigger.",
+						Description: "Session summarization trigger. EVENT_COUNT is the only supported value, and Iris uses it when this is left out.",
 						Validators:  []validator.String{stringvalidator.LengthAtLeast(1)},
 					},
 					"event_count": schema.SingleNestedAttribute{
@@ -171,7 +171,7 @@ func AgentMemoryResourceSchema(ctx context.Context) schema.Schema {
 							"threshold": schema.Int64Attribute{
 								Optional:    true,
 								Computed:    true,
-								Description: "Event count for session summarization.",
+								Description: "Event count for session summarization. It must be greater than retain_count.",
 								Validators:  []validator.Int64{int64validator.AtLeast(1)},
 							},
 							"retain_count": schema.Int64Attribute{
