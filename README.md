@@ -180,7 +180,7 @@ Then commit the changes to `go.mod` and `go.sum`.
 Releasing the Provider
 ----------------------
 
-Releases are automated. See [RELEASE_PROCESS.md](./RELEASE_PROCESS.md) for the full process. Crossplane and Pulumi follow that release on the next morning: [docs/design/downstream-provider-releases.md](docs/design/downstream-provider-releases.md).
+Releases are automated. See [RELEASE_PROCESS.md](./RELEASE_PROCESS.md) for the full process. Crossplane and Pulumi follow that release on the next morning: [design/downstream-provider-releases.md](design/downstream-provider-releases.md).
 
 Glossary
 --------

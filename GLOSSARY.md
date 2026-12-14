@@ -18,7 +18,7 @@ The Redis Cloud Crossplane provider is [RedisLabs/crossplane-provider-rediscloud
 
 Aliases: Crossplane, `crossplane-provider-rediscloud`.
 
-Source: [docs/design/downstream-provider-releases.md](docs/design/downstream-provider-releases.md). Recorded 2026-11-05.
+Source: [design/downstream-provider-releases.md](design/downstream-provider-releases.md). Recorded 2026-11-05.
 
 ## Private provisioning repo
 
@@ -32,7 +32,7 @@ Source: that repo's README ("Why this repo exists") and this repo's `.github/wor
 
 The Redis Cloud Pulumi provider is the Terraform bridge in [RedisLabs/pulumi-rediscloud](https://github.com/RedisLabs/pulumi-rediscloud), published on the Pulumi registry as package `rediscloud`. It is not a service in this repository and it is not deployed as a cluster workload.
 
-The package customers install is still **v1.3.5** (20 December 2023), built from this provider **v1.3.1**. Unpublished `main` pins a later release of this provider. A daily job in that repository opens a pull request when this provider publishes a newer release. The job does not merge and does not publish a Pulumi package. The process is [docs/design/downstream-provider-releases.md](docs/design/downstream-provider-releases.md).
+The package customers install is still **v1.3.5** (20 December 2023), built from this provider **v1.3.1**. Unpublished `main` pins a later release of this provider. A daily job in that repository opens a pull request when this provider publishes a newer release. The job does not merge and does not publish a Pulumi package. The process is [design/downstream-provider-releases.md](design/downstream-provider-releases.md).
 
 Customers also reach Cloud API with Pulumi's generic Terraform bridge. Those calls show up as user agent `Terraform/pulumi-terraform-bridge` plus `terraform-provider-rediscloud/<version>`, including versions newer than v1.3.1. That path has no separate Redis repository.
 

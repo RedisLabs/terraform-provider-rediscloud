@@ -18,6 +18,8 @@ The main directories are:
   normally grouped by resource family.
 - `docs/` contains Terraform Registry documentation. Do not put internal
   engineering notes there.
+- `design/` contains internal engineering design notes, such as how releases
+  reach downstream providers.
 - `playground/` is the gitignored location for manual Terraform configurations.
 - `scripts/` contains repository automation.
 - `bin/` receives local build output and the Terraform development override.

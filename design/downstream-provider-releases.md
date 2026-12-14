@@ -33,7 +33,7 @@ Crossplane and the dedicated Pulumi provider are generated from this Terraform p
 
 ## What a release of this provider does
 
-[RELEASE_PROCESS.md](../../RELEASE_PROCESS.md) is the process for this repository. A person merges to `main`, pushes a `v*` tag, and `.github/workflows/release.yml` publishes the GitHub release and the Terraform Registry provider.
+[RELEASE_PROCESS.md](../RELEASE_PROCESS.md) is the process for this repository. A person merges to `main`, pushes a `v*` tag, and `.github/workflows/release.yml` publishes the GitHub release and the Terraform Registry provider.
 
 That tag is the input the other two repositories read. Nothing outside those repositories watches the tag. Each repository contains its own GitHub Action, the file `.github/workflows/terraform-release.yaml`. GitHub runs that file every day at 04:17 UTC because the file says `cron: "17 4 * * *"`. The same file can also be started by hand from Actions → Run workflow. The tag push does not start it.
 
