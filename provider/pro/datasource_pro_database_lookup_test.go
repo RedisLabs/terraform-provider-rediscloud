@@ -35,7 +35,13 @@ func TestDataSourceRedisCloudProDatabase_lookup(t *testing.T) {
 		return map[string]any{"subscription": []map[string]any{{"subscriptionId": 1, "databases": page}}}, nil
 	})
 	fake.Handle("GET /subscriptions/1/databases/8", func(*http.Request) (any, error) {
-		return json.RawMessage(`{"databaseId":8,"name":"other","protocol":"redis","region":"us-east-1","security":{"enableTls":true}}`), nil
+		return json.RawMessage(`{
+			"databaseId":8,"name":"other","protocol":"redis","region":"us-east-1",
+			"datasetSizeInGb":0.75,"redisVersion":"8.4",
+			"security":{"enableTls":true,"sourceIps":["192.0.2.0/24"]},
+			"replicaOf":{"endpoints":["redis://primary.example:6379"]},
+			"clustering":{"regexRules":[{"ordinal":0,"pattern":"(?<tag>.*)"}]}
+		}`), nil
 	})
 	fake.Handle("GET /subscriptions/1/databases/8/tags", func(*http.Request) (any, error) {
 		return json.RawMessage(`{"tags":[]}`), nil
@@ -46,13 +52,27 @@ func TestDataSourceRedisCloudProDatabase_lookup(t *testing.T) {
 	fake.Handle("GET /subscriptions/1/databases/42/tags", func(*http.Request) (any, error) {
 		return json.RawMessage(`{"tags":[{"key":"team","value":"platform"}]}`), nil
 	})
-	for _, status := range []string{"backup", "import"} {
-		fake.Handle("GET /subscriptions/1/databases/{dbID}/"+status, func(*http.Request) (any, error) {
+	for endpoint, status := range map[string]string{"backup": "success", "import": "failed"} {
+		fake.Handle("GET /subscriptions/1/databases/{dbID}/"+endpoint, func(r *http.Request) (any, error) {
+			if r.PathValue("dbID") == "8" {
+				return fake.RegisterResourceTask(endpoint, map[string]string{"status": status}), nil
+			}
 			return nil, testhelpers.NotFound()
 		})
 	}
 
 	const lookup = "data.test_database.example"
+	checkStatus := func(field, status string) statecheck.StateCheck {
+		response := knownvalue.ObjectPartial(map[string]knownvalue.Check{
+			"status": knownvalue.StringExact(status),
+		})
+		result := knownvalue.ObjectExact(map[string]knownvalue.Check{
+			"response": knownvalue.SetExact([]knownvalue.Check{response}),
+			"error":    knownvalue.SetSizeExact(0),
+		})
+		return statecheck.ExpectKnownValue(lookup, tfjsonpath.New(field), knownvalue.SetExact([]knownvalue.Check{result}))
+	}
+
 	file := config.StaticFile("testdata/pro_database_lookup.tf")
 	steps := []resource.TestStep{
 		{
@@ -74,6 +94,8 @@ func TestDataSourceRedisCloudProDatabase_lookup(t *testing.T) {
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue(lookup, tfjsonpath.New("source_ips"), knownvalue.SetSizeExact(0)),
 				statecheck.ExpectKnownValue(lookup, tfjsonpath.New("replica_of"), knownvalue.SetSizeExact(0)),
+				statecheck.ExpectKnownValue(lookup, tfjsonpath.New("latest_backup_status"), knownvalue.SetSizeExact(0)),
+				statecheck.ExpectKnownValue(lookup, tfjsonpath.New("latest_import_status"), knownvalue.SetSizeExact(0)),
 			},
 			Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttr(lookup, "subscription_id", "001"),
@@ -96,7 +118,18 @@ func TestDataSourceRedisCloudProDatabase_lookup(t *testing.T) {
 		{
 			ConfigFile:      file,
 			ConfigVariables: config.Variables{"db_id": config.IntegerVariable(8)},
-			Check:           resource.TestCheckResourceAttr(lookup, "enable_tls", "true"),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr(lookup, "enable_tls", "true"),
+				resource.TestCheckResourceAttr(lookup, "dataset_size_in_gb", "0.75"),
+				resource.TestCheckResourceAttr(lookup, "redis_version", "8.4"),
+				resource.TestCheckTypeSetElemAttr(lookup, "source_ips.*", "192.0.2.0/24"),
+				resource.TestCheckTypeSetElemAttr(lookup, "replica_of.*", "redis://primary.example:6379"),
+				resource.TestCheckResourceAttr(lookup, "hashing_policy.0", "(?<tag>.*)"),
+			),
+			ConfigStateChecks: []statecheck.StateCheck{
+				checkStatus("latest_backup_status", "success"),
+				checkStatus("latest_import_status", "failed"),
+			},
 		},
 		{
 			ConfigFile:  file,
