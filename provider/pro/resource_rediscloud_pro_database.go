@@ -324,7 +324,7 @@ func ResourceRedisCloudProDatabase() *schema.Resource {
 				},
 			},
 			"hashing_policy": {
-				Description: "List of regular expression rules to shard the database by. See the documentation on clustering for more information on the hashing policy - https://docs.redislabs.com/latest/rc/concepts/clustering/",
+				Description: "Ordered list of regular expression rules to shard the database by. Omit, set to null, or use an empty list to preserve an existing policy. To restore Standard regex hashing, configure the built-in pair explicitly. Changing the policy can delete all existing database data, even during an in-place Terraform update. See https://redis.io/docs/latest/operate/rc/databases/configuration/clustering/",
 				Type:        schema.TypeList,
 				Optional:    true,
 				Computed:    true,
@@ -460,6 +460,14 @@ func resourceRedisCloudProDatabaseCreate(ctx context.Context, d *schema.Resource
 		RemoteBackup: BuildBackupPlan(d.Get("remote_backup").([]interface{}), d.Get("periodic_backup_path")),
 	}
 
+	if rules, isConfigured := configuredHashingPolicy(d); isConfigured && len(rules) > 0 {
+		shardingType := databases.ShardingTypeCustomRegexRules
+		if isDefaultRegexRules(rules) {
+			shardingType = databases.ShardingTypeDefaultRegexRules
+		}
+		createDatabase.ShardingType = redis.String(shardingType)
+	}
+
 	utils.SetStringIfNotEmpty(d, "query_performance_factor", func(s *string) {
 		createDatabase.QueryPerformanceFactor = s
 	})
@@ -537,8 +545,10 @@ func resourceRedisCloudProDatabaseCreate(ctx context.Context, d *schema.Resource
 		return append(diags, diag.FromErr(err)...)
 	}
 
-	// Some attributes on a database are not accessible by the subscription creation API.
-	// Run the subscription update function to apply any additional changes to the databases, such as password, enableDefaultUser and so on.
+	// Apply settings that the database creation API does not expose.
+	// Keep the shared Update path even when the database already uses the configured
+	// built-in regex rules. Reapplying that pair leaves hashing unchanged and keeps
+	// the creation flow uniform.
 	utils.SubscriptionMutex.Unlock(subId)
 	updateDiags := resourceRedisCloudProDatabaseUpdateWithTimeout(ctx, d, meta, timeout)
 	return append(diags, updateDiags...)
@@ -747,7 +757,23 @@ func resourceRedisCloudProDatabaseReadWithTimeout(ctx context.Context, d *schema
 		return diag.FromErr(err)
 	}
 
-	if err := d.Set("hashing_policy", FlattenRegexRules(db.Clustering.RegexRules)); err != nil {
+	// hashing_policy is Optional+Computed. Terraform does not supply configuration
+	// during a standalone refresh, so the current state or planned value determines
+	// how the API's built-in Standard rules are represented.
+	//
+	// A nonempty policy keeps the built-in pair explicit. This preserves a pair
+	// supplied in configuration and prevents a recurring diff. Omitting the policy
+	// or setting it to null preserves an existing policy, including an explicit pair.
+	//
+	// With no current policy, including an import or creation without configured
+	// rules, represent Standard as []. Custom rules returned by the API are always
+	// retained, including when configuration omits the policy or supplies null or [].
+	//
+	// Redis OSS hashing also has an empty policy. The length check below controls
+	// only whether to retain the built-in pair. An empty list cannot identify the
+	// database's actual hashing mode.
+	policy := d.Get("hashing_policy").([]interface{})
+	if err := d.Set("hashing_policy", flattenRegexRules(db.Clustering.RegexRules, len(policy) > 0)); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -958,9 +984,15 @@ func resourceRedisCloudProDatabaseUpdateWithTimeout(ctx context.Context, d *sche
 		}
 	}
 
-	regex := d.Get("hashing_policy").([]interface{})
-	if len(regex) != 0 {
-		update.RegexRules = utils.InterfaceToStringSlice(regex)
+	// A nonempty computed policy can come from state even when configuration omits it.
+	// Send configured rules only during creation or a planned policy change because
+	// changing regexRules can flush a sharded database.
+	if d.IsNewResource() || d.HasChange("hashing_policy") {
+		if configuredRules, isConfigured := configuredHashingPolicy(d); isConfigured && len(configuredRules) > 0 {
+			// Planned values preserve individual rules excluded by lifecycle.ignore_changes.
+			plannedRules := d.Get("hashing_policy").([]interface{})
+			update.RegexRules = utils.InterfaceToStringSlice(plannedRules)
+		}
 	}
 
 	backupPath := d.Get("periodic_backup_path").(string)
