@@ -99,7 +99,7 @@ func TestAgentMemoryEventCountLimitsByAPI(t *testing.T) {
 					return resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr("rediscloud_agent_memory.example", "id", "store-1"), resource.TestCheckResourceAttr("rediscloud_agent_memory.example", "summarization.0.event_count.0.threshold", fmt.Sprint(threshold)), resource.TestCheckResourceAttr("rediscloud_agent_memory.example", "summarization.0.event_count.0.retain_count", fmt.Sprint(retain)))(state)
 				}
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{
 					ConfigFile: config.StaticFile(fixture),
 					ConfigVariables: config.Variables{
@@ -183,7 +183,7 @@ func TestAgentMemoryEventCountCreateRejectedByAPI(t *testing.T) {
 	}))
 	defer server.Close()
 	config := testProviderConfig(t, server.URL) + requiredEventCountConfig("event_count {\nthreshold=20\nretain_count=-1\n}", "")
-	resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{{Config: config, ExpectError: regexp.MustCompile("Failed to create Agent Memory service")}}})
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{{Config: config, ExpectError: regexp.MustCompile("Failed to create Agent Memory service")}}})
 	mu.Lock()
 	defer mu.Unlock()
 	assert.Equal(t, 1, calls, "rejected create must not produce a tracked store or delete call")

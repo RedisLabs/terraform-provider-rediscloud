@@ -65,7 +65,7 @@ func TestAgentMemoryOptionalStrategyValidation(t *testing.T) {
 			if test.errorPattern != "" {
 				step.ExpectError = regexp.MustCompile(test.errorPattern)
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{step}})
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{step}})
 		})
 	}
 }
@@ -84,7 +84,7 @@ func TestAgentMemoryOptionalStrategyUnknownResolvesNull(t *testing.T) {
 	}()
 	// A conditional keeps null unknown during plan, then resolves it before create.
 	config := testProviderConfig(t, server.URL) + optionalStrategyConfig(`extraction_strategy { prompt=terraform_data.flag.output ? null : "Extract preferences" }`, `resource "terraform_data" "flag" { input=true }`)
-	resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 		{Config: config, PlanOnly: true, ExpectNonEmptyPlan: true},
 		{Config: config, ExpectError: regexp.MustCompile(`(?s)(Invalid Attribute Combination|Missing Configuration for Required Attribute|Missing required argument)`)},
 	}})
@@ -203,7 +203,7 @@ func TestAgentMemoryOptionalStrategyLifecycle(t *testing.T) {
 				}
 				checks = append(checks, resource.TestCheckResourceAttr("rediscloud_agent_memory.example", "custom_memory_types.0.extraction_strategy.0.enabled", enabled))
 			}
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{
 					ConfigFile: config.StaticFile(test.fixture),
 					Check:      resource.ComposeTestCheckFunc(checks...),

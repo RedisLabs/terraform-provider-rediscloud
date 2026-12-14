@@ -1,0 +1,38 @@
+name: Dispatch account workflow
+description: Dispatch the workflow once and retain its run ID if waiting fails.
+inputs:
+  repo:
+    description: Owner and repository of the account workflow
+    required: true
+  workflow:
+    description: Workflow filename
+    required: true
+  token:
+    description: Installation token for the account workflow repository
+    required: true
+  inputs:
+    description: JSON object of inputs for the workflow
+    required: true
+outputs:
+  runId:
+    description: Dispatched workflow run ID
+    value: ${{ steps.dispatch.outputs.runId }}
+runs:
+  using: composite
+  steps:
+    - id: dispatch
+      uses: benc-uk/workflow-dispatch@d004979be141727c7a17c28f603e2facc40d0855 # v1.3.3
+      with:
+        repo: ${{ inputs.repo }}
+        workflow: ${{ inputs.workflow }}
+        token: ${{ inputs.token }}
+        inputs: ${{ inputs.inputs }}
+        ref: main
+        wait-for-completion: false
+    - name: Wait for account workflow
+      shell: bash
+      env:
+        ACCOUNT_REPO: ${{ inputs.repo }}
+        ACCOUNT_RUN_ID: ${{ steps.dispatch.outputs.runId }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: python3 "$GITHUB_ACTION_PATH/wait.py"

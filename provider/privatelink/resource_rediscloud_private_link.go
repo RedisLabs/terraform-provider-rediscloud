@@ -9,6 +9,7 @@ import (
 
 	"github.com/RedisLabs/rediscloud-go-api/redis"
 	pl "github.com/RedisLabs/rediscloud-go-api/service/privatelink"
+	"github.com/RedisLabs/rediscloud-go-api/service/subscriptions"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
@@ -31,6 +32,7 @@ func ResourceRedisCloudPrivateLink() *schema.Resource {
 
 		Timeouts: &schema.ResourceTimeout{
 			Create: schema.DefaultTimeout(30 * time.Minute),
+			Update: schema.DefaultTimeout(30 * time.Minute),
 			Read:   schema.DefaultTimeout(10 * time.Minute),
 			Delete: schema.DefaultTimeout(10 * time.Minute),
 		},
@@ -145,6 +147,9 @@ func ResourceRedisCloudPrivateLink() *schema.Resource {
 }
 
 func resourceRedisCloudPrivateLinkCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+	ctx, cancel := context.WithTimeout(ctx, d.Timeout(schema.TimeoutCreate))
+	defer cancel()
+
 	api := meta.(*client.ApiClient)
 
 	subId, err := strconv.Atoi(d.Get("subscription_id").(string))
@@ -185,14 +190,23 @@ func resourceRedisCloudPrivateLinkCreate(ctx context.Context, d *schema.Resource
 		return diag.FromErr(err)
 	}
 
-	// TODO: figure out if this is necessary and remove/uncomment
-	//err = waitForAllPrincipalsToBeAssociated(ctx, api, subId, principals)
-	//if err != nil {
-	//	return diag.FromErr(err)
-	//}
-
 	err = utils.WaitForSubscriptionToBeActive(ctx, subId, api, d.Timeout(schema.TimeoutCreate))
 	if err != nil {
+		return diag.FromErr(err)
+	}
+
+	// Task completion does not guarantee that the requested principals exist.
+	// Verify the full set before refreshing state so missing principals cannot be
+	// reported as a successful create.
+	if err := utils.WaitForPrivateLinkPrincipals(
+		ctx,
+		subId,
+		api,
+		principals,
+		d.Timeout(schema.TimeoutCreate),
+		subscriptions.SubscriptionDeploymentTypeSingleRegion,
+		0,
+	); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -262,6 +276,9 @@ func resourceRedisCloudPrivateLinkRead(ctx context.Context, d *schema.ResourceDa
 }
 
 func resourceRedisCloudPrivateLinkUpdate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+	ctx, cancel := context.WithTimeout(ctx, d.Timeout(schema.TimeoutUpdate))
+	defer cancel()
+
 	var diags diag.Diagnostics
 	api := meta.(*client.ApiClient)
 
@@ -304,12 +321,30 @@ func resourceRedisCloudPrivateLinkUpdate(ctx context.Context, d *schema.Resource
 			return diag.FromErr(err)
 		}
 
+		// This resource manages the complete principal set. Wait for additions and
+		// deletions to become visible before refreshing state so an incomplete
+		// change cannot be reported as a successful update.
+		if err := utils.WaitForPrivateLinkPrincipals(
+			ctx,
+			subId,
+			api,
+			tfPrincipals,
+			d.Timeout(schema.TimeoutUpdate),
+			subscriptions.SubscriptionDeploymentTypeSingleRegion,
+			0,
+		); err != nil {
+			return diag.FromErr(err)
+		}
+
 	}
 
 	return resourceRedisCloudPrivateLinkRead(ctx, d, meta)
 }
 
 func resourceRedisCloudPrivateLinkDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+	ctx, cancel := context.WithTimeout(ctx, d.Timeout(schema.TimeoutDelete))
+	defer cancel()
+
 	var diags diag.Diagnostics
 	api := meta.(*client.ApiClient)
 
@@ -330,12 +365,24 @@ func resourceRedisCloudPrivateLinkDelete(ctx context.Context, d *schema.Resource
 		return diag.FromErr(err)
 	}
 
-	d.SetId("")
-
 	err = utils.WaitForSubscriptionToBeActive(ctx, subId, api, d.Timeout(schema.TimeoutDelete))
 	if err != nil {
 		return diag.FromErr(err)
 	}
+
+	// A completed task does not prove the link is gone. Retain the ID for a
+	// subsequent destroy attempt until an API read confirms absence.
+	if err := utils.WaitForPrivateLinkToBeDeleted(
+		ctx,
+		subId,
+		api,
+		d.Timeout(schema.TimeoutDelete),
+		subscriptions.SubscriptionDeploymentTypeSingleRegion,
+		0,
+	); err != nil {
+		return diag.FromErr(err)
+	}
+	d.SetId("")
 
 	return diags
 }

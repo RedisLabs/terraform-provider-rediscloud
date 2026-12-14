@@ -145,6 +145,10 @@ func dataSourceActiveActivePrivateLinkRead(ctx context.Context, d *schema.Resour
 	privateLinkId := makeActiveActivePrivateLinkId(subId, regionId)
 	d.SetId(privateLinkId)
 
+	if err := d.Set("principals", FlattenPrincipals(privateLink.Principals)); err != nil {
+		return diag.FromErr(err)
+	}
+
 	if err := d.Set("resource_configuration_id", privateLink.ResourceConfigurationId); err != nil {
 		return diag.FromErr(err)
 	}
@@ -157,13 +161,6 @@ func dataSourceActiveActivePrivateLinkRead(ctx context.Context, d *schema.Resour
 	if err := d.Set("share_name", privateLink.ShareName); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set("subscription_id", privateLink.SubscriptionId); err != nil {
-		return diag.FromErr(err)
-	}
-	if err := d.Set("region_id", privateLink.RegionId); err != nil {
-		return diag.FromErr(err)
-	}
-
 	if err := d.Set("connections", FlattenConnections(privateLink.Connections)); err != nil {
 		return diag.FromErr(err)
 	}

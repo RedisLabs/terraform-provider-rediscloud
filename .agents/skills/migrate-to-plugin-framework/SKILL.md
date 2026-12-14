@@ -3,7 +3,7 @@ name: migrate-to-plugin-framework
 description: >-
   Migrate Redis Cloud Terraform provider data sources and resources from
   terraform-plugin-sdk/v2 to terraform-plugin-framework while preserving the
-  protocol-v5 schema and existing behaviour. Use for SDKv2-to-Framework
+  public schema and existing behaviour. Use for SDKv2-to-Framework
   migrations, new Framework resources or data sources, mux registration,
   Framework schemas and models, CRUD or state conversion, API-to-Framework
   mapping helpers including legacy flatten helpers, provider custom types,
@@ -14,8 +14,9 @@ description: >-
 # Migrate to the Plugin Framework
 
 Treat a migration as a compatibility change. Move ownership from the SDKv2
-provider to the Framework provider without changing the public Terraform shape
-or the values users already have in state.
+provider to the Framework provider while preserving the public Terraform shape
+and existing behavior, except for the documented
+[migration exceptions](#migration-exceptions).
 
 Read `AGENTS.md` first for repository commands, branch policy, service ownership,
 and manual-provider setup.
@@ -33,27 +34,60 @@ and manual-provider setup.
    configure on its resource.
 4. Verify that files expected from a parent migration branch are present. Base a
    stacked migration on that parent rather than recreating its helpers.
-5. Ask before deliberately changing observable behaviour. Fixing an apparent
-   SDKv2 bug is separate from faithfully migrating it, even when the proposed fix
-   is non-breaking.
+5. Apply the documented [migration exceptions](#migration-exceptions) that
+   match the implementation being migrated. Preserve existing behavior
+   everywhere else.
 
-## Preserve the protocol-v5 schema
+## Migration exceptions
 
-The provider mux speaks protocol v5. Translate SDKv2 collection shapes according
-to what they represent:
+The exceptions below intentionally change SDKv2 behavior during migration.
+Apply an exception only when its stated conditions hold. Ask before introducing
+any behavior change outside this list.
 
-- Convert `TypeList` or `TypeSet` with `Elem: &schema.Resource{}` to
-  `schema.ListNestedBlock` or `schema.SetNestedBlock`.
-- Do not use Framework nested attributes for those object collections. Nested
-  attributes require protocol v6 and can panic when served through this mux.
+Each exception must explain when it applies, the required behavior change, and
+why the change is intentional. For every applied exception, document the
+previous behavior, new behavior, user impact, and reason in the PR description
+and changelog, and add regression coverage.
+
+1. **Retain missing managed resources in state.** When an SDKv2 implementation
+   clears the ID because a managed resource is missing during Read, retain the
+   existing state and return an error after any required retries. This applies
+   the [managed-resource Read policy](../../../AGENTS.md#provider-engineering-caveats)
+   because resources recorded in state are expected to remain under Terraform's
+   exclusive management. Refresh and plan now fail instead of accepting the
+   disappearance and allowing Terraform to plan recreation. Retry absence first
+   where backend reads may be eventually consistent.
+
+## Preserve the SDKv2 schema shape
+
+The provider mux speaks protocol v6, so the Framework can serve nested attributes,
+but a migration must not change the public shape of a field. Translate SDKv2
+collection shapes according to whether each field is computed-only or configurable:
+
+- Convert computed-only `TypeList` or `TypeSet` with
+  `Elem: &schema.Resource{}` to `schema.ListAttribute` or `schema.SetAttribute`
+  with `Computed: true` and an object `ElementType`. Computed-only means
+  `Computed: true` with neither `Required` nor `Optional` set.
+- Convert configurable object blocks to `schema.ListNestedBlock` or
+  `schema.SetNestedBlock`. Optional-and-Computed collections are configurable.
+- Do not use `schema.ListNestedAttribute` or `schema.SetNestedAttribute` for a
+  migrated field. A nested attribute changes the field's configuration syntax and
+  exported schema. Use plain list and set attributes with object elements. A new
+  resource with no SDKv2 predecessor may use nested attributes.
 - Convert primitive lists and sets to `schema.ListAttribute` and
   `schema.SetAttribute` with an `ElementType`.
 - Convert primitive maps to `schema.MapAttribute`.
 
+SDKv2 exposes computed-only object collections as attributes by default. A block
+declaration makes a deferred data-source read plan these collections as empty
+instead of unknown. List indexing can then fail, and `length(...)` can incorrectly
+return zero. Follow the
+[computed-block migration guidance](https://developer.hashicorp.com/terraform/plugin/framework/migrating/attributes-blocks/blocks-computed).
+
 Preserve the public block and attribute names, nesting, collection kind, and
-configuration semantics exactly. Similar subscription types do not necessarily
-give a field the same Required, Optional, or Computed flags, so verify each
-schema independently.
+configuration semantics exactly. Check the exported SDKv2 schema when `ConfigMode`
+is set explicitly. Similar subscription types do not necessarily give a field
+the same Required, Optional, or Computed flags, so verify each schema independently.
 
 Keep descriptions meaningful in code you touch. Update generated or published
 documentation only when the schema or its wording actually changes.
@@ -136,8 +170,11 @@ helpers touched by the migration rather than sweeping unrelated legacy code.
 
 ## Choose a strategy for nested collections
 
-Make the decision from every resource and data source that uses the shape, not
-only from the schema currently being migrated.
+Choose ordinary Framework values or reusable custom types by inspecting every
+resource and data source that uses the shape. Choose attribute versus block
+separately for each field using the schema-shape rules above. A shared custom type
+may back a computed attribute in a data source and a configurable block in a
+resource.
 
 Share a custom type only when those consumers expose the same Terraform element
 shape. Related blocks with different nested fields require different Framework
@@ -146,7 +183,8 @@ computed-only variant as a computed shape instead.
 
 ### Configurable shapes
 
-Create a reusable Framework custom collection type when the nested shape is user configurable somewhere. Required, Optional, or Optional-and-Computed blocks fall
+Create a reusable Framework custom collection type when the nested shape is user
+configurable somewhere. Required, Optional, or Optional-and-Computed blocks fall
 into this category. Maintenance windows are the representative subscription
 shape: a data source reads them as computed data, while subscription resources
 accept them as configuration.
@@ -169,8 +207,10 @@ Use a custom list type when callers need the whole list as a domain value:
 2. Implement the Framework conversion, equality, and type methods required by
    `basetypes.ListTypable` and `basetypes.ListValuable`. Add compile-time
    interface assertions.
-3. Attach the type to `schema.ListNestedBlock.CustomType` and use `XListValue` in
-   the containing `tfsdk` model.
+3. Set `CustomType` on the field's `schema.ListAttribute` or
+   `schema.ListNestedBlock`, and use `XListValue` in the containing `tfsdk` model.
+   For a computed attribute, also set `Computed: true` and take `ElementType` from
+   the custom list type's `ElementType()`.
 4. Represent element data with `tfsdk`-tagged model structs. Construct the
    collection from those models as described in the shared rules below.
 5. Add `AsModels(ctx) ([]XModel, diag.Diagnostics)` to the list value and decode
@@ -196,8 +236,9 @@ custom type adds no useful configuration or CRUD boundary.
 Still give the element a `tfsdk`-tagged model such as `PricingModel`. Derive the
 element attribute map with `customtypes.AttrTypesOf(PricingModel{})`. This keeps
 the model as the source of attribute names and types so mapping code does not
-repeat hardcoded string keys. Store the result in a normal `types.List` or
-`types.Set` model field.
+repeat hardcoded string keys. Wrap the map in `types.ObjectType` and reuse that
+object type as the computed attribute's `ElementType` and in the API mapper.
+Store the value in a normal `types.List` or `types.Set` model field.
 
 `AttrTypesOf` expects model fields that implement `attr.Value`. A zero
 `types.String`, `types.Int64`, or similar scalar can report its type directly. A
@@ -249,22 +290,32 @@ that all three operations can call.
 
 Apply these resource rules:
 
-- Treat NotFound during `Read` as a missing resource and remove it from state.
+- For a missing managed resource during `Read`, follow the corresponding entry
+  in [Migration exceptions](#migration-exceptions).
 - Continue to propagate NotFound from `Delete` unless the existing resource
   deliberately does otherwise. These resources assume Terraform owns their
   lifecycle.
 - Continue using `terraform-plugin-sdk/v2/helper/retry` for state polling. There
   is no need to replace a working `retry.StateChangeConf` merely because the
   resource itself uses the Framework.
-- If creation or update produces a remote object and a later readiness wait
-  fails, write its identifier and last observed status to state before returning
-  the error. Otherwise Terraform loses ownership of an object it created.
+- After a remote Create returns an ID, persist valid response state containing
+  that ID and the values already known before starting a readiness wait or final
+  refresh. Assigning an ID to a Go model does not save Framework response state.
+  A later readiness, refresh, or model-conversion error must return diagnostics
+  while retaining ownership of the created object. Preserve the identifier and
+  last observed values when an Update fails after changing a remote object too.
+  Add fake-API tests for failures during readiness polling and the final refresh
+  that assert both the expected diagnostic and the retained resource ID.
 
 For imports, implement `ResourceWithImportState` and verify any configuration-only
 secret fields through the same ignore behaviour used by the existing acceptance
 test.
 
 ## Update tests with the migration
+
+When writing fake-API-backed resource or data-source unit tests, also read
+[write-terraform-unit-tests](../write-terraform-unit-tests/SKILL.md). Apply it to
+direct handler tests and `resource.UnitTest` cases.
 
 Add table-driven unit tests for pure filters, mapping helpers, sort keys, custom
 types, and model conversions. Keep those tests independent of Terraform and live
@@ -279,21 +330,38 @@ because an uninitialised collection cannot report its element type. The complete
 comparison must cover every schema name, every `tfsdk` tag, and their scalar and
 collection types without requiring a live API.
 
-For every custom nested collection, also compare the custom type's
-`ElementType()` with the corresponding schema `NestedObject.Type()`, and repeat
-that check recursively for nested custom collections. A block's `Type()` returns
-its configured `CustomType` directly, so the complete top-level comparison does
-not independently verify the manually declared nested object shape.
+For every custom nested block, also compare the custom type's `ElementType()`
+with the corresponding schema `NestedObject.Type()`, and repeat that check
+recursively for nested custom blocks. A block's `Type()` returns its configured
+`CustomType` directly, so the complete top-level comparison does not independently
+verify the manually declared nested object shape.
+
+Also assert that computed-only object collections appear in `Schema.Attributes`
+and configurable blocks appear in `Schema.Blocks`. Matching model value types
+cannot distinguish those schema declarations.
+
+For migrated data sources with computed object collections, add a plan-only
+`resource.UnitTest` that defers the read to apply. For example, make a lookup input
+unknown using `terraform_data`. Assert that collection lengths and references to
+nested values remain unknown; include indexing for list collections. Use dummy
+API credentials if configuration requires them, and keep the read deferred so the
+test makes no API calls.
 
 Acceptance tests use `terraform-plugin-testing` and run against a real account
 only with `TF_ACC=1`. Keep these common pieces unless the existing test requires
 more:
 
-- `testhelpers.ProtoV5ProviderFactories()` for provider factories.
+- `testhelpers.ProtoV6ProviderFactories()` for provider factories.
 - `client.GetTestClient()` for destroy checks and sweepers.
 - `utils.RandomWithPrefix()` or the package equivalent for test names.
 - `envchecks.ComposePreChecks` with `envchecks.RedisCloudCheck` and every
   additional provider or environment check the scenario needs.
+
+End each migrated resource's acceptance test with an explicit deletion step.
+Use a configuration that removes the managed resource while retaining any parent
+resources, then assert absence through the resource's API in the step's `Check`
+function. Keep the parents until that check passes so their cleanup cannot hide
+a failed child deletion.
 
 Drive HCL through `config.StaticFile` or `config.StaticDirectory`. Put the HCL in
 `testdata/*.tf` and declare variables there. Pass values with
@@ -334,8 +402,9 @@ Run checks in increasing order of cost:
 2. Run unit tests for the migrated package and every shared helper or custom-type
    package changed by the migration.
 3. Run `go build ./...`, `go vet ./...`, and `golangci-lint fmt --diff`.
-4. Compare the resulting protocol-v5 schema with the SDKv2 schema, especially
-   nested block kinds and Required, Optional, and Computed flags.
+4. Compare the resulting provider schema with the SDKv2 schema, especially
+   attribute versus block declarations, list versus set kinds, and Required,
+   Optional, and Computed flags.
 5. Run the relevant acceptance tests when credentials and a live test account
    are available. Report missing credentials as a skipped verification rather
    than treating them as a passing test.

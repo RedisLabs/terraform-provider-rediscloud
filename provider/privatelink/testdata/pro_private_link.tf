@@ -86,6 +86,8 @@ resource "rediscloud_private_link" "pro_private_link" {
 
 data "rediscloud_private_link" "pro_private_link" {
   subscription_id = rediscloud_private_link.pro_private_link.subscription_id
+
+  depends_on = [rediscloud_private_link.pro_private_link]
 }
 
 # data "rediscloud_private_link_endpoint_script" "endpoint_script" {

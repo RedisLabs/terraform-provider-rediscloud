@@ -32,13 +32,13 @@ resource "rediscloud_active_active_subscription" "aa_subscription" {
     memory_limit_in_gb = 1
     quantity           = 1
     region {
-      region                      = "eu-west-1"
+      region                      = "eu-west-3"
       networking_deployment_cidr  = "192.168.0.0/24"
       write_operations_per_second = 1000
       read_operations_per_second  = 1000
     }
     region {
-      region                      = "eu-west-2"
+      region                      = "eu-central-1"
       networking_deployment_cidr  = "10.0.1.0/24"
       write_operations_per_second = 1000
       read_operations_per_second  = 1000

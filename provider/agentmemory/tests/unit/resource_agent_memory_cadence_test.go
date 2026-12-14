@@ -50,7 +50,7 @@ resource "rediscloud_agent_memory" "example" {
 }
 `, tc.expression)
 			resource.UnitTest(t, resource.TestCase{
-				ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+				ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 				Steps: []resource.TestStep{
 					{Config: config, PlanOnly: true, ExpectNonEmptyPlan: true},
 					{Config: config, ExpectError: regexp.MustCompile(`(?s)Failed to create Agent Memory service.*Cadence rejected by\s+the API`)},

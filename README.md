@@ -150,6 +150,11 @@ Acceptance tests run in CI based on the PR's target branch:
 
 These provider test workflows no longer run on pushes. The broader suite can also be run manually using `workflow_dispatch`.
 
+Callers of `.github/workflows/testacc.yml` can set `with.env` to select the GitHub
+Environment in the private account-provisioning repository. It defaults to
+`staging`, and the same value is forwarded to account creation and deletion.
+The public test job continues using `integration-tests` for its own secrets.
+
 Functionality that requires additional setup or environment variables can be executed using the following flags.
 
 | Flag        | Description                                       |
@@ -175,4 +180,9 @@ Then commit the changes to `go.mod` and `go.sum`.
 Releasing the Provider
 ----------------------
 
-Releases are automated. See [RELEASE_PROCESS.md](./RELEASE_PROCESS.md) for the full process.
+Releases are automated. See [RELEASE_PROCESS.md](./RELEASE_PROCESS.md) for the full process. Crossplane and Pulumi follow that release on the next morning: [docs/design/downstream-provider-releases.md](docs/design/downstream-provider-releases.md).
+
+Glossary
+--------
+
+Repository terms are in [GLOSSARY.md](./GLOSSARY.md).

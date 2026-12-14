@@ -124,7 +124,7 @@ func TestAgentMemoryCustomPromptLimitsByAPI(t *testing.T) {
 			}
 			longPrompt := strings.Repeat("é", 10001)
 			longerPrompt := strings.Repeat("界", 20000)
-			resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{
 				{
 					ConfigFile:      config.StaticFile(fixture),
 					ConfigVariables: config.Variables{"prompt": config.StringVariable(longPrompt)},
@@ -190,7 +190,7 @@ func TestAgentMemoryCustomPromptCreateRejectedByAPI(t *testing.T) {
 	}))
 	defer server.Close()
 	config := testProviderConfig(t, server.URL) + customPromptConfig(fmt.Sprintf("%q", strings.Repeat("x", 10001)), "")
-	resource.UnitTest(t, resource.TestCase{ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(), Steps: []resource.TestStep{{Config: config, ExpectError: regexp.MustCompile("Failed to create Agent Memory service")}}})
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(), Steps: []resource.TestStep{{Config: config, ExpectError: regexp.MustCompile("Failed to create Agent Memory service")}}})
 	mu.Lock()
 	defer mu.Unlock()
 	assert.Equal(t, 1, calls, "rejected create must not produce a tracked store or delete call")
@@ -228,7 +228,7 @@ func TestAgentMemoryCustomPromptResolvedEmptyRejectedByAPI(t *testing.T) {
 	dependency := `resource "terraform_data" "flag" { input=true }`
 	config := prefix + customPromptConfig(`terraform_data.flag.output ? "" : "Extract preferences"`, dependency)
 	resource.UnitTest(t, resource.TestCase{
-		ProtoV5ProviderFactories: testhelpers.ProtoV5ProviderFactories(),
+		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{Config: config, PlanOnly: true, ExpectNonEmptyPlan: true},
 			{Config: config, ExpectError: regexp.MustCompile(`empty\s+prompt\s+rejected\s+by\s+API`)},
