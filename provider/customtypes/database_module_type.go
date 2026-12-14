@@ -8,6 +8,7 @@ import (
 	"github.com/RedisLabs/rediscloud-go-api/service/databases"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/attr/xattr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
@@ -15,8 +16,9 @@ import (
 )
 
 var (
-	_ basetypes.SetTypable  = DatabaseModuleSetType{}
-	_ basetypes.SetValuable = DatabaseModuleSetValue{}
+	_ xattr.ValidateableAttribute = DatabaseModuleSetValue{}
+	_ basetypes.SetTypable        = DatabaseModuleSetType{}
+	_ basetypes.SetValuable       = DatabaseModuleSetValue{}
 )
 
 // DatabaseModuleModel describes a database module.
@@ -76,11 +78,32 @@ func (v DatabaseModuleSetValue) ToTerraformValue(ctx context.Context) (tftypes.V
 	return v.SetValue.ToTerraformValue(ctx)
 }
 
+// The SDK-compatible set attribute cannot mark individual object fields as required.
+func (v DatabaseModuleSetValue) ValidateAttribute(_ context.Context, req xattr.ValidateAttributeRequest, resp *xattr.ValidateAttributeResponse) {
+	for _, module := range v.Elements() {
+		if module.IsUnknown() {
+			continue
+		}
+		if !module.IsNull() {
+			name := module.(types.Object).Attributes()["name"].(types.String)
+			if name.IsUnknown() || name.ValueString() != "" {
+				continue
+			}
+		}
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid module", "Each module must set name.")
+		return
+	}
+}
+
 // AsModels decodes a known module set. Callers check null and unknown first.
 func (v DatabaseModuleSetValue) AsModels(ctx context.Context) ([]DatabaseModuleModel, diag.Diagnostics) {
 	var models []DatabaseModuleModel
 	diags := v.ElementsAs(ctx, &models, false)
 	return models, diags
+}
+
+func DatabaseModuleSetNull() DatabaseModuleSetValue {
+	return DatabaseModuleSetValue{SetValue: types.SetNull(moduleElementType)}
 }
 
 // NewDatabaseModuleSet converts module models to a Terraform set.

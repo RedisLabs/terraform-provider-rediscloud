@@ -38,11 +38,14 @@ func TestAccResourceRedisCloudProDatabase_Redis8(t *testing.T) {
 		CheckDestroy:             testhelpers.CheckProSubscriptionDestroy,
 		Steps: []resource.TestStep{
 			{
+				ConfigFile: config.StaticFile("./pro/testdata/pro_database_redis_8.tf"),
 				ConfigVariables: config.Variables{
-					"team":  config.StringVariable(resourceTags.Team),
-					"owner": config.StringVariable(resourceTags.Owner),
+					"team":              config.StringVariable(resourceTags.Team),
+					"owner":             config.StringVariable(resourceTags.Owner),
+					"cloud_account":     config.StringVariable(cloudAccountName),
+					"subscription_name": config.StringVariable(name),
+					"database_password": config.StringVariable(password),
 				},
-				Config: getRedis8DatabaseConfig(t, cloudAccountName, name, password),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "name", "example"),
 					resource.TestCheckResourceAttr(resourceName, "protocol", "redis"),
@@ -268,7 +271,7 @@ func TestAccResourceRedisCloudProDatabase_Redis8_RamAndFlash_CRUDI(t *testing.T)
 
 }
 
-// Checks that users can upgrade from 7.2 to 8.0
+// Checks that users can upgrade from 7.4 to 8.2
 func TestAccResourceRedisCloudProDatabase_Redis8_Upgrade(t *testing.T) {
 	resourceTags, resourceTagsCheck := envchecks.BYOCResourceTagsValueAndCheck()
 
@@ -285,13 +288,16 @@ func TestAccResourceRedisCloudProDatabase_Redis8_Upgrade(t *testing.T) {
 		ProtoV6ProviderFactories: testhelpers.ProtoV6ProviderFactories(),
 		CheckDestroy:             testhelpers.CheckProSubscriptionDestroy,
 		Steps: []resource.TestStep{
-			// Test database and replica database creation with Redis 7.2
+			// Create the database on Redis 7.4
 			{
+				ConfigFile: config.StaticFile("./pro/testdata/pro_database_redis_7.tf"),
 				ConfigVariables: config.Variables{
-					"team":  config.StringVariable(resourceTags.Team),
-					"owner": config.StringVariable(resourceTags.Owner),
+					"team":              config.StringVariable(resourceTags.Team),
+					"owner":             config.StringVariable(resourceTags.Owner),
+					"cloud_account":     config.StringVariable(cloudAccountName),
+					"subscription_name": config.StringVariable(name),
+					"database_password": config.StringVariable(password),
 				},
-				Config: getRedis7DatabaseConfig(t, cloudAccountName, name, password),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "name", "example"),
 					resource.TestCheckResourceAttr(resourceName, "protocol", "redis"),
@@ -349,16 +355,34 @@ func TestAccResourceRedisCloudProDatabase_Redis8_Upgrade(t *testing.T) {
 					},
 				),
 			},
-			// Test database is updated successfully to Redis 8.0
+			// Upgrade the database to Redis 8.2
 			{
+				ConfigFile: config.StaticFile("./pro/testdata/pro_database_redis_8.tf"),
 				ConfigVariables: config.Variables{
-					"team":  config.StringVariable(resourceTags.Team),
-					"owner": config.StringVariable(resourceTags.Owner),
+					"team":              config.StringVariable(resourceTags.Team),
+					"owner":             config.StringVariable(resourceTags.Owner),
+					"cloud_account":     config.StringVariable(cloudAccountName),
+					"subscription_name": config.StringVariable(name),
+					"database_password": config.StringVariable(password),
 				},
-				Config: getRedis8DatabaseConfig(t, cloudAccountName, name, password),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "redis_version", "8.2"),
 				),
+			},
+			{
+				ConfigFile: config.StaticFile("./pro/testdata/pro_database_delete.tf"),
+				ConfigVariables: config.Variables{
+					"team":              config.StringVariable(resourceTags.Team),
+					"owner":             config.StringVariable(resourceTags.Owner),
+					"cloud_account":     config.StringVariable(cloudAccountName),
+					"subscription_name": config.StringVariable(name),
+				},
+				Check: resource.TestCheckResourceAttrWith(subscriptionResourceName, "id", func(id string) error {
+					if id != strconv.Itoa(subId) {
+						return fmt.Errorf("expected original subscription %d, got %s", subId, id)
+					}
+					return utils.CheckNoDatabasesForSubscription(t.Context(), subId)
+				}),
 			},
 		},
 	})
@@ -389,16 +413,6 @@ func TestAccResourceRedisCloudProDatabase_Redis8_ModulesBlocked(t *testing.T) {
 			},
 		},
 	})
-}
-
-func getRedis7DatabaseConfig(t *testing.T, cloudAccountName, subscriptionName, password string) string {
-	content := utils.GetTestConfig(t, "./pro/testdata/pro_database_redis_7.tf")
-	return fmt.Sprintf(content, cloudAccountName, subscriptionName, password)
-}
-
-func getRedis8DatabaseConfig(t *testing.T, cloudAccountName, subscriptionName, password string) string {
-	content := utils.GetTestConfig(t, "./pro/testdata/pro_database_redis_8.tf")
-	return fmt.Sprintf(content, cloudAccountName, subscriptionName, password)
 }
 
 func getRedis8WithModulesConfig(t *testing.T, cloudAccountName, subscriptionName, password string) string {

@@ -179,7 +179,9 @@ func FlattenRegexRules(rules []*databases.RegexRule) []string {
 func flattenRegexRules(rules []*databases.RegexRule, keepIfDefaultRules bool) []string {
 	ret := make([]string, len(rules))
 	for _, rule := range rules {
-		ret[rule.Ordinal] = rule.Pattern
+		if rule != nil && rule.Ordinal >= 0 && rule.Ordinal < len(ret) {
+			ret[rule.Ordinal] = rule.Pattern
+		}
 	}
 
 	// The API can return the built-in pair for an empty Terraform policy.

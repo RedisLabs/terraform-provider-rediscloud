@@ -27,6 +27,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/client"
+	"github.com/RedisLabs/terraform-provider-rediscloud/provider/customvalidators"
+	"github.com/RedisLabs/terraform-provider-rediscloud/provider/utils"
 )
 
 var (
@@ -165,7 +167,7 @@ func (r *activeActiveDatabaseResource) Schema(ctx context.Context, _ resource.Sc
 				Description: "Defines the hour automatic backups are made - only applicable when interval is `every-12-hours` or `every-24-hours`",
 				Optional:    true,
 				Validators: []validator.String{
-					TimeValidator(),
+					customvalidators.Time{},
 				},
 				PlanModifiers: []planmodifier.String{
 					EmptyStringToNull(),
@@ -665,7 +667,7 @@ func (r *activeActiveDatabaseResource) ModifyPlan(ctx context.Context, req resou
 // ImportState imports an existing resource.
 func (r *activeActiveDatabaseResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	// Parse the import ID (expected format: subscription_id/db_id)
-	subId, dbId, err := parseResourceId(req.ID)
+	subId, dbId, err := utils.ParseResourceId(req.ID)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Invalid import ID",

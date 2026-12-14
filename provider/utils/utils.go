@@ -2,6 +2,8 @@ package utils
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/RedisLabs/rediscloud-go-api/redis"
@@ -31,6 +33,23 @@ func InterfaceToStringSlice(list []interface{}) []*string {
 		}
 	}
 	return ret
+}
+
+// ParseResourceId parses a resource ID in the format "subId/dbId" and returns the components.
+func ParseResourceId(id string) (subId int, dbId int, err error) {
+	parts := strings.Split(id, "/")
+	if len(parts) != 2 {
+		return 0, 0, fmt.Errorf("invalid resource ID format: %s, expected subscription_id/db_id", id)
+	}
+	subId, err = strconv.Atoi(parts[0])
+	if err != nil {
+		return 0, 0, fmt.Errorf("invalid subscription_id in resource ID: %s", parts[0])
+	}
+	dbId, err = strconv.Atoi(parts[1])
+	if err != nil {
+		return 0, 0, fmt.Errorf("invalid db_id in resource ID: %s", parts[1])
+	}
+	return subId, dbId, nil
 }
 
 // IDs of any resources dependent on a subscription need to be divided by a slash. In this format: <sub id>/<resource id>.

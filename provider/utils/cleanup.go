@@ -33,7 +33,7 @@ func DeleteSubscriptionDatabases(ctx context.Context, subId int, api *client.Api
 		dbId := *dbList.Value().ID
 
 		log.Printf("[DEBUG] Waiting for database %d in subscription %d to be active before deletion", dbId, subId)
-		if err := WaitForDatabaseToBeActive(ctx, subId, dbId, api, timeout); err != nil {
+		if _, err := WaitForDatabaseToBeActive(ctx, subId, dbId, api, timeout, false); err != nil {
 			return diag.FromErr(fmt.Errorf("failed waiting for database %d to be active: %w", dbId, err))
 		}
 

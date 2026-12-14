@@ -212,6 +212,7 @@ func (p *redisCloudFrameworkProvider) Resources(_ context.Context) []func() reso
 		agentmemory.NewAgentMemoryResource,
 		agentmemory.NewAgentMemoryAPIKeyResource,
 		cloudaccount.NewCloudAccountResource,
+		pro.NewProDatabaseResource,
 	}, iris.Resources()...)
 }
 

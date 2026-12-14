@@ -11,8 +11,6 @@ import (
 
 	"github.com/RedisLabs/rediscloud-go-api/redis"
 	"github.com/RedisLabs/rediscloud-go-api/service/databases"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -102,7 +100,7 @@ func TestProDatabaseHashingPolicyTerraformCreate(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			fixture := newHashingPolicyAPI(test.backendDefault, "", nil, true)
 			resource.UnitTest(t, resource.TestCase{
-				ProviderFactories: hashingPolicyProviderFactories(t, fixture),
+				ProtoV6ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, fixture.fake), pro.NewProDatabaseResource),
 				Steps: []resource.TestStep{
 					{
 						Config: hashingPolicyTerraformConfig("example", test.policy),
@@ -197,11 +195,11 @@ func TestProDatabaseHashingPolicyTerraformUpdate(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			fixture := newHashingPolicyAPI("redis-oss-hashing", test.initialMode, test.initialRules, test.customHashingEnabled)
 			resource.UnitTest(t, resource.TestCase{
-				ProviderFactories: hashingPolicyProviderFactories(t, fixture),
+				ProtoV6ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, fixture.fake), pro.NewProDatabaseResource),
 				Steps: []resource.TestStep{
 					{
 						Config:             hashingPolicyTerraformConfig("example", ""),
-						ResourceName:       "rediscloud_subscription_database.example",
+						ResourceName:       "test_subscription_database.example",
 						ImportState:        true,
 						ImportStateId:      "123/456",
 						ImportStatePersist: true,
@@ -210,11 +208,11 @@ func TestProDatabaseHashingPolicyTerraformUpdate(t *testing.T) {
 						Config: hashingPolicyTerraformConfig("renamed", test.policy),
 						ConfigPlanChecks: resource.ConfigPlanChecks{
 							PreApply: []plancheck.PlanCheck{
-								plancheck.ExpectResourceAction("rediscloud_subscription_database.example", plancheck.ResourceActionUpdate),
+								plancheck.ExpectResourceAction("test_subscription_database.example", plancheck.ResourceActionUpdate),
 							},
 						},
 						Check: resource.ComposeAggregateTestCheckFunc(
-							resource.TestCheckResourceAttr("rediscloud_subscription_database.example", "id", "123/456"),
+							resource.TestCheckResourceAttr("test_subscription_database.example", "id", "123/456"),
 							checkHashingPolicyState(test.expectedState),
 						),
 					},
@@ -233,18 +231,18 @@ func TestProDatabaseHashingPolicyTerraformUpdate(t *testing.T) {
 func TestProDatabaseHashingPolicyTerraformIgnoreChanges(t *testing.T) {
 	fixture := newHashingPolicyAPI("redis-oss-hashing", "custom-regex-rules", []string{`^keep:(?<tag>.*)$`, `^before:(?<tag>.*)$`}, true)
 	resource.UnitTest(t, resource.TestCase{
-		ProviderFactories: hashingPolicyProviderFactories(t, fixture),
+		ProtoV6ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, fixture.fake), pro.NewProDatabaseResource),
 		Steps: []resource.TestStep{
 			{
 				Config:             hashingPolicyTerraformConfig("example", `["^keep:(?<tag>.*)$", "^before:(?<tag>.*)$"]`),
-				ResourceName:       "rediscloud_subscription_database.example",
+				ResourceName:       "test_subscription_database.example",
 				ImportState:        true,
 				ImportStateId:      "123/456",
 				ImportStatePersist: true,
 			},
 			{
 				Config: `
-resource "rediscloud_subscription_database" "example" {
+resource "test_subscription_database" "example" {
   subscription_id              = 123
   name                         = "example"
   dataset_size_in_gb           = 1
@@ -259,8 +257,8 @@ resource "rediscloud_subscription_database" "example" {
 `,
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("rediscloud_subscription_database.example", plancheck.ResourceActionUpdate),
-						plancheck.ExpectKnownValue("rediscloud_subscription_database.example", tfjsonpath.New("hashing_policy"), knownvalue.ListExact([]knownvalue.Check{
+						plancheck.ExpectResourceAction("test_subscription_database.example", plancheck.ResourceActionUpdate),
+						plancheck.ExpectKnownValue("test_subscription_database.example", tfjsonpath.New("hashing_policy"), knownvalue.ListExact([]knownvalue.Check{
 							knownvalue.StringExact(`^keep:(?<tag>.*)$`),
 							knownvalue.StringExact(`^after:(?<tag>.*)$`),
 						})),
@@ -281,25 +279,23 @@ resource "rediscloud_subscription_database" "example" {
 func TestProDatabaseHashingPolicyTerraformLegacyEmptyConfig(t *testing.T) {
 	fixture := newHashingPolicyAPI("redis-oss-hashing", "custom-regex-rules", []string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`}, true)
 	resource.UnitTest(t, resource.TestCase{
-		ProviderFactories: hashingPolicyProviderFactories(t, fixture),
+		ProtoV6ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, fixture.fake), pro.NewProDatabaseResource),
 		Steps: []resource.TestStep{
 			{
 				// A nonempty policy in state and [] in configuration do not establish a new request to reset the policy.
 				Config:             hashingPolicyTerraformConfig("example", "[]"),
-				ResourceName:       "rediscloud_subscription_database.example",
+				ResourceName:       "test_subscription_database.example",
 				ImportState:        true,
 				ImportStateId:      "123/456",
 				ImportStatePersist: true,
 			},
 			{
-				Config:             hashingPolicyTerraformConfig("example", "[]"),
-				ExpectNonEmptyPlan: true,
-				Check:              checkHashingPolicyState([]string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`}),
+				Config: hashingPolicyTerraformConfig("example", "[]"),
+				Check:  checkHashingPolicyState([]string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`}),
 			},
 			{
-				Config:             hashingPolicyTerraformConfig("renamed", "[]"),
-				ExpectNonEmptyPlan: true,
-				Check:              checkHashingPolicyState([]string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`}),
+				Config: hashingPolicyTerraformConfig("renamed", "[]"),
+				Check:  checkHashingPolicyState([]string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`}),
 			},
 		},
 	})
@@ -315,11 +311,11 @@ func TestProDatabaseHashingPolicyTerraformLegacyEmptyConfig(t *testing.T) {
 func TestProDatabaseHashingPolicyTerraformSavedRenamePlan(t *testing.T) {
 	fixture := newHashingPolicyAPI("redis-oss-hashing", "custom-regex-rules", []string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`}, true)
 	resource.UnitTest(t, resource.TestCase{
-		ProviderFactories: hashingPolicyProviderFactories(t, fixture),
+		ProtoV6ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, fixture.fake), pro.NewProDatabaseResource),
 		Steps: []resource.TestStep{
 			{
 				Config:             hashingPolicyTerraformConfig("example", ""),
-				ResourceName:       "rediscloud_subscription_database.example",
+				ResourceName:       "test_subscription_database.example",
 				ImportState:        true,
 				ImportStateId:      "123/456",
 				ImportStatePersist: true,
@@ -334,14 +330,14 @@ func TestProDatabaseHashingPolicyTerraformSavedRenamePlan(t *testing.T) {
 				Config: hashingPolicyTerraformConfig("renamed", ""),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("rediscloud_subscription_database.example", plancheck.ResourceActionUpdate),
+						plancheck.ExpectResourceAction("test_subscription_database.example", plancheck.ResourceActionUpdate),
 						hashingPolicyPlanCheckFunc(func(_ context.Context, req plancheck.CheckPlanRequest, _ *plancheck.CheckPlanResponse) {
 							require.Len(t, req.Plan.ResourceChanges, 1)
 							change := req.Plan.ResourceChanges[0].Change
 							before := change.Before.(map[string]any)
 							after := change.After.(map[string]any)
 							require.Equal(t, []any{`.*\{(?<tag>.*)\}.*`, `(?<tag>.*)`}, before["hashing_policy"])
-							require.Equal(t, before["hashing_policy"], after["hashing_policy"])
+							require.Equal(t, true, change.AfterUnknown.(map[string]any)["hashing_policy"])
 							require.Equal(t, "example", before["name"])
 							require.Equal(t, "renamed", after["name"])
 
@@ -354,7 +350,7 @@ func TestProDatabaseHashingPolicyTerraformSavedRenamePlan(t *testing.T) {
 					},
 				},
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("rediscloud_subscription_database.example", "name", "renamed"),
+					resource.TestCheckResourceAttr("test_subscription_database.example", "name", "renamed"),
 					checkHashingPolicyState([]string{`^user:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`}),
 				),
 			},
@@ -371,11 +367,11 @@ func TestProDatabaseHashingPolicyTerraformSavedRenamePlan(t *testing.T) {
 func TestProDatabaseHashingPolicyTerraformConfiguredPolicyReconcilesDrift(t *testing.T) {
 	fixture := newHashingPolicyAPI("redis-oss-hashing", "custom-regex-rules", []string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`}, true)
 	resource.UnitTest(t, resource.TestCase{
-		ProviderFactories: hashingPolicyProviderFactories(t, fixture),
+		ProtoV6ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, fixture.fake), pro.NewProDatabaseResource),
 		Steps: []resource.TestStep{
 			{
 				Config:             hashingPolicyTerraformConfig("example", `["^order:(?<tag>[0-9]+):.*$", "(?<tag>.*)"]`),
-				ResourceName:       "rediscloud_subscription_database.example",
+				ResourceName:       "test_subscription_database.example",
 				ImportState:        true,
 				ImportStateId:      "123/456",
 				ImportStatePersist: true,
@@ -389,7 +385,7 @@ func TestProDatabaseHashingPolicyTerraformConfiguredPolicyReconcilesDrift(t *tes
 				Config: hashingPolicyTerraformConfig("example", `["^order:(?<tag>[0-9]+):.*$", "(?<tag>.*)"]`),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("rediscloud_subscription_database.example", plancheck.ResourceActionUpdate),
+						plancheck.ExpectResourceAction("test_subscription_database.example", plancheck.ResourceActionUpdate),
 					},
 				},
 				Check: checkHashingPolicyState([]string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`}),
@@ -441,11 +437,11 @@ func TestProDatabaseHashingPolicyTerraformRejectedUpdate(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			fixture := newHashingPolicyAPI("redis-oss-hashing", test.initialMode, test.initialRules, test.customHashingEnabled)
 			resource.UnitTest(t, resource.TestCase{
-				ProviderFactories: hashingPolicyProviderFactories(t, fixture),
+				ProtoV6ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, fixture.fake), pro.NewProDatabaseResource),
 				Steps: []resource.TestStep{
 					{
 						Config:             hashingPolicyTerraformConfig("example", ""),
-						ResourceName:       "rediscloud_subscription_database.example",
+						ResourceName:       "test_subscription_database.example",
 						ImportState:        true,
 						ImportStateId:      "123/456",
 						ImportStatePersist: true,
@@ -454,7 +450,7 @@ func TestProDatabaseHashingPolicyTerraformRejectedUpdate(t *testing.T) {
 						Config: hashingPolicyTerraformConfig("renamed", test.policy),
 						ConfigPlanChecks: resource.ConfigPlanChecks{
 							PreApply: []plancheck.PlanCheck{
-								plancheck.ExpectResourceAction("rediscloud_subscription_database.example", plancheck.ResourceActionUpdate),
+								plancheck.ExpectResourceAction("test_subscription_database.example", plancheck.ResourceActionUpdate),
 							},
 						},
 						ExpectError: test.expectedError,
@@ -484,18 +480,18 @@ func TestProDatabaseHashingPolicyTerraformReplacement(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			fixture := newHashingPolicyAPI("redis-oss-hashing", "custom-regex-rules", []string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`}, true)
 			resource.UnitTest(t, resource.TestCase{
-				ProviderFactories: hashingPolicyProviderFactories(t, fixture),
+				ProtoV6ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, fixture.fake), pro.NewProDatabaseResource),
 				Steps: []resource.TestStep{
 					{
 						Config:             hashingPolicyTerraformConfig("example", ""),
-						ResourceName:       "rediscloud_subscription_database.example",
+						ResourceName:       "test_subscription_database.example",
 						ImportState:        true,
 						ImportStateId:      "123/456",
 						ImportStatePersist: true,
 					},
 					{
 						Config: fmt.Sprintf(`
-resource "rediscloud_subscription_database" "example" {
+resource "test_subscription_database" "example" {
   subscription_id              = 123
   name                         = "example"
   dataset_size_in_gb           = 1
@@ -507,11 +503,11 @@ resource "rediscloud_subscription_database" "example" {
 `, test.policyAttribute),
 						ConfigPlanChecks: resource.ConfigPlanChecks{
 							PreApply: []plancheck.PlanCheck{
-								plancheck.ExpectResourceAction("rediscloud_subscription_database.example", plancheck.ResourceActionDestroyBeforeCreate),
+								plancheck.ExpectResourceAction("test_subscription_database.example", plancheck.ResourceActionDestroyBeforeCreate),
 							},
 						},
 						Check: resource.ComposeAggregateTestCheckFunc(
-							resource.TestCheckResourceAttr("rediscloud_subscription_database.example", "port", "10001"),
+							resource.TestCheckResourceAttr("test_subscription_database.example", "port", "10001"),
 							checkHashingPolicyState([]string{}),
 						),
 					},
@@ -533,14 +529,14 @@ resource "rediscloud_subscription_database" "example" {
 func TestProDatabaseHashingPolicyTerraformLifecycle(t *testing.T) {
 	fixture := newHashingPolicyAPI("redis-oss-hashing", "", nil, true)
 	resource.UnitTest(t, resource.TestCase{
-		ProviderFactories: hashingPolicyProviderFactories(t, fixture),
+		ProtoV6ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, fixture.fake), pro.NewProDatabaseResource),
 		Steps: []resource.TestStep{
 			{
 				Config: hashingPolicyTerraformConfig("example", `["^order:(?<tag>[0-9]+):.*$", "(?<tag>.*)"]`),
 				Check:  checkHashingPolicyState([]string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`}),
 			},
 			{
-				ResourceName: "rediscloud_subscription_database.example",
+				ResourceName: "test_subscription_database.example",
 				ImportState:  true, ImportStateVerify: true,
 			},
 			{
@@ -575,7 +571,7 @@ func TestProDatabaseHashingPolicyTerraformLifecycle(t *testing.T) {
 				Config: hashingPolicyTerraformConfig("empty-defaults", "[]"), PlanOnly: true,
 			},
 			{
-				ResourceName: "rediscloud_subscription_database.example", ImportState: true, ImportStateVerify: true,
+				ResourceName: "test_subscription_database.example", ImportState: true, ImportStateVerify: true,
 			},
 		},
 	})
@@ -597,7 +593,7 @@ func TestProDatabaseHashingPolicyTerraformLifecycle(t *testing.T) {
 func TestProDatabaseHashingPolicyTerraformUnknownAtPlan(t *testing.T) {
 	fixture := newHashingPolicyAPI("redis-oss-hashing", "", nil, true)
 	resource.UnitTest(t, resource.TestCase{
-		ProviderFactories: hashingPolicyProviderFactories(t, fixture),
+		ProtoV6ProviderFactories: testhelpers.FrameworkProviderFactories(testhelpers.NewAPIClient(t, fixture.fake), pro.NewProDatabaseResource),
 		Steps: []resource.TestStep{
 			{
 				Config: `
@@ -605,7 +601,7 @@ resource "terraform_data" "rules" {
   input = ["^order:(?<tag>[0-9]+):.*$", "(?<tag>.*)"]
 }
 ` + hashingPolicyTerraformConfig("example", "terraform_data.rules.output"),
-				Check: resource.TestCheckResourceAttr("rediscloud_subscription_database.example", "hashing_policy.0", `^order:(?<tag>[0-9]+):.*$`),
+				Check: resource.TestCheckResourceAttr("test_subscription_database.example", "hashing_policy.0", `^order:(?<tag>[0-9]+):.*$`),
 			},
 		},
 	})
@@ -617,29 +613,13 @@ resource "terraform_data" "rules" {
 	})
 }
 
-// hashingPolicyProviderFactories connects the real SDK resource to an in-memory API for Terraform CLI tests.
-func hashingPolicyProviderFactories(t *testing.T, fixture *hashingPolicyAPI) map[string]func() (*schema.Provider, error) {
-	t.Helper()
-	return map[string]func() (*schema.Provider, error){
-		"rediscloud": func() (*schema.Provider, error) {
-			api := testhelpers.NewAPIClient(t, fixture.fake)
-			return &schema.Provider{
-				ResourcesMap: map[string]*schema.Resource{"rediscloud_subscription_database": pro.ResourceRedisCloudProDatabase()},
-				ConfigureContextFunc: func(context.Context, *schema.ResourceData) (interface{}, diag.Diagnostics) {
-					return api, nil
-				},
-			}, nil
-		},
-	}
-}
-
 func hashingPolicyTerraformConfig(name, policy string) string {
 	attribute := ""
 	if policy != "" {
 		attribute = "hashing_policy = " + policy
 	}
 	return fmt.Sprintf(`
-resource "rediscloud_subscription_database" "example" {
+resource "test_subscription_database" "example" {
   subscription_id              = 123
   name                         = %q
   dataset_size_in_gb           = 1
@@ -652,10 +632,10 @@ resource "rediscloud_subscription_database" "example" {
 
 func checkHashingPolicyState(rules []string) resource.TestCheckFunc {
 	checks := []resource.TestCheckFunc{
-		resource.TestCheckResourceAttr("rediscloud_subscription_database.example", "hashing_policy.#", strconv.Itoa(len(rules))),
+		resource.TestCheckResourceAttr("test_subscription_database.example", "hashing_policy.#", strconv.Itoa(len(rules))),
 	}
 	for i, rule := range rules {
-		checks = append(checks, resource.TestCheckResourceAttr("rediscloud_subscription_database.example", fmt.Sprintf("hashing_policy.%d", i), rule))
+		checks = append(checks, resource.TestCheckResourceAttr("test_subscription_database.example", fmt.Sprintf("hashing_policy.%d", i), rule))
 	}
 	return resource.ComposeAggregateTestCheckFunc(checks...)
 }

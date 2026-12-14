@@ -2,8 +2,14 @@
 
 ## 2.22.0 (Unreleased)
 
+### Fixed
+
+- `rediscloud_subscription_database` sends configured source CIDRs on creation, preserves private ranges on public subscriptions and reports changes to the observed allowlist. Check any newly visible drift before applying. Public access from `0.0.0.0/0` requires a public subscription.
+- Invalid database updates no longer start a Redis version upgrade before password and TLS validation. A database missing before DELETE no longer counts as a successful deletion. If it stays missing, verify its status and reconcile state before retrying.
+
 ### Changed
 
+- Migrated `rediscloud_subscription_database` to the Terraform Plugin Framework. Imports now require `subscription_id/db_id` because a single ID cannot identify both the subscription and the database. Refresh now retries a missing database and reports an error if it stays absent, so a temporary API omission cannot trigger recreation. If the database was deleted outside Terraform, reconcile its state explicitly. Destroy verifies deletion through the database API and keeps the ID in state if verification fails.
 - Migrated the `rediscloud_database` data source to the Terraform Plugin Framework and exposed its documented `enable_tls` attribute.
 
 ## 2.21.0 (unreleased)

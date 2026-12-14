@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"testing/synctest"
 	"time"
+
+	"github.com/RedisLabs/rediscloud-go-api/service/databases"
 
 	"github.com/RedisLabs/rediscloud-go-api/redis"
 	"github.com/RedisLabs/rediscloud-go-api/service/subscriptions"
@@ -16,6 +19,87 @@ import (
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/testhelpers"
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/utils"
 )
+
+func TestWaitForDatabaseToBeActive(t *testing.T) {
+	t.Run("returns the active response after temporary absence", func(t *testing.T) {
+		fake := testhelpers.NewFakeAPI()
+		reads := 0
+		fake.Handle("GET /subscriptions/10/databases/42", func(*http.Request) (any, error) {
+			reads++
+			switch reads {
+			case 1:
+				return nil, testhelpers.NotFound()
+			case 2:
+				return databases.Database{Status: redis.String(databases.StatusPending), Name: redis.String("stale")}, nil
+			default:
+				return databases.Database{Status: redis.String(databases.StatusActive), Name: redis.String("fresh")}, nil
+			}
+		})
+		db, err := utils.WaitForDatabaseToBeActive(t.Context(), 10, 42, testhelpers.NewAPIClient(t, fake), time.Second, true)
+		require.NoError(t, err)
+		require.Equal(t, "fresh", redis.StringValue(db.Name))
+	})
+	t.Run("inactive followed by typed not found", func(t *testing.T) {
+		fake := testhelpers.NewFakeAPI()
+		reads := 0
+		fake.Handle("GET /subscriptions/10/databases/42", func(*http.Request) (any, error) {
+			reads++
+			if reads == 1 {
+				return databases.Database{Status: redis.String(databases.StatusPending)}, nil
+			}
+			return nil, testhelpers.NotFound()
+		})
+		_, err := utils.WaitForDatabaseToBeActive(t.Context(), 10, 42, testhelpers.NewAPIClient(t, fake), time.Second, false)
+		var notFound *databases.NotFound
+		require.ErrorAs(t, err, &notFound)
+		require.ErrorContains(t, err, "last observed status pending")
+	})
+	t.Run("fatal error after transient not found", func(t *testing.T) {
+		fake := testhelpers.NewFakeAPI()
+		reads := 0
+		fake.Handle("GET /subscriptions/10/databases/42", func(*http.Request) (any, error) {
+			reads++
+			if reads == 1 {
+				return nil, testhelpers.NotFound()
+			}
+			return nil, testhelpers.StatusError{Code: http.StatusForbidden, Body: map[string]string{"description": "forbidden"}}
+		})
+		_, err := utils.WaitForDatabaseToBeActive(t.Context(), 10, 42, testhelpers.NewAPIClient(t, fake), time.Second, true)
+		var notFound *databases.NotFound
+		require.ErrorContains(t, err, "forbidden")
+		require.NotErrorAs(t, err, &notFound)
+	})
+	t.Run("deadline after typed not found", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			fake := testhelpers.NewFakeAPI()
+			fake.Handle("GET /subscriptions/10/databases/42", func(*http.Request) (any, error) {
+				return nil, testhelpers.NotFound()
+			})
+			ctx, cancel := context.WithTimeout(t.Context(), 5500*time.Microsecond)
+			defer cancel()
+			_, err := utils.WaitForDatabaseToBeActive(ctx, 10, 42, testhelpers.NewAPIClient(t, fake), time.Second, true)
+			var notFound *databases.NotFound
+			require.ErrorAs(t, err, &notFound)
+			require.ErrorIs(t, err, context.DeadlineExceeded)
+		})
+	})
+}
+
+func TestWaitForSubscriptionToBeActivePreservesStatus(t *testing.T) {
+	fake := testhelpers.NewFakeAPI()
+	reads := 0
+	fake.Handle("GET /subscriptions/10", func(*http.Request) (any, error) {
+		reads++
+		if reads == 1 {
+			return subscriptions.Subscription{Status: redis.String(subscriptions.SubscriptionStatusPending)}, nil
+		}
+		return nil, testhelpers.NotFound()
+	})
+	err := utils.WaitForSubscriptionToBeActive(t.Context(), 10, testhelpers.NewAPIClient(t, fake), time.Second)
+	var notFound *subscriptions.NotFound
+	require.ErrorAs(t, err, &notFound)
+	require.ErrorContains(t, err, "subscription 10 last observed status pending")
+}
 
 type transitGatewayWaitFixture struct {
 	fake                *testhelpers.FakeAPI

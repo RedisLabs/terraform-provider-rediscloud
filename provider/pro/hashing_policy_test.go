@@ -4,9 +4,9 @@ import (
 	"testing"
 
 	"github.com/RedisLabs/rediscloud-go-api/service/databases"
-	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stretchr/testify/require"
 )
 
@@ -44,58 +44,36 @@ func TestIsDefaultRegexRules(t *testing.T) {
 	}
 }
 
-func TestConfiguredHashingPolicy(t *testing.T) {
-	policyType := cty.List(cty.String)
-	configType := cty.Object(map[string]cty.Type{"hashing_policy": policyType})
-	res := &schema.Resource{Schema: map[string]*schema.Schema{
-		"hashing_policy": {
-			Type: schema.TypeList, Optional: true, Computed: true,
-			Elem: &schema.Schema{Type: schema.TypeString},
-		},
-	}}
-	testCases := []struct {
-		name               string
-		config             cty.Value
-		expectedRules      []string
-		expectedConfigured bool
+func TestPlannedHashingRules(t *testing.T) {
+	ctx := t.Context()
+	schema := databaseSchema(t)
+	custom, diags := types.ListValueFrom(ctx, types.StringType, []string{"one", "two"})
+	require.False(t, diags.HasError(), diags)
+	partial, diags := types.ListValue(types.StringType, []attr.Value{types.StringValue("one"), types.StringUnknown()})
+	require.False(t, diags.HasError(), diags)
+	empty, diags := types.ListValue(types.StringType, nil)
+	require.False(t, diags.HasError(), diags)
+	prior := &ProDatabaseModel{HashingPolicy: custom}
+	for _, test := range []struct {
+		name         string
+		config, plan types.List
+		prior        *ProDatabaseModel
+		rules        []string
 	}{
-		{name: "configuration unavailable", config: cty.NullVal(configType)},
-		{name: "configuration unknown", config: cty.UnknownVal(configType)},
-		{
-			name:   "omitted or null policy",
-			config: cty.ObjectVal(map[string]cty.Value{"hashing_policy": cty.NullVal(policyType)}),
-		},
-		{
-			name:   "unknown policy",
-			config: cty.ObjectVal(map[string]cty.Value{"hashing_policy": cty.UnknownVal(policyType)}),
-		},
-		{
-			name: "unknown rule",
-			config: cty.ObjectVal(map[string]cty.Value{"hashing_policy": cty.ListVal([]cty.Value{
-				cty.StringVal(`^order:(?<tag>[0-9]+):.*$`), cty.UnknownVal(cty.String),
-			})}),
-		},
-		{
-			name:               "explicit empty policy",
-			config:             cty.ObjectVal(map[string]cty.Value{"hashing_policy": cty.ListValEmpty(cty.String)}),
-			expectedRules:      []string{},
-			expectedConfigured: true,
-		},
-		{
-			name: "configured rule order",
-			config: cty.ObjectVal(map[string]cty.Value{"hashing_policy": cty.ListVal([]cty.Value{
-				cty.StringVal(`^order:(?<tag>[0-9]+):.*$`), cty.StringVal(`(?<tag>.*)`),
-			})}),
-			expectedRules:      []string{`^order:(?<tag>[0-9]+):.*$`, `(?<tag>.*)`},
-			expectedConfigured: true,
-		},
-	}
-	for _, test := range testCases {
+		{"omit cached policy", types.ListNull(types.StringType), custom, nil, nil},
+		{"empty config", empty, custom, nil, nil},
+		{"unknown config", types.ListUnknown(types.StringType), custom, nil, nil},
+		{"unknown rule in config", partial, custom, nil, nil},
+		{"unchanged policy", custom, custom, prior, nil},
+		{"new policy", custom, custom, nil, []string{"one", "two"}},
+	} {
 		t.Run(test.name, func(t *testing.T) {
-			data := res.Data(&terraform.InstanceState{RawConfig: test.config})
-			rules, isConfigured := configuredHashingPolicy(data)
-			require.Equal(t, test.expectedConfigured, isConfigured)
-			require.Equal(t, test.expectedRules, rules)
+			model := ProDatabaseTestModel()
+			model.HashingPolicy = test.config
+			config := tfsdk.Config{Schema: schema, Raw: mustPlan(t, schema, model).Raw}
+			rules, diags := plannedHashingRules(ctx, config, test.plan, test.prior)
+			require.False(t, diags.HasError(), diags)
+			require.Equal(t, test.rules, rules)
 		})
 	}
 }
