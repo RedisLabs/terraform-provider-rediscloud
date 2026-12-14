@@ -1,93 +1,85 @@
-# Release Process
+# Release process
 
-This document describes how to release a new version of `terraform-provider-rediscloud`.
+A stable release of `RedisLabs/terraform-provider-rediscloud` has two publication milestones. Pushing the version tag triggers a GitHub release, then the Terraform Registry indexes that release. Maintainers need permission to merge the release PR and push its tag. The signing key stays in GitHub Actions.
 
-## Prerequisites
+## Identify the release candidate
 
-You need:
-- **Push access to GitHub** - ability to push tags to the repository
-- **PR permissions** - ability to submit and merge pull requests
+Confirm the previous stable version and the complete candidate diff. Choose a minor version for a new customer-visible feature, or a patch for compatible fixes and maintenance, including a behavior-preserving provider migration. A compatibility break requires an explicit major-version decision.
 
-That's it! The release automation handles everything else (building binaries, GPG signing, publishing to the Terraform Registry).
+Feature PRs target the intended `release/X.Y.Z` branch and are squash-merged. If the branch does not exist, start it from the intended released baseline on `main`. Open or resume its PR to `main` in the canonical repository. Verify that its commits match the intended release scope. The [source-branch guard](.github/workflows/guard-source-branch.yml) checks the release branch name.
 
-## Release Steps
+In the candidate checkout, confirm the first numbered entry in [CHANGELOG.md](CHANGELOG.md) has the approved version and date in a numbered heading such as `## X.Y.Z (Day Month Year)`. Preview the actual notes:
 
-### 1. Open a Pull Request to `main`
-
-Create a PR with your changes targeting the `main` branch. The PR should:
-- Include all the changes you want to release
-- Add a new entry to [`CHANGELOG.md`](./CHANGELOG.md) for this version, following the existing `## MAJOR.MINOR.PATCH (Month Day Year)` format. **This is required and must be merged before you tag** — the release automation generates the GitHub release notes from the latest CHANGELOG entry in the tagged commit.
-- Pass all required checks before merging
-
-You should get someone to test and review your changes manually before releasing.
-
-### 2. Wait for CI and Acceptance Tests to Pass
-
-PRs targeting `main` or `develop` automatically run the broader acceptance-test suite via the `Terraform Provider Checks - main branch` workflow.
-
-PRs targeting `release/*` branches run the smoke-focused acceptance tests via the `Terraform Provider Checks - PR workflow` workflow, subject to its existing draft, changed-file, and `skip-tests` gates.
-
-Additionally, these checks must pass:
-- `go build` - ensures the provider compiles
-- `tfproviderlint` - Terraform provider linting
-- `terraform providers schema` - validates schema generation
-- `go unit test` - runs unit tests
-
-**Do not merge until CI and all acceptance-test jobs for the PR to `main` pass.**
-
-### 3. Merge the Pull Request
-
-Once CI and all acceptance-test jobs pass, merge the PR to `main`.
-
-### 4. Tag and Push
-
-After merging to `main`:
-
-```bash
-# Switch to main and pull the merged changes
-git checkout main
-git pull origin main
-
-# Create a tag with the version number
-# Use semantic versioning: v<major>.<minor>.<patch>
-git tag v1.2.3
-
-# Push the tag to origin
-git push origin v1.2.3
+```sh
+nix develop --command bash scripts/release-notes.sh
 ```
 
-**Important:** The tag MUST follow the pattern `v*` (e.g., `v1.2.3`, `v0.5.0`) for the release automation to trigger.
+The [selector](scripts/release-notes.sh) takes the body of the first numbered section regardless of tag. Correct a wrong version, an unreleased heading, or missing notes before merging.
 
-### 5. Automation Takes Over
+## Validate reviews and CI
 
-When you push the tag, the `release` workflow (`.github/workflows/release.yml`) automatically:
+Inventory the PRs included in the candidate by tracing the commits since the previous release to their merged PRs. Reconcile that list with the release diff so squash merges and changes brought in through a stack are accounted for. For every included PR and the release PR itself, read review bodies (including approvals), general comments, inline threads and subsequent replies, including comments posted around approval or merge.
 
-1. Checks out the tagged commit
-2. Sets up the pinned Nix toolchain (via the `./.github/actions/setup-nix` action)
-3. Imports the GPG signing key from GitHub secrets
-4. Runs [GoReleaser](https://goreleaser.com/) (`make release`) to:
-   - Generate the release notes from the latest `CHANGELOG.md` entry
-   - Build binaries for all supported platforms
-   - Sign the binaries with GPG
-   - Create the GitHub release (published, not a draft)
-   - Publish to the Terraform Registry
+For each unanswered or potentially unaddressed concern, inspect the candidate code and its tests. A resolved or outdated thread can still apply. Record the PR/thread link and the evidence for whether the fix reached the candidate. If the concern remains or the evidence is inconclusive, highlight it to the release owner and require an explicit manual check and greenlight before proceeding. Recheck new comments and replies before merging and again before tagging if there has been further activity.
 
-**No manual intervention required** - just wait for the workflow to complete (usually 5-10 minutes).
+Check the manual verification results. Require the [main-branch checks](.github/workflows/terraform_provider_main.yml) and the broader acceptance jobs to pass on the final release PR revision. Verify the build, lint, provider schema, Go unit tests and individual acceptance job results on the tested head (or GitHub's test merge for that head and base). Record the Actions run link. Investigate failures before rerunning the affected jobs. Recheck the gates when the candidate changes.
 
-### 6. Verify the Release
+Feature PRs targeting `release/*` use the [smoke workflow](.github/workflows/terraform_provider_pr.yml). The draft state, changed files and `skip-tests` label affect which jobs run. Green smoke checks or a manual dispatch on a different revision do not establish release readiness.
 
-GoReleaser creates the GitHub release automatically, with its notes taken from the latest
-`CHANGELOG.md` entry — there is no manual release-creation step. Once the workflow finishes:
+## Merge the approved release PR
 
-1. Check the [releases page](https://github.com/RedisLabs/terraform-provider-rediscloud/releases) to confirm the release and its notes look correct.
-2. Wait for the [Terraform Registry](https://registry.terraform.io/providers/RedisLabs/rediscloud/latest) to pick up the new version (usually a few minutes).
+Confirm the approved version, source branch, base, reviewed head SHA and final CI results. Once authorized to merge, create a merge commit on `main`. Bind the operation to the reviewed revision so new commits get reviewed before merge. With `repo=RedisLabs/terraform-provider-rediscloud`, `pr` set to the release PR number and `reviewed_head` set to its approved SHA:
+
+```sh
+gh pr merge "$pr" --repo "$repo" --merge --match-head-commit "$reviewed_head"
+```
+
+Honor branch protection. If the PR has already merged, continue from its recorded merge commit.
+
+## Tag the approved merge commit
+
+Set `version` to the approved stable version without a leading `v`. Verify the checkout's `origin` is the canonical repository. Read the PR metadata and require a merged release PR from the expected branch into `main` with the approved head. Fetch main and check its relationship to that PR:
+
+```sh
+gh pr view "$pr" --repo "$repo" --json state,baseRefName,headRefName,headRefOid,mergeCommit,url
+git remote get-url origin
+git fetch origin refs/heads/main:refs/remotes/origin/main
+merge_sha=$(gh pr view "$pr" --repo "$repo" --json mergeCommit --jq '.mergeCommit.oid')
+git merge-base --is-ancestor "$merge_sha" origin/main
+git show -s --format='%H %P %s' "$merge_sha"
+git show "${merge_sha}:CHANGELOG.md" | head -30
+tag="v${version}"
+git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}"
+```
+
+Require the ancestry check to succeed, verify the merged changelog and inspect any checks configured for the merge commit. Acceptance runs on the release PR before merge. Keep the exact PR merge SHA even if `main` advances.
+
+A successful empty remote lookup establishes that the tag is absent. For an existing annotated tag, compare its peeled commit; for a lightweight tag, compare the tag ref directly. If it matches, continue with publication verification. If it conflicts or lookup fails, investigate before proceeding.
+
+Obtain authorization for the repository, exact tag and merge SHA before pushing. Recheck the remote tag immediately before the push. If the remote tag is absent and no same-named local tag exists, create a lightweight tag on the pinned commit:
+
+```sh
+git tag "$tag" "$merge_sha"
+```
+
+A matching local tag can be reused. Push only after verifying its target:
+
+```sh
+local_commit=$(git rev-parse --verify "refs/tags/$tag^{commit}") &&
+  test -n "$merge_sha" && test "$local_commit" = "$merge_sha" &&
+  git push origin "refs/tags/$tag:refs/tags/$tag"
+```
+
+After a conflicting or ambiguous push, reread the remote ref. Never force, move or delete a public version tag to retry publication.
+
+## Verify publication and Registry availability
+
+1. Follow the [release workflow](.github/workflows/release.yml) for the verified tag and commit. It uses the pinned Nix toolchain and runs `make release`. [GoReleaser](.goreleaser.yml) builds the platform archives, records their SHA-256 checksums and signs the checksum manifest with GPG.
+2. Inspect the [GitHub release](https://github.com/RedisLabs/terraform-provider-rediscloud/releases) with `gh release view "$tag" --repo "$repo" --json tagName,isDraft,isPrerelease,assets,body,url`. Verify a published stable release, the expected notes, platform archives, checksum manifest and detached signature.
+3. Check the exact version in the [Registry versions API](https://registry.terraform.io/v1/providers/RedisLabs/rediscloud/versions). Report the release PR, tag and merge SHA, Actions run, GitHub release and Registry result. While indexing is pending, recheck the same version.
+
+If the workflow fails or assets are incomplete, inspect the failed step and any existing release assets before choosing recovery. A published bad version needs a corrective release with a new version. Avoid creating duplicate releases during a retry.
 
 ## Downstream providers
 
-Crossplane and Pulumi do not move when this tag is pushed. The next morning each repository opens its own pull request. See [docs/design/downstream-provider-releases.md](docs/design/downstream-provider-releases.md).
-
-## Additional Resources
-
-- [Terraform Registry Provider Publishing](https://www.terraform.io/docs/registry/providers/publishing.html)
-- [GoReleaser Documentation](https://goreleaser.com/intro/)
-- [Semantic Versioning](https://semver.org/)
+The next morning, Crossplane and Pulumi each open their own pull request to follow the release. See [downstream provider releases](docs/design/downstream-provider-releases.md).
