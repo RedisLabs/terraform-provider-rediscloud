@@ -84,7 +84,7 @@ GoReleaser creates the GitHub release automatically, with its notes taken from t
 
 ## Downstream providers
 
-Crossplane and Pulumi do not move when this tag is pushed. The next morning each repository opens its own pull request. See [docs/design/downstream-provider-releases.md](docs/design/downstream-provider-releases.md).
+Crossplane and Pulumi do not move when this tag is pushed. The next morning each repository opens its own pull request. See [design/downstream-provider-releases.md](design/downstream-provider-releases.md).
 
 ## Additional Resources
 
