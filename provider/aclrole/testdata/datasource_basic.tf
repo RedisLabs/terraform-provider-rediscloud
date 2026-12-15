@@ -97,5 +97,7 @@ resource "rediscloud_acl_role" "example" {
 }
 
 data "rediscloud_acl_role" "test" {
+  depends_on = [rediscloud_acl_role.example]
+
   name = rediscloud_acl_role.example.name
 }

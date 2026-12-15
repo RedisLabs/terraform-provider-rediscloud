@@ -51,6 +51,8 @@ resource "rediscloud_subscription" "example" {
 }
 
 data "rediscloud_subscriptions" "exact" {
+  depends_on = [rediscloud_subscription.example]
+
   filters {
     name = rediscloud_subscription.example.name
   }
@@ -77,6 +79,8 @@ data "rediscloud_subscriptions" "unfiltered" {
 }
 
 data "rediscloud_subscriptions" "any_filter" {
+  depends_on = [rediscloud_subscription.example]
+
   filters {
     name = "${rediscloud_subscription.example.name}-does-not-exist"
   }
@@ -87,6 +91,8 @@ data "rediscloud_subscriptions" "any_filter" {
 }
 
 data "rediscloud_subscriptions" "non_matching" {
+  depends_on = [rediscloud_subscription.example]
+
   filters {
     name_pattern = "^${rediscloud_subscription.example.name}-does-not-exist$"
   }
