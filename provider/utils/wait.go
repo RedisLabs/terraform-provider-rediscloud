@@ -35,6 +35,7 @@ func WaitForSubscriptionToBeStatus(ctx context.Context, id int, api *client.ApiC
 		pendingStatuses = []string{subscriptions.SubscriptionStatusPending}
 	}
 
+	var lastStatus atomic.Pointer[string]
 	wait := &retry.StateChangeConf{
 		Pending:      pendingStatuses,
 		Target:       targetStatuses,
@@ -57,11 +58,17 @@ func WaitForSubscriptionToBeStatus(ctx context.Context, id int, api *client.ApiC
 				return nil, "", err
 			}
 
+			if redis.StringValue(subscription.Status) != "" {
+				lastStatus.Store(subscription.Status)
+			}
 			return redis.StringValue(subscription.Status), redis.StringValue(subscription.Status), nil
 		},
 	}
 	result, err := wait.WaitForStateContext(ctx)
 	if err != nil {
+		if status := lastStatus.Load(); status != nil {
+			return "", fmt.Errorf("subscription %d last observed status %s: %w", id, *status, err)
+		}
 		return "", err
 	}
 
@@ -101,9 +108,13 @@ func WaitForSubscriptionPublicEndpointAccess(ctx context.Context, id int, api *c
 	return nil
 }
 
-func WaitForDatabaseToBeActive(ctx context.Context, subId, id int, api *client.ApiClient, timeout time.Duration) error {
+func WaitForDatabaseToBeActive(ctx context.Context, subId, id int, api *client.ApiClient, timeout time.Duration, retryMissing bool) (*databases.Database, error) {
+	const missing = "not found"
+	var lastStatus atomic.Pointer[string]
+	var lastMissing atomic.Pointer[databases.NotFound]
 	wait := &retry.StateChangeConf{
 		Pending: []string{
+			missing,
 			databases.StatusDraft,
 			databases.StatusPending,
 			databases.StatusActiveChangePending,
@@ -128,17 +139,37 @@ func WaitForDatabaseToBeActive(ctx context.Context, subId, id int, api *client.A
 
 			database, err := api.Client.Database.Get(ctx, subId, id)
 			if err != nil {
+				var notFound *databases.NotFound
+				if retryMissing && errors.As(err, &notFound) {
+					lastMissing.Store(notFound)
+					return missing, missing, nil
+				}
 				return nil, "", err
 			}
 
-			return redis.StringValue(database.Status), redis.StringValue(database.Status), nil
+			lastMissing.Store(nil)
+			if redis.StringValue(database.Status) != "" {
+				lastStatus.Store(database.Status)
+			}
+			return database, redis.StringValue(database.Status), nil
 		},
 	}
-	if _, err := wait.WaitForStateContext(ctx); err != nil {
-		return err
+	if retryMissing {
+		// Refresh can return an already active database on its first read.
+		wait.Delay = 0
 	}
-
-	return nil
+	result, err := wait.WaitForStateContext(ctx)
+	if err != nil {
+		var timeoutErr *retry.TimeoutError
+		if absent := lastMissing.Load(); absent != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.As(err, &timeoutErr)) {
+			err = fmt.Errorf("database %d/%d was not found: %w (%w)", subId, id, err, absent)
+		}
+		if status := lastStatus.Load(); status != nil {
+			err = fmt.Errorf("database %d/%d last observed status %s: %w", subId, id, *status, err)
+		}
+		return nil, err
+	}
+	return result.(*databases.Database), nil
 }
 
 const (

@@ -35,13 +35,13 @@ actionable. Put multi-step procedures in a task skill instead.
   as not found and increments `NotFoundChecks` before evaluating the returned
   state. Return a non-nil result when the refresh should remain pending. Return
   nil only when absence is intentional.
-- **Data-source verification in Terraform tests.** When a unit or acceptance
-  test creates a resource and verifies it through a data source, add an explicit
-  `depends_on` in the `data` block listing the resource being verified. Keep this
-  explicit even when an attribute reference already implies the dependency, so
-  the fixture makes it clear that verification must follow resource creation or
-  updates. This rule applies to tests that run Terraform. Exclude setup lookups
-  that supply inputs for resource creation, such as payment-method data sources.
+- **Data-source verification in Terraform tests.** When a test data source
+  looks up a resource it just created, a reference to the resource's name, ID,
+  or another attribute already orders the lookup. Add an explicit `depends_on`
+  when the lookup uses independent inputs, such as a literal name or a variable
+  shared with the resource. This applies to verification lookups in unit and
+  acceptance tests. Setup lookups, such as a payment method used to create the
+  resource, run before it.
 - **Active-Active PrivateLink placement.** Subscription provisioning chooses
   the Availability Zone, and some AZs do not support Redis Cloud PrivateLink.
   Coordinate acceptance-test region choices with RCP so PrivateLink is supported

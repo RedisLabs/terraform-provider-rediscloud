@@ -84,6 +84,10 @@ func (v DatabaseAlertSetValue) AsModels(ctx context.Context) ([]DatabaseAlertMod
 	return models, diags
 }
 
+func DatabaseAlertSetNull() DatabaseAlertSetValue {
+	return DatabaseAlertSetValue{SetValue: types.SetNull(alertElementType)}
+}
+
 // NewDatabaseAlertSet converts alert models to a Terraform set.
 func NewDatabaseAlertSet(ctx context.Context, models []DatabaseAlertModel) (DatabaseAlertSetValue, diag.Diagnostics) {
 	set, diags := types.SetValueFrom(ctx, alertElementType, models)

@@ -20,7 +20,6 @@ import (
 	"github.com/RedisLabs/terraform-provider-rediscloud/provider/utils"
 )
 
-// Checks CRUDI (CREATE, READ, UPDATE, IMPORT) operations on the database resource.
 func TestAccResourceRedisCloudProDatabase_CRUDI(t *testing.T) {
 	resourceTags, resourceTagsCheck := envchecks.BYOCResourceTagsValueAndCheck()
 
@@ -40,11 +39,14 @@ func TestAccResourceRedisCloudProDatabase_CRUDI(t *testing.T) {
 		Steps: []resource.TestStep{
 			// Test database and replica database creation
 			{
+				ConfigFile: config.StaticFile("./pro/testdata/pro_database_with_replica.tf"),
 				ConfigVariables: config.Variables{
-					"team":  config.StringVariable(resourceTags.Team),
-					"owner": config.StringVariable(resourceTags.Owner),
+					"team":              config.StringVariable(resourceTags.Team),
+					"owner":             config.StringVariable(resourceTags.Owner),
+					"cloud_account":     config.StringVariable(cloudAccountName),
+					"subscription_name": config.StringVariable(name),
+					"database_password": config.StringVariable(password),
 				},
-				Config: fmt.Sprintf(utils.GetTestConfig(t, "./pro/testdata/pro_database_with_replica.tf"), cloudAccountName, name, password),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "name", "example"),
 					resource.TestCheckResourceAttr(resourceName, "protocol", "redis"),
@@ -112,11 +114,13 @@ func TestAccResourceRedisCloudProDatabase_CRUDI(t *testing.T) {
 			},
 			// Test database is updated successfully
 			{
+				ConfigFile: config.StaticFile("./pro/testdata/pro_database_update.tf"),
 				ConfigVariables: config.Variables{
-					"team":  config.StringVariable(resourceTags.Team),
-					"owner": config.StringVariable(resourceTags.Owner),
+					"team":              config.StringVariable(resourceTags.Team),
+					"owner":             config.StringVariable(resourceTags.Owner),
+					"cloud_account":     config.StringVariable(cloudAccountName),
+					"subscription_name": config.StringVariable(name),
 				},
-				Config: fmt.Sprintf(utils.GetTestConfig(t, "./pro/testdata/pro_database_update.tf"), cloudAccountName, name),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "name", "example-updated"),
 					resource.TestCheckResourceAttr(resourceName, "protocol", "redis"),
@@ -146,22 +150,26 @@ func TestAccResourceRedisCloudProDatabase_CRUDI(t *testing.T) {
 			},
 			// Test that alerts are deleted
 			{
+				ConfigFile: config.StaticFile("./pro/testdata/pro_database_update_destroy_alerts.tf"),
 				ConfigVariables: config.Variables{
-					"team":  config.StringVariable(resourceTags.Team),
-					"owner": config.StringVariable(resourceTags.Owner),
+					"team":              config.StringVariable(resourceTags.Team),
+					"owner":             config.StringVariable(resourceTags.Owner),
+					"cloud_account":     config.StringVariable(cloudAccountName),
+					"subscription_name": config.StringVariable(name),
 				},
-				Config: fmt.Sprintf(utils.GetTestConfig(t, "./pro/testdata/pro_database_update_destroy_alerts.tf"), cloudAccountName, name),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "alert.#", "0"),
 				),
 			},
 			// Test that a 32-character password is generated when no password is provided
 			{
+				ConfigFile: config.StaticFile("./pro/testdata/pro_database_no_password.tf"),
 				ConfigVariables: config.Variables{
-					"team":  config.StringVariable(resourceTags.Team),
-					"owner": config.StringVariable(resourceTags.Owner),
+					"team":              config.StringVariable(resourceTags.Team),
+					"owner":             config.StringVariable(resourceTags.Owner),
+					"cloud_account":     config.StringVariable(cloudAccountName),
+					"subscription_name": config.StringVariable(name),
 				},
-				Config: fmt.Sprintf(utils.GetTestConfig(t, "./pro/testdata/pro_database_no_password.tf"), cloudAccountName, name),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					func(s *terraform.State) error {
 						is := s.RootModule().Resources["rediscloud_subscription_database.no_password_database"].Primary
@@ -172,15 +180,33 @@ func TestAccResourceRedisCloudProDatabase_CRUDI(t *testing.T) {
 					},
 				),
 			},
-			// Test that that database is imported successfully
+			// Test that the database is imported successfully
 			{
+				ConfigFile: config.StaticFile("./pro/testdata/pro_database_no_password.tf"),
 				ConfigVariables: config.Variables{
-					"team":  config.StringVariable(resourceTags.Team),
-					"owner": config.StringVariable(resourceTags.Owner),
+					"team":              config.StringVariable(resourceTags.Team),
+					"owner":             config.StringVariable(resourceTags.Owner),
+					"cloud_account":     config.StringVariable(cloudAccountName),
+					"subscription_name": config.StringVariable(name),
 				},
 				ResourceName:      "rediscloud_subscription_database.no_password_database",
 				ImportState:       true,
 				ImportStateVerify: true,
+			},
+			{
+				ConfigFile: config.StaticFile("./pro/testdata/pro_database_delete.tf"),
+				ConfigVariables: config.Variables{
+					"team":              config.StringVariable(resourceTags.Team),
+					"owner":             config.StringVariable(resourceTags.Owner),
+					"cloud_account":     config.StringVariable(cloudAccountName),
+					"subscription_name": config.StringVariable(name),
+				},
+				Check: resource.TestCheckResourceAttrWith(subscriptionResourceName, "id", func(id string) error {
+					if id != strconv.Itoa(subId) {
+						return fmt.Errorf("expected original subscription %d, got %s", subId, id)
+					}
+					return utils.CheckNoDatabasesForSubscription(t.Context(), subId)
+				}),
 			},
 		},
 	})

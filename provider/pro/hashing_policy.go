@@ -1,6 +1,13 @@
 package pro
 
-import "github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+import (
+	"context"
+
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+)
 
 // These ordered rules are the Redis Cloud API's built-in Standard hashing policy.
 const (
@@ -12,22 +19,21 @@ func isDefaultRegexRules(rules []string) bool {
 	return len(rules) == 2 && rules[0] == defaultRegexRuleWithTag && rules[1] == defaultRegexRuleEntireKey
 }
 
-// configuredHashingPolicy reads configuration because an omitted or null policy
-// can still have nonempty computed rules in state. Unknown rules are unavailable
-// until Terraform resolves them during apply.
-func configuredHashingPolicy(d *schema.ResourceData) ([]string, bool) {
-	config := d.GetRawConfig()
-	if config.IsNull() || !config.IsKnown() {
-		return nil, false
+// Cached rules must never be sent on an unrelated update: rewriting them can flush the database.
+func plannedHashingRules(ctx context.Context, config tfsdk.Config, plan types.List, prior *ProDatabaseModel) ([]string, diag.Diagnostics) {
+	if len(plan.Elements()) == 0 || (prior != nil && plan.Equal(prior.HashingPolicy)) {
+		return nil, nil
 	}
-	policy := config.GetAttr("hashing_policy")
-	if policy.IsNull() || !policy.IsWhollyKnown() {
-		return nil, false
+	var configured types.List
+	diags := config.GetAttribute(ctx, path.Root("hashing_policy"), &configured)
+	if diags.HasError() || len(configured.Elements()) == 0 {
+		return nil, diags
 	}
-
-	rules := make([]string, policy.LengthInt())
-	for i, rule := range policy.AsValueSlice() {
-		rules[i] = rule.AsString()
+	for _, rule := range configured.Elements() {
+		if rule.IsUnknown() {
+			return nil, diags
+		}
 	}
-	return rules, true
+	// The plan incorporates lifecycle.ignore_changes, including individual rules.
+	return stringList(ctx, plan)
 }
