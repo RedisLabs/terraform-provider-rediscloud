@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.22.0 (Unreleased)
+
+### Changed
+
+- Migrated the `rediscloud_database` data source to the Terraform Plugin Framework and exposed its documented `enable_tls` attribute.
+
 ## 2.21.0 (unreleased)
 
 ### Added

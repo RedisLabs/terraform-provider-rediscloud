@@ -96,7 +96,7 @@ jobs:
     if: *run-acceptance
     uses: ./.github/workflows/testacc.yml
     with:
-      test_pattern: TestAccResourceRedisCloudProDatabase_(CRUDI|HashingPolicy)
+      test_pattern: '^TestAcc(ResourceRedisCloudProDatabase_(CRUDI|HashingPolicy)|DataSourceRedisCloudProDatabase_basic)$'
       create_account_sleep_seconds: 150
     secrets: inherit
 
